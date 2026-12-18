@@ -1,0 +1,530 @@
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type SyntheticEvent,
+} from 'react';
+import { createPortal } from 'react-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  Bold,
+  BookOpen,
+  Bot,
+  ChevronDown,
+  ChevronRight,
+  GitBranch,
+  Highlighter,
+  Italic,
+  MessageCircleQuestion,
+  Pencil,
+  Quote,
+  Sprout,
+  StickyNote,
+  Tag,
+  Trash2,
+  Underline,
+} from 'lucide-react';
+import {
+  Handle,
+  Position,
+  type Node,
+  type NodeProps,
+} from '@xyflow/react';
+import { useApp } from '../context/AppContext';
+import type { KnowledgeNodeMarker, KnowledgeNodeRole } from '../types';
+import { MarkdownLite } from './MarkdownLite';
+
+export interface KnowledgeNodeData extends Record<string, unknown> {
+  node: import('../types').KnowledgeNode;
+  courseId: string;
+  active: boolean;
+  hiddenChildCount: number;
+  onActivate: (id: string) => void;
+  onFocusChain: (id: string) => void;
+  onToggleCollapse: (id: string) => void;
+  /** Set by the canvas after "new node" so the fresh note opens directly in edit mode. */
+  editSignal?: number;
+  onMarker: (id: string, marker: KnowledgeNodeMarker | undefined) => void;
+  onContent: (id: string, content: string) => void;
+  onDelete: (id: string) => void;
+}
+
+export type KnowledgeFlowNode = Node<KnowledgeNodeData, 'knowledge'>;
+
+const ROLE_ICON: Record<KnowledgeNodeRole, typeof Sprout> = {
+  root: Sprout,
+  source: Quote,
+  question: MessageCircleQuestion,
+  answer: Bot,
+  note: StickyNote,
+  summary: BookOpen,
+};
+
+const ROLE_LABEL: Record<KnowledgeNodeRole, string> = {
+  root: 'Root',
+  source: 'Excerpt',
+  question: 'Question',
+  answer: 'Answer',
+  note: 'Note',
+  summary: 'Summary',
+};
+
+const BLOCK_LABEL: Record<string, string> = {
+  paragraph: 'Paragraph',
+  step: 'Step',
+  bullet: 'Bullet',
+  term: 'Term',
+  table: 'Table',
+  quote: 'Quote',
+  figure: 'Figure',
+  callout: 'Callout',
+  code: 'Code',
+  summary: 'Summary',
+  practice: 'Practice',
+};
+
+const MARKER_OPTIONS: Array<{
+  value: KnowledgeNodeMarker;
+  emoji: string;
+  label: string;
+}> = [
+  { value: 'seed', emoji: '🌱', label: 'Seed' },
+  { value: 'trunk', emoji: '🪵', label: 'Trunk' },
+  { value: 'leaf', emoji: '🍃', label: 'Leaf' },
+  { value: 'peach', emoji: '🍑', label: 'Peach' },
+];
+
+const MARKER_EMOJI: Record<KnowledgeNodeMarker, string> = {
+  seed: '🌱',
+  trunk: '🪵',
+  leaf: '🍃',
+  peach: '🍑',
+};
+
+// Delay single-click activation so the first click of a double click never
+// re-renders the node before the browser can deliver its second click/dblclick.
+let pendingActivation: number | null = null;
+let pendingActivationNode: string | null = null;
+
+function clearPendingActivation() {
+  if (pendingActivation !== null) {
+    window.clearTimeout(pendingActivation);
+    pendingActivation = null;
+  }
+  pendingActivationNode = null;
+}
+
+export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
+  const { t } = useApp();
+  const navigate = useNavigate();
+  const { node, courseId, active, hiddenChildCount } = data;
+  const Icon = ROLE_ICON[node.role];
+  const [editing, setEditing] = useState(false);
+  const [markerOpen, setMarkerOpen] = useState(false);
+  const [selectionMenu, setSelectionMenu] = useState<{ left: number; top: number } | null>(null);
+  const editorRef = useRef<HTMLDivElement | null>(null);
+  const lastClickRef = useRef(0);
+  const skipBlurSaveRef = useRef(false);
+  const editSignalRef = useRef<number | undefined>(undefined);
+  const anchor = node.sourceAnchor;
+  const sourceHref = useMemo(() => {
+    if (!anchor) return '';
+    const query = new URLSearchParams({ lesson: anchor.lessonId });
+    if (anchor.sectionIndex !== undefined) query.set('section', String(anchor.sectionIndex));
+    if (anchor.blockKind) query.set('kind', anchor.blockKind);
+    if (anchor.blockIndex) query.set('index', anchor.blockIndex);
+    return `/learn/${courseId}?${query.toString()}`;
+  }, [anchor, courseId]);
+
+  useLayoutEffect(() => {
+    if (!editing) {
+      setSelectionMenu(null);
+      return;
+    }
+    setMarkerOpen(false);
+    const editor = editorRef.current;
+    if (!editor) return;
+    editor.textContent = node.content;
+    const frame = window.requestAnimationFrame(() => {
+      if (!editor.isConnected) return;
+      editor.focus();
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      range.collapse(false);
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    });
+    // Content is copied only when edit mode opens; user edits must not be reset by prop updates.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => window.cancelAnimationFrame(frame);
+  }, [editing]);
+
+  const startEditing = () => {
+    setMarkerOpen(false);
+    setEditing(true);
+  };
+
+  useEffect(() => {
+    if (!data.editSignal || data.editSignal === editSignalRef.current) return;
+    editSignalRef.current = data.editSignal;
+    startEditing();
+  }, [data.editSignal]);
+
+  const finishEditing = (save: boolean) => {
+    if (!editing) return;
+    const editor = editorRef.current;
+    const next = (editor?.innerText ?? '').replace(/\r\n/g, '\n').trim();
+    setEditing(false);
+    setSelectionMenu(null);
+    if (save && next && next !== node.content) data.onContent(node.id, next);
+  };
+
+  const handleEditorBlur = () => {
+    if (skipBlurSaveRef.current) {
+      skipBlurSaveRef.current = false;
+      setEditing(false);
+      setSelectionMenu(null);
+      return;
+    }
+    finishEditing(true);
+  };
+
+  const updateSelectionMenu = () => {
+    const editor = editorRef.current;
+    const selection = window.getSelection();
+    if (
+      !editor ||
+      !selection ||
+      selection.isCollapsed ||
+      selection.rangeCount === 0 ||
+      !selection.anchorNode ||
+      !editor.contains(selection.anchorNode) ||
+      !selection.toString().trim()
+    ) {
+      setSelectionMenu(null);
+      return;
+    }
+    const rect = selection.getRangeAt(0).getBoundingClientRect();
+    if (!rect.width && !rect.height) {
+      setSelectionMenu(null);
+      return;
+    }
+    setSelectionMenu({
+      left: Math.min(Math.max(rect.left + rect.width / 2, 80), window.innerWidth - 80),
+      top: Math.max(72, rect.top - 8),
+    });
+  };
+
+  const wrapSelection = (prefix: string, suffix = prefix) => {
+    const editor = editorRef.current;
+    const selection = window.getSelection();
+    if (
+      !editor ||
+      !selection ||
+      selection.isCollapsed ||
+      !selection.anchorNode ||
+      !editor.contains(selection.anchorNode)
+    ) {
+      return;
+    }
+    const selected = selection.toString();
+    if (!selected) return;
+    document.execCommand('insertText', false, `${prefix}${selected}${suffix}`);
+    setSelectionMenu(null);
+  };
+
+  const handleCardClick = () => {
+    setMarkerOpen(false);
+    if (editing) return;
+    const now = Date.now();
+    if (now - lastClickRef.current < 320) {
+      clearPendingActivation();
+      lastClickRef.current = 0;
+      data.onActivate(node.id);
+      startEditing();
+    } else {
+      lastClickRef.current = now;
+      clearPendingActivation();
+      pendingActivationNode = node.id;
+      pendingActivation = window.setTimeout(() => {
+        pendingActivation = null;
+        pendingActivationNode = null;
+        data.onActivate(node.id);
+      }, 250);
+    }
+  };
+
+  useEffect(
+    () => () => {
+      if (pendingActivationNode === node.id) clearPendingActivation();
+    },
+    [node.id],
+  );
+
+  const handleDoubleClick = (event: SyntheticEvent) => {
+    const target = event.target as HTMLElement;
+    if (target.closest('button, a, select, textarea, [contenteditable="true"]')) return;
+    event.stopPropagation();
+    startEditing();
+  };
+
+  const stop = (event: SyntheticEvent) => event.stopPropagation();
+
+  return (
+    <div
+      role="treeitem"
+      aria-selected={active}
+      data-active={active ? 'true' : 'false'}
+      className={`group relative flex h-full w-full cursor-pointer flex-col overflow-visible rounded-2xl border bg-[var(--knowledge-card)] p-4 text-left transition-[background-color,border-color,box-shadow] duration-300 ${
+        editing
+          ? 'border-brand-500 ring-2 ring-brand-300/30 shadow-[0_6px_28px_-8px_rgb(0_0_0/0.2)]'
+          : active
+            ? 'border-brand-400 opacity-100 shadow-[0_6px_28px_-8px_rgb(0_0_0/0.2)]'
+            : 'border-[var(--node-border)] opacity-75 shadow-sm hover:border-brand-300 hover:opacity-100 hover:shadow-[0_6px_24px_-10px_rgb(0_0_0/0.16)]'
+      }`}
+      onClick={handleCardClick}
+      onDoubleClick={handleDoubleClick}
+    >
+      <Handle type="target" position={Position.Top} className="!h-1.5 !w-1.5 !border-0 !bg-transparent" />
+      <Handle
+        type="source"
+        position={Position.Bottom}
+        className="!h-1.5 !w-1.5 !border-0 !bg-transparent"
+      />
+
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5 text-slate-500">
+          <span
+            className={`grid h-6 w-6 shrink-0 place-items-center rounded-lg transition-colors ${
+              active ? 'bg-brand-600 text-white' : 'bg-brand-500/10 text-brand-200'
+            }`}
+            title={t(ROLE_LABEL[node.role])}
+          >
+            <Icon className="h-3.5 w-3.5" strokeWidth={1.9} />
+          </span>
+          {hiddenChildCount > 0 ? (
+            <span className="text-[10px] text-slate-500">+{hiddenChildCount}</span>
+          ) : null}
+        </div>
+
+        <div className="flex items-center gap-0.5" onClick={stop}>
+          <button
+            type="button"
+            title={t('Marker')}
+            aria-label={t('Marker')}
+            aria-expanded={markerOpen}
+            onClick={() => setMarkerOpen((value) => !value)}
+            className="focus-ring grid h-6 w-6 place-items-center rounded-md text-slate-500 transition hover:bg-brand-500/10 hover:text-brand-200"
+          >
+            {node.marker ? (
+              <span className="text-sm leading-none">{MARKER_EMOJI[node.marker]}</span>
+            ) : (
+              <Tag className="h-3.5 w-3.5" />
+            )}
+          </button>
+          {node.childrenIds.length > 0 ? (
+            <button
+              type="button"
+              title={node.collapsed ? t('Expand') : t('Collapse')}
+              aria-label={node.collapsed ? t('Expand') : t('Collapse')}
+              onClick={() => data.onToggleCollapse(node.id)}
+              className="focus-ring grid h-6 w-6 place-items-center rounded-md text-slate-500 transition hover:bg-brand-500/10 hover:text-brand-200"
+            >
+              {node.collapsed ? (
+                <ChevronRight className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            title={t('Expand chain')}
+            aria-label={t('Expand chain')}
+            onClick={() => data.onFocusChain(node.id)}
+            className="focus-ring grid h-6 w-6 place-items-center rounded-md text-slate-500 transition hover:bg-brand-500/10 hover:text-brand-200"
+          >
+            <GitBranch className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            title={t('Edit')}
+            aria-label={t('Edit')}
+            onClick={startEditing}
+            className="focus-ring grid h-6 w-6 place-items-center rounded-md text-slate-500 transition hover:bg-brand-500/10 hover:text-brand-200"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </button>
+          {node.role !== 'root' ? (
+            <button
+              type="button"
+              title={t('Delete')}
+              aria-label={t('Delete')}
+              onClick={() => data.onDelete(node.id)}
+              className="focus-ring grid h-6 w-6 place-items-center rounded-md text-slate-500 transition hover:bg-rose-500/10 hover:text-rose-300"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {markerOpen ? (
+        <div
+          className="absolute right-3 top-10 z-30 flex items-center gap-0.5 rounded-xl border border-white/10 bg-[var(--surface-popover)] p-1.5 shadow-[0_14px_36px_-18px_rgb(0_0_0/0.5)]"
+          onClick={stop}
+        >
+          {MARKER_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              title={t(option.label)}
+              aria-label={t(option.label)}
+              onClick={() => {
+                data.onMarker(node.id, option.value);
+                setMarkerOpen(false);
+              }}
+              className="grid h-8 w-8 place-items-center rounded-lg text-base transition hover:bg-brand-500/10"
+            >
+              {option.emoji}
+            </button>
+          ))}
+          {node.marker ? (
+            <button
+              type="button"
+              title={t('Remove marker')}
+              aria-label={t('Remove marker')}
+              onClick={() => {
+                data.onMarker(node.id, undefined);
+                setMarkerOpen(false);
+              }}
+              className="grid h-8 w-7 place-items-center rounded-lg text-xs text-slate-500 transition hover:bg-white/5 hover:text-slate-200"
+            >
+              ×
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="custom-scroll min-h-0 flex-1 overflow-y-auto">
+        {editing ? (
+          <div
+            key="node-editor"
+            ref={editorRef}
+            role="textbox"
+            aria-label={t('Edit node content')}
+            aria-multiline="true"
+            contentEditable
+            suppressContentEditableWarning
+            spellCheck={false}
+            onBlur={handleEditorBlur}
+            onMouseUp={updateSelectionMenu}
+            onKeyUp={updateSelectionMenu}
+            onClick={stop}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                skipBlurSaveRef.current = true;
+                editorRef.current?.blur();
+                setEditing(false);
+                setSelectionMenu(null);
+              }
+              if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+                event.preventDefault();
+                editorRef.current?.blur();
+              }
+            }}
+            onPaste={(event) => {
+              event.preventDefault();
+              const text = event.clipboardData.getData('text/plain');
+              if (text) document.execCommand('insertText', false, text);
+            }}
+            className="min-h-full whitespace-pre-wrap rounded-xl border border-brand-400/30 bg-[var(--surface-input)] p-2.5 text-[13px] leading-6 text-slate-200 outline-none ring-2 ring-brand-500/15"
+          />
+        ) : (
+          <div key="node-view" className="text-[13px] leading-6 text-slate-300">
+            <MarkdownLite text={node.content} />
+          </div>
+        )}
+      </div>
+
+      {editing && selectionMenu
+        ? createPortal(
+            <div
+              role="toolbar"
+              aria-label={t('Text formatting')}
+              style={{ left: selectionMenu.left, top: selectionMenu.top }}
+              className="fixed z-[80] flex -translate-x-1/2 -translate-y-full items-center gap-0.5 rounded-lg border border-white/10 bg-[var(--surface-popover)] p-1 shadow-[0_14px_36px_-18px_rgb(0_0_0/0.5)]"
+            >
+              <button
+                type="button"
+                title={t('Bold')}
+                aria-label={t('Bold')}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => wrapSelection('**')}
+                className="focus-ring grid h-7 w-7 place-items-center rounded-md text-slate-400 transition hover:bg-brand-500/10 hover:text-slate-100"
+              >
+                <Bold className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                title={t('Italic')}
+                aria-label={t('Italic')}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => wrapSelection('*')}
+                className="focus-ring grid h-7 w-7 place-items-center rounded-md text-slate-400 transition hover:bg-brand-500/10 hover:text-slate-100"
+              >
+                <Italic className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                title={t('Underline')}
+                aria-label={t('Underline')}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => wrapSelection('++')}
+                className="focus-ring grid h-7 w-7 place-items-center rounded-md text-slate-400 transition hover:bg-brand-500/10 hover:text-slate-100"
+              >
+                <Underline className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                title={t('Highlight text')}
+                aria-label={t('Highlight text')}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => wrapSelection('==')}
+                className="focus-ring grid h-7 w-7 place-items-center rounded-md text-slate-400 transition hover:bg-brand-500/10 hover:text-slate-100"
+              >
+                <Highlighter className="h-3.5 w-3.5" />
+              </button>
+            </div>,
+            document.body,
+          )
+        : null}
+
+      {anchor ? (
+        <Link
+          to={sourceHref}
+          onClick={(event) => {
+            event.stopPropagation();
+            data.onActivate(node.id);
+          }}
+          title={`${t('Open source')}: ${anchor.lessonTitle ?? anchor.lessonId}`}
+          className="focus-ring mt-3 flex w-fit max-w-full shrink-0 items-center gap-1.5 rounded-lg border border-brand-400/20 bg-brand-500/10 px-2.5 py-1.5 text-[11px] text-brand-200 transition hover:bg-brand-500/15"
+        >
+          <Quote className="h-3 w-3 shrink-0" />
+          <span className="truncate">
+            {anchor.lessonTitle ?? anchor.lessonId}
+            {anchor.sectionIndex !== undefined ? ` · §${anchor.sectionIndex + 1}` : ''}
+            {anchor.blockKind ? ` · ${t(BLOCK_LABEL[anchor.blockKind] ?? anchor.blockKind)}` : ''}
+          </span>
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
+export default KnowledgeNodeCard;

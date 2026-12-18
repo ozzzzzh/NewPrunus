@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/prunus-logo.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f8f6f1" />
+    <script>
+      try {
+        if (localStorage.getItem('skilltrail.v1.theme') === 'dark') {
+          document.documentElement.dataset.theme = 'dark';
+        }
+      } catch (error) {
+        // Keep the default day theme when storage is unavailable.
+      }
+    </script>
+    <meta
+      name="description"
+      content="Skilltrail turns any learning goal into a structured course, visual roadmap, field guide or quiz. Track progress locally and build momentum."
+    />
+    <title>Skilltrail — Turn any goal into a learning path</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

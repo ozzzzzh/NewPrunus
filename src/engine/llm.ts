@@ -1,0 +1,881 @@
+import { translate } from '../i18n';
+import type {
+  CourseItem,
+  GuideCallout,
+  GuideCode,
+  GuideItem,
+  LearningBrief,
+  LearningItem,
+  LearningType,
+  LessonExercise,
+  LessonFigure,
+  LessonKeyTerm,
+  LessonQuote,
+  LessonSection,
+  LessonSource,
+  LessonTable,
+  Level,
+  QuizItem,
+  QuizQuestion,
+  Resource,
+  RoadmapItem,
+  UiLanguage,
+} from '../types';
+
+export interface LlmStatus {
+  configured: boolean;
+  engine: 'llm' | 'local';
+  model: string | null;
+  provider: string | null;
+}
+
+export interface LlmGeneration {
+  item: LearningItem;
+  model: string | null;
+}
+
+export class LlmClientError extends Error {
+  code: string;
+  status: number;
+
+  constructor(message: string, code = 'llm_error', status = 0) {
+    super(message);
+    this.name = 'LlmClientError';
+    this.code = code;
+    this.status = status;
+  }
+}
+
+const LLM_ERROR_MESSAGE_KEYS: Record<string, string> = {
+  llm_auth: 'The LLM provider rejected the API key.',
+  llm_rate_limited: 'The LLM provider rate-limited the request.',
+  llm_timeout: 'The LLM request timed out.',
+  client_timeout: 'The LLM request timed out.',
+  network_error: 'Could not reach the LLM service.',
+  llm_unreachable: 'Could not reach the LLM provider.',
+  llm_unavailable: 'The LLM provider is temporarily unavailable.',
+  llm_invalid_output: 'The LLM returned an unusable response.',
+  invalid_response: 'The LLM returned an unusable response.',
+  llm_truncated: 'The LLM response was cut off before it finished.',
+  llm_not_configured: 'External LLM is not configured.',
+  llm_rejected: 'The LLM provider rejected the request.',
+  llm_empty: 'The LLM returned an unusable response.',
+  llm_bad_response: 'The LLM returned an unusable response.',
+};
+
+/** Human-friendly reason for a failed LLM call, localized for toasts and inline errors. */
+export function describeLlmError(error: unknown, language: UiLanguage): string {
+  if (error instanceof LlmClientError) {
+    const key = LLM_ERROR_MESSAGE_KEYS[error.code];
+    if (key) return translate(language, key);
+  }
+  return translate(language, 'The LLM request failed.');
+}
+
+const STATUS_TIMEOUT_MS = 4000;
+// Longer than the server's maximum upstream timeout (180s), which stays in control.
+const GENERATE_TIMEOUT_MS = 190_000;
+const CHAT_TIMEOUT_MS = 60_000;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+}
+
+function hasStrings(record: Record<string, unknown>, keys: string[]): boolean {
+  return keys.every((key) => typeof record[key] === 'string' && (record[key] as string).length > 0);
+}
+
+/**
+ * Lightweight structural guard for server-generated items. The server performs
+ * full normalization; this protects the UI from a truncated or unexpected body.
+ */
+function isLearningItem(value: unknown, expectedType: LearningType): value is LearningItem {
+  if (!isRecord(value)) return false;
+  if (typeof value.id !== 'string' || !value.id) return false;
+  if (value.type !== expectedType) return false;
+  if (!['course', 'roadmap', 'guide', 'quiz'].includes(String(value.type))) return false;
+  if (!hasStrings(value, ['title', 'description', 'createdAt', 'updatedAt', 'lastAccessedAt'])) return false;
+  if (typeof value.estimatedMinutes !== 'number' || !Number.isFinite(value.estimatedMinutes)) return false;
+  if (!Array.isArray(value.tags)) return false;
+  if (!isRecord(value.progress)) return false;
+
+  switch (expectedType) {
+    case 'course': {
+      if (!Array.isArray(value.modules) || value.modules.length === 0) return false;
+      if (!isStringArray(value.progress.completedLessonIds)) return false;
+      return value.modules.every((module) => {
+        if (!isRecord(module) || !hasStrings(module, ['id', 'title', 'summary'])) return false;
+        if (!Array.isArray(module.lessons) || module.lessons.length === 0) return false;
+        return module.lessons.every((lesson) => {
+          if (!isRecord(lesson) || !hasStrings(lesson, ['id', 'title', 'summary'])) return false;
+          if (typeof lesson.minutes !== 'number' || !isStringArray(lesson.paragraphs)) return false;
+          if (typeof lesson.practice !== 'string') return false;
+          // A progressive outline may omit the lesson body until it is opened.
+          if (lesson.detailLoaded === false) return true;
+          return lesson.practice.length > 0 && lesson.paragraphs.length > 0;
+        });
+      });
+    }
+    case 'roadmap': {
+      if (!Array.isArray(value.stages) || value.stages.length === 0) return false;
+      if (!Array.isArray(value.nodes) || value.nodes.length === 0) return false;
+      if (!isStringArray(value.progress.completedNodeIds)) return false;
+      const stagesOk = value.stages.every(
+        (stage) => isRecord(stage) && hasStrings(stage, ['id', 'title', 'summary']),
+      );
+      const nodesOk = value.nodes.every((node) => {
+        if (!isRecord(node) || !hasStrings(node, ['id', 'stageId', 'title', 'summary'])) {
+          return false;
+        }
+        if (
+          typeof node.minutes !== 'number' ||
+          typeof node.practice !== 'string' ||
+          typeof node.why !== 'string' ||
+          !Array.isArray(node.resources)
+        ) {
+          return false;
+        }
+        if (node.detailLoaded === false) return true;
+        return node.practice.length > 0 && node.why.length > 0;
+      });
+      return stagesOk && nodesOk;
+    }
+    case 'guide': {
+      if (!Array.isArray(value.outcomes)) return false;
+      if (!Array.isArray(value.sections) || value.sections.length === 0) return false;
+      if (!isStringArray(value.progress.readSectionIds)) return false;
+      return value.sections.every((section) => {
+        if (!isRecord(section) || !hasStrings(section, ['id', 'title'])) return false;
+        if (typeof section.minutes !== 'number') return false;
+        if (!isStringArray(section.paragraphs) || !isStringArray(section.bullets)) return false;
+        // A progressive outline has a short summary instead of a section body.
+        if (section.detailLoaded === false) return true;
+        if (section.paragraphs.length === 0) return false;
+        if (!isRecord(section.callout)) return false;
+        const callout = section.callout;
+        if (!hasStrings(callout, ['title', 'body'])) return false;
+        return typeof callout.tone === 'string';
+      });
+    }
+    case 'quiz': {
+      if (!Array.isArray(value.questions)) return false;
+      if (typeof value.passScore !== 'number') return false;
+      if (typeof value.progress.attempts !== 'number') return false;
+      // Progressive quizzes carry only the planned question count at outline time.
+      if (value.questions.length === 0) {
+        return typeof value.questionCount === 'number' && value.questionCount > 0;
+      }
+      return value.questions.every((question) => {
+        if (!isRecord(question) || !hasStrings(question, ['id', 'question', 'explanation'])) return false;
+        if (!isStringArray(question.options) || question.options.length === 0) return false;
+        if (typeof question.answerIndex !== 'number') return false;
+        return question.answerIndex >= 0 && question.answerIndex < question.options.length;
+      });
+    }
+    default:
+      return false;
+  }
+}
+
+function errorFromPayload(data: unknown, status: number): LlmClientError {
+  if (isRecord(data) && isRecord(data.error)) {
+    const error = data.error;
+    const message =
+      typeof error.message === 'string' && error.message.trim()
+        ? error.message.trim()
+        : `LLM service error (HTTP ${status}).`;
+    const code = typeof error.code === 'string' ? error.code : 'llm_error';
+    return new LlmClientError(message.slice(0, 240), code, status);
+  }
+  return new LlmClientError(`LLM service error (HTTP ${status}).`, 'llm_error', status);
+}
+
+interface JsonResponse {
+  ok: boolean;
+  status: number;
+  data: unknown;
+}
+
+async function requestJson(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+  externalSignal?: AbortSignal,
+): Promise<JsonResponse> {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  const abortFromExternal = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) controller.abort();
+    else externalSignal.addEventListener('abort', abortFromExternal, { once: true });
+  }
+
+  let response: Response;
+  let text: string;
+  try {
+    response = await fetch(url, { ...init, signal: controller.signal });
+    text = await response.text();
+  } catch {
+    if (externalSignal?.aborted) {
+      throw new LlmClientError('Request cancelled.', 'cancelled', 0);
+    }
+    if (timedOut) {
+      throw new LlmClientError('The LLM request timed out.', 'client_timeout', 0);
+    }
+    throw new LlmClientError('Could not reach the LLM service.', 'network_error', 0);
+  } finally {
+    window.clearTimeout(timer);
+    if (externalSignal) externalSignal.removeEventListener('abort', abortFromExternal);
+  }
+
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = null;
+  }
+
+  return { ok: response.ok, status: response.status, data };
+}
+
+/** Ask the app server whether an external LLM is configured. */
+export async function fetchLlmStatus(signal?: AbortSignal): Promise<LlmStatus> {
+  const response = await requestJson(
+    '/api/llm/status',
+    { method: 'GET', headers: { Accept: 'application/json' } },
+    STATUS_TIMEOUT_MS,
+    signal,
+  );
+
+  if (!response.ok || !isRecord(response.data) || typeof response.data.configured !== 'boolean') {
+    throw errorFromPayload(response.data, response.status);
+  }
+
+  const data = response.data;
+  const configured = Boolean(data.configured);
+  return {
+    configured,
+    engine: configured ? 'llm' : 'local',
+    model: configured && typeof data.model === 'string' ? data.model : null,
+    provider: configured && typeof data.provider === 'string' ? data.provider : null,
+  };
+}
+
+/** Ask the app server to generate one LearningItem with the external LLM. */
+export async function generateWithLlm(
+  topic: string,
+  type: LearningType,
+  signal?: AbortSignal,
+): Promise<LlmGeneration> {
+  const response = await requestJson(
+    '/api/llm/generate',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ topic, type }),
+    },
+    GENERATE_TIMEOUT_MS,
+    signal,
+  );
+
+  if (!response.ok) {
+    throw errorFromPayload(response.data, response.status);
+  }
+
+  if (
+    !isRecord(response.data) ||
+    !isLearningItem(response.data.item, type)
+  ) {
+    throw new LlmClientError(
+      'The LLM service returned an unexpected outline.',
+      'invalid_response',
+      response.status,
+    );
+  }
+
+  return {
+    item: response.data.item,
+    model: typeof response.data.model === 'string' ? response.data.model : null,
+  };
+}
+
+/* -------------------------- Progressive generation ------------------------- */
+
+export type GuideSectionRole = 'overview' | 'stage' | 'plan';
+
+export interface LessonDetail {
+  paragraphs: string[];
+  practice: string;
+  sections?: LessonSection[];
+  sources?: LessonSource[];
+}
+
+export interface NodeDetail {
+  why: string;
+  practice: string;
+  resources: Resource[];
+}
+
+export interface GuideSectionDetail {
+  paragraphs: string[];
+  bullets: string[];
+  callout: GuideCallout;
+  code?: GuideCode;
+}
+
+export interface QuizQuestionDetail {
+  id: string;
+  question: string;
+  options: string[];
+  answerIndex: number;
+  explanation: string;
+}
+
+export interface LessonExerciseSet {
+  exercises: LessonExercise[];
+  followUpQuestions: string[];
+}
+
+export interface TutorMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface TutorContext {
+  type: 'course';
+  topic: string;
+  itemTitle: string;
+  level: Level;
+  language: UiLanguage;
+  moduleTitle?: string;
+  moduleSummary?: string;
+  lessonTitle: string;
+  lessonSummary?: string;
+  keyPoints?: string[];
+  content?: string;
+  practice?: string;
+}
+
+/** Generate only the outline of a learning path; details load on demand. */
+export async function generateOutlineWithLlm(
+  topic: string,
+  type: LearningType,
+  language: UiLanguage,
+  signal?: AbortSignal,
+  brief?: LearningBrief,
+): Promise<LlmGeneration> {
+  const response = await requestJson(
+    '/api/llm/outline',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ topic, type, language, ...(brief ? { brief } : {}) }),
+    },
+    GENERATE_TIMEOUT_MS,
+    signal,
+  );
+
+  if (!response.ok) throw errorFromPayload(response.data, response.status);
+  if (!isRecord(response.data) || !isLearningItem(response.data.item, type)) {
+    throw new LlmClientError(
+      'The LLM service returned an unexpected outline.',
+      'invalid_response',
+      response.status,
+    );
+  }
+
+  return {
+    item: response.data.item,
+    model: typeof response.data.model === 'string' ? response.data.model : null,
+  };
+}
+
+async function postDetail(
+  body: Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<unknown> {
+  const response = await requestJson(
+    '/api/llm/detail',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body),
+    },
+    GENERATE_TIMEOUT_MS,
+    signal,
+  );
+  if (!response.ok) throw errorFromPayload(response.data, response.status);
+  if (!isRecord(response.data) || !('detail' in response.data)) {
+    throw new LlmClientError(
+      'The LLM service returned an unexpected detail.',
+      'invalid_response',
+      response.status,
+    );
+  }
+  return response.data.detail;
+}
+
+function invalidDetail(): LlmClientError {
+  return new LlmClientError(
+    'The LLM service returned an unexpected detail.',
+    'invalid_response',
+    200,
+  );
+}
+
+function parseLessonSection(value: unknown): LessonSection {
+  if (
+    !isRecord(value) ||
+    typeof value.heading !== 'string' ||
+    !value.heading ||
+    !isStringArray(value.paragraphs) ||
+    value.paragraphs.length === 0
+  ) {
+    throw invalidDetail();
+  }
+  const section: LessonSection = {
+    heading: value.heading,
+    paragraphs: value.paragraphs,
+  };
+  if (isStringArray(value.bullets) && value.bullets.length > 0) {
+    section.bullets = value.bullets;
+  }
+  if (isStringArray(value.steps) && value.steps.length > 0) {
+    section.steps = value.steps;
+  }
+  if (Array.isArray(value.keyTerms)) {
+    const keyTerms: LessonKeyTerm[] = value.keyTerms
+      .filter(
+        (entry): entry is { term: string; definition: string } =>
+          isRecord(entry) &&
+          typeof entry.term === 'string' &&
+          Boolean(entry.term) &&
+          typeof entry.definition === 'string' &&
+          Boolean(entry.definition),
+      )
+      .map((entry) => ({ term: entry.term, definition: entry.definition }));
+    if (keyTerms.length > 0) section.keyTerms = keyTerms;
+  }
+  if (
+    isRecord(value.callout) &&
+    typeof value.callout.title === 'string' &&
+    typeof value.callout.body === 'string' &&
+    value.callout.title &&
+    value.callout.body &&
+    ['tip', 'insight', 'warning'].includes(String(value.callout.tone))
+  ) {
+    section.callout = {
+      tone: value.callout.tone as GuideCallout['tone'],
+      title: value.callout.title,
+      body: value.callout.body,
+    };
+  }
+  if (
+    isRecord(value.table) &&
+    isStringArray(value.table.columns) &&
+    value.table.columns.length >= 2 &&
+    Array.isArray(value.table.rows)
+  ) {
+    const columns = value.table.columns.slice(0, 6);
+    const rows = value.table.rows
+      .slice(0, 10)
+      .filter(Array.isArray)
+      .map((row) => columns.map((_, index) => (typeof row[index] === 'string' ? row[index] : '')))
+      .filter((row) => row.some(Boolean));
+    if (rows.length > 0) {
+      const table: LessonTable = { columns, rows };
+      if (typeof value.table.caption === 'string' && value.table.caption) {
+        table.caption = value.table.caption;
+      }
+      section.table = table;
+    }
+  }
+  if (isRecord(value.quote) && typeof value.quote.text === 'string' && value.quote.text) {
+    const quote: LessonQuote = { text: value.quote.text };
+    if (typeof value.quote.source === 'string' && value.quote.source) {
+      quote.source = value.quote.source;
+    }
+    section.quote = quote;
+  }
+  if (
+    isRecord(value.figure) &&
+    typeof value.figure.url === 'string' &&
+    /^https?:\/\//i.test(value.figure.url) &&
+    typeof value.figure.alt === 'string' &&
+    value.figure.alt
+  ) {
+    const figure: LessonFigure = { url: value.figure.url, alt: value.figure.alt };
+    if (typeof value.figure.caption === 'string' && value.figure.caption) {
+      figure.caption = value.figure.caption;
+    }
+    section.figure = figure;
+  }
+  if (isRecord(value.code) && typeof value.code.code === 'string' && value.code.code) {
+    section.code = {
+      language: typeof value.code.language === 'string' ? value.code.language : 'text',
+      label: typeof value.code.label === 'string' ? value.code.label : 'Example',
+      code: value.code.code,
+    };
+  }
+  return section;
+}
+
+function parseLessonDetail(value: unknown): LessonDetail {
+  if (!isRecord(value) || typeof value.practice !== 'string' || !value.practice) {
+    throw invalidDetail();
+  }
+  let sections: LessonSection[] | undefined;
+  if (Array.isArray(value.sections)) {
+    if (value.sections.length === 0) throw invalidDetail();
+    sections = value.sections.map(parseLessonSection);
+  }
+  const paragraphs =
+    isStringArray(value.paragraphs) && value.paragraphs.length > 0
+      ? value.paragraphs
+      : sections?.flatMap((section) => section.paragraphs) ?? [];
+  if (paragraphs.length === 0) throw invalidDetail();
+  const sources: LessonSource[] = [];
+  if (Array.isArray(value.sources)) {
+    for (const entry of value.sources) {
+      if (!isRecord(entry) || typeof entry.title !== 'string' || typeof entry.url !== 'string') continue;
+      try {
+        const url = new URL(entry.url);
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') continue;
+      } catch {
+        continue;
+      }
+      sources.push({
+        title: entry.title || entry.url,
+        url: entry.url,
+        ...(typeof entry.description === 'string' && entry.description
+          ? { description: entry.description }
+          : {}),
+      });
+    }
+  }
+  return {
+    paragraphs,
+    practice: value.practice,
+    ...(sections ? { sections } : {}),
+    ...(sources.length > 0 ? { sources } : {}),
+  };
+}
+
+function parseNodeDetail(value: unknown): NodeDetail {
+  if (
+    !isRecord(value) ||
+    typeof value.why !== 'string' ||
+    !value.why ||
+    typeof value.practice !== 'string' ||
+    !value.practice ||
+    !Array.isArray(value.resources)
+  ) {
+    throw invalidDetail();
+  }
+  const resources: Resource[] = value.resources.filter(
+    (entry): entry is Resource =>
+      isRecord(entry) && typeof entry.label === 'string' && typeof entry.url === 'string',
+  );
+  return { why: value.why, practice: value.practice, resources };
+}
+
+function parseGuideSectionDetail(value: unknown): GuideSectionDetail {
+  if (
+    !isRecord(value) ||
+    !isStringArray(value.paragraphs) ||
+    value.paragraphs.length === 0 ||
+    !isStringArray(value.bullets) ||
+    !isRecord(value.callout) ||
+    typeof value.callout.title !== 'string' ||
+    typeof value.callout.body !== 'string' ||
+    !['tip', 'insight', 'warning'].includes(String(value.callout.tone))
+  ) {
+    throw invalidDetail();
+  }
+
+  const detail: GuideSectionDetail = {
+    paragraphs: value.paragraphs,
+    bullets: value.bullets,
+    callout: {
+      tone: value.callout.tone as GuideCallout['tone'],
+      title: value.callout.title,
+      body: value.callout.body,
+    },
+  };
+  if (isRecord(value.code) && typeof value.code.code === 'string' && value.code.code) {
+    detail.code = {
+      language: typeof value.code.language === 'string' ? value.code.language : 'text',
+      label: typeof value.code.label === 'string' ? value.code.label : 'Example',
+      code: value.code.code,
+    };
+  }
+  return detail;
+}
+
+function parseQuestionDetail(value: unknown): Omit<QuizQuestionDetail, 'id'> {
+  if (
+    !isRecord(value) ||
+    typeof value.question !== 'string' ||
+    !value.question ||
+    typeof value.explanation !== 'string' ||
+    !isStringArray(value.options) ||
+    value.options.length !== 4 ||
+    new Set(value.options.map((option) => option.toLowerCase())).size !== 4 ||
+    typeof value.answerIndex !== 'number' ||
+    !Number.isInteger(value.answerIndex) ||
+    value.answerIndex < 0 ||
+    value.answerIndex >= 4
+  ) {
+    throw invalidDetail();
+  }
+  return {
+    question: value.question,
+    options: value.options,
+    answerIndex: value.answerIndex,
+    explanation: value.explanation,
+  };
+}
+
+function parseExerciseSet(value: unknown): LessonExerciseSet {
+  if (!isRecord(value) || !Array.isArray(value.exercises) || value.exercises.length === 0) {
+    throw invalidDetail();
+  }
+  return {
+    exercises: value.exercises.slice(0, 5).map((entry) => parseQuestionDetail(entry)),
+    followUpQuestions: isStringArray(value.followUpQuestions)
+      ? value.followUpQuestions.slice(0, 4)
+      : [],
+  };
+}
+
+export async function generateLessonDetail(
+  item: CourseItem,
+  moduleIndex: number,
+  lessonIndex: number,
+  language: UiLanguage,
+  signal?: AbortSignal,
+): Promise<LessonDetail> {
+  const module = item.modules[moduleIndex];
+  const lesson = module?.lessons[lessonIndex];
+  if (!module || !lesson) {
+    throw new LlmClientError('That lesson could not be found.', 'invalid_request', 0);
+  }
+  const detail = await postDetail(
+    {
+      type: 'course',
+      topic: item.topic,
+      itemTitle: item.title,
+      language,
+      level: item.level,
+      ...(item.brief ? { brief: item.brief } : {}),
+      target: {
+        kind: 'lesson',
+        moduleIndex,
+        lessonIndex,
+        moduleTitle: module.title,
+        moduleSummary: module.summary,
+        lessonTitle: lesson.title,
+        lessonSummary: lesson.summary,
+        keyPoints: lesson.keyPoints ?? [],
+      },
+    },
+    signal,
+  );
+  return parseLessonDetail(detail);
+}
+
+export async function generateNodeDetail(
+  item: RoadmapItem,
+  nodeId: string,
+  language: UiLanguage,
+  signal?: AbortSignal,
+): Promise<NodeDetail> {
+  const node = item.nodes.find((entry) => entry.id === nodeId);
+  if (!node) throw new LlmClientError('That milestone could not be found.', 'invalid_request', 0);
+  const stageIndex = item.stages.findIndex((stage) => stage.id === node.stageId);
+  const stage = item.stages[stageIndex];
+  const nodeIndex = item.nodes
+    .filter((entry) => entry.stageId === node.stageId)
+    .findIndex((entry) => entry.id === node.id);
+  if (!stage || nodeIndex < 0) {
+    throw new LlmClientError('That milestone could not be found.', 'invalid_request', 0);
+  }
+  const detail = await postDetail(
+    {
+      type: 'roadmap',
+      topic: item.topic,
+      itemTitle: item.title,
+      language,
+      level: item.level,
+      ...(item.brief ? { brief: item.brief } : {}),
+      target: {
+        kind: 'node',
+        stageIndex: Math.max(0, stageIndex),
+        nodeIndex,
+        stageTitle: stage.title,
+        stageSummary: stage.summary,
+        nodeTitle: node.title,
+        nodeSummary: node.summary,
+        keyPoints: node.keyPoints ?? [],
+      },
+    },
+    signal,
+  );
+  return parseNodeDetail(detail);
+}
+
+export async function generateGuideSectionDetail(
+  item: GuideItem,
+  sectionId: string,
+  language: UiLanguage,
+  signal?: AbortSignal,
+): Promise<GuideSectionDetail> {
+  const sectionIndex = item.sections.findIndex((section) => section.id === sectionId);
+  const section = item.sections[sectionIndex];
+  if (!section) throw new LlmClientError('That section could not be found.', 'invalid_request', 0);
+  const role: GuideSectionRole =
+    sectionIndex === 0 ? 'overview' : sectionIndex === item.sections.length - 1 ? 'plan' : 'stage';
+  const detail = await postDetail(
+    {
+      type: 'guide',
+      topic: item.topic,
+      itemTitle: item.title,
+      language,
+      level: item.level,
+      ...(item.brief ? { brief: item.brief } : {}),
+      target: {
+        kind: 'guide-section',
+        sectionIndex,
+        sectionCount: item.sections.length,
+        role,
+        sectionTitle: section.title,
+        sectionSummary: section.summary ?? '',
+        keyPoints: section.keyPoints ?? [],
+      },
+    },
+    signal,
+  );
+  return parseGuideSectionDetail(detail);
+}
+
+export async function generateQuizQuestionDetail(
+  item: QuizItem,
+  questionIndex: number,
+  language: UiLanguage,
+  signal?: AbortSignal,
+): Promise<QuizQuestionDetail> {
+  const questionCount = Math.max(item.questionCount ?? 0, item.questions.length) || 5;
+  const previousQuestions = item.questions
+    .slice(0, questionIndex)
+    .map((question) => question?.question)
+    .filter((question): question is string => Boolean(question));
+  const detail = await postDetail(
+    {
+      type: 'quiz',
+      topic: item.topic,
+      itemTitle: item.title,
+      language,
+      level: item.level,
+      ...(item.brief ? { brief: item.brief } : {}),
+      target: {
+        kind: 'quiz-question',
+        questionIndex,
+        questionCount,
+        previousQuestions,
+      },
+    },
+    signal,
+  );
+  return {
+    id: `${item.id}-q${questionIndex}`,
+    ...parseQuestionDetail(detail),
+  };
+}
+
+/** Generate the post-lesson question set from the lesson outline. */
+export async function generateLessonExercises(
+  item: CourseItem,
+  moduleIndex: number,
+  lessonIndex: number,
+  language: UiLanguage,
+  signal?: AbortSignal,
+  options?: { count?: number; previousQuestions?: string[] },
+): Promise<LessonExerciseSet> {
+  const module = item.modules[moduleIndex];
+  const lesson = module?.lessons[lessonIndex];
+  if (!module || !lesson) {
+    throw new LlmClientError('That lesson could not be found.', 'invalid_request', 0);
+  }
+  const response = await requestJson(
+    '/api/llm/exercises',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        type: 'course',
+        topic: item.topic,
+        itemTitle: item.title,
+        language,
+        level: item.level,
+        ...(item.brief ? { brief: item.brief } : {}),
+        moduleTitle: module.title,
+        moduleSummary: module.summary,
+        lessonTitle: lesson.title,
+        lessonSummary: lesson.summary,
+        keyPoints: lesson.keyPoints ?? [],
+        count: options?.count ?? 3,
+        previousQuestions: options?.previousQuestions ?? [],
+      }),
+    },
+    GENERATE_TIMEOUT_MS,
+    signal,
+  );
+  if (!response.ok) throw errorFromPayload(response.data, response.status);
+  if (!isRecord(response.data) || !Array.isArray(response.data.exercises)) {
+    throw new LlmClientError(
+      'The LLM service returned an unexpected question set.',
+      'invalid_response',
+      response.status,
+    );
+  }
+  return parseExerciseSet(response.data);
+}
+
+/** Ask the AI tutor a follow-up question about the current lesson. */
+export async function askLlmTutor(
+  messages: TutorMessage[],
+  context: TutorContext,
+  signal?: AbortSignal,
+): Promise<{ reply: string; model: string | null }> {
+  const response = await requestJson(
+    '/api/llm/chat',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ messages, context }),
+    },
+    CHAT_TIMEOUT_MS,
+    signal,
+  );
+  if (!response.ok) throw errorFromPayload(response.data, response.status);
+  if (!isRecord(response.data) || typeof response.data.reply !== 'string' || !response.data.reply) {
+    throw new LlmClientError(
+      'The LLM service returned an unexpected reply.',
+      'invalid_response',
+      response.status,
+    );
+  }
+  return {
+    reply: response.data.reply,
+    model: typeof response.data.model === 'string' ? response.data.model : null,
+  };
+}
