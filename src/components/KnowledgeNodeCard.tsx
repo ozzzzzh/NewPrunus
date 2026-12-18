@@ -14,9 +14,9 @@ import {
   Bot,
   ChevronDown,
   ChevronRight,
-  GitBranch,
   Highlighter,
   Italic,
+  Maximize2,
   MessageCircleQuestion,
   Pencil,
   Quote,
@@ -49,6 +49,7 @@ export interface KnowledgeNodeData extends Record<string, unknown> {
   onMarker: (id: string, marker: KnowledgeNodeMarker | undefined) => void;
   onContent: (id: string, content: string) => void;
   onDelete: (id: string) => void;
+  onEditingChange: (id: string, editing: boolean) => void;
 }
 
 export type KnowledgeFlowNode = Node<KnowledgeNodeData, 'knowledge'>;
@@ -172,6 +173,13 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
     editSignalRef.current = data.editSignal;
     startEditing();
   }, [data.editSignal]);
+
+  useEffect(() => {
+    data.onEditingChange(node.id, editing);
+    return () => {
+      if (editing) data.onEditingChange(node.id, false);
+    };
+  }, [data.onEditingChange, editing, node.id]);
 
   const finishEditing = (save: boolean) => {
     if (!editing) return;
@@ -344,10 +352,11 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
             type="button"
             title={t('Expand chain')}
             aria-label={t('Expand chain')}
+            data-tour="expand-btn"
             onClick={() => data.onFocusChain(node.id)}
             className="focus-ring grid h-6 w-6 place-items-center rounded-md text-slate-500 transition hover:bg-brand-500/10 hover:text-brand-200"
           >
-            <GitBranch className="h-3.5 w-3.5" />
+            <Maximize2 className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
@@ -443,7 +452,7 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
               const text = event.clipboardData.getData('text/plain');
               if (text) document.execCommand('insertText', false, text);
             }}
-            className="min-h-full whitespace-pre-wrap rounded-xl border border-brand-400/30 bg-[var(--surface-input)] p-2.5 text-[13px] leading-6 text-slate-200 outline-none ring-2 ring-brand-500/15"
+            className="nodrag nopan min-h-full whitespace-pre-wrap rounded-xl border border-brand-400/30 bg-[var(--surface-input)] p-2.5 text-[13px] leading-6 text-slate-200 outline-none ring-2 ring-brand-500/15"
           />
         ) : (
           <div key="node-view" className="text-[13px] leading-6 text-slate-300">

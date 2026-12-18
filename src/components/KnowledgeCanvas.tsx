@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Bot,
-  GitBranch,
   Loader2,
+  Maximize2,
   Plus,
   Send,
 } from 'lucide-react';
@@ -72,6 +72,7 @@ function buildFlow(
     onMarker: (id: string, marker: KnowledgeNodeMarker | undefined) => void;
     onContent: (id: string, content: string) => void;
     onDelete: (id: string) => void;
+    onEditingChange: (id: string, editing: boolean) => void;
   },
   focusPath: KnowledgeNode[] | null = null,
   editRequest: { nodeId: string; nonce: number } | null = null,
@@ -205,6 +206,7 @@ export function KnowledgeCanvas({
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [focusNodeId, setFocusNodeId] = useState<string | null>(null);
   const [editRequest, setEditRequest] = useState<{ nodeId: string; nonce: number } | null>(null);
+  const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
   const requestRef = useRef<AbortController | null>(null);
   const pendingAskKeyRef = useRef<string | null>(null);
   const flowRef = useRef<ReactFlowInstance<KnowledgeFlowNode, Edge> | null>(null);
@@ -250,6 +252,12 @@ export function KnowledgeCanvas({
     },
     [tree?.activeNodeId, updateTree],
   );
+  const handleEditingChange = useCallback((nodeId: string, editing: boolean) => {
+    setEditingNodeId((current) => {
+      if (editing) return nodeId;
+      return current === nodeId ? null : current;
+    });
+  }, []);
   const handleFocusChain = useCallback(
     (nodeId: string) => {
       setFocusNodeId(nodeId);
@@ -376,6 +384,7 @@ export function KnowledgeCanvas({
               onMarker: handleMarker,
               onContent: handleContent,
               onDelete: handleDelete,
+              onEditingChange: handleEditingChange,
             },
             focusPath,
             editRequest,
@@ -389,6 +398,7 @@ export function KnowledgeCanvas({
       handleActivate,
       handleContent,
       handleDelete,
+      handleEditingChange,
       handleFocusChain,
       handleMarker,
       handleToggleCollapse,
@@ -441,7 +451,7 @@ export function KnowledgeCanvas({
       {focusPath ? (
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--knowledge-border)] bg-[var(--surface-popover)] px-3 py-2 text-[11px] text-slate-500">
           <span className="inline-flex items-center gap-1.5">
-            <GitBranch className="h-3.5 w-3.5" />
+            <Maximize2 className="h-3.5 w-3.5" />
             {t('Focused chain')}
           </span>
           <button
@@ -463,6 +473,9 @@ export function KnowledgeCanvas({
           fitView
           fitViewOptions={{ padding: 0.18, maxZoom: 1 }}
           zoomOnDoubleClick={false}
+          zoomOnScroll={!editingNodeId}
+          zoomOnPinch={!editingNodeId}
+          panOnDrag={!editingNodeId}
           onInit={(instance) => {
             flowRef.current = instance;
           }}
@@ -477,8 +490,8 @@ export function KnowledgeCanvas({
           <Background color="var(--knowledge-grid)" gap={26} size={1} />
           <Controls showInteractive={false} />
           <MiniMap
-            pannable
-            zoomable
+            pannable={!editingNodeId}
+            zoomable={!editingNodeId}
             style={{ width: 140, height: 96 }}
             nodeColor={() => 'var(--color-brand-500)'}
             maskColor="rgba(0,0,0,0.16)"

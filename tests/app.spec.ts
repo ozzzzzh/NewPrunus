@@ -294,6 +294,15 @@ test('adds a lesson excerpt under the current node in the persistent canvas', as
   await node.locator('p').filter({ hasText: /./ }).first().dblclick();
   const editor = node.getByRole('textbox', { name: 'Edit node content' });
   await expect(editor).toBeVisible();
+  const viewport = page.locator('.react-flow__viewport');
+  const beforeWheel = await viewport.getAttribute('style');
+  const flowBox = await page.locator('.react-flow').boundingBox();
+  if (flowBox) {
+    await page.mouse.move(flowBox.x + flowBox.width - 30, flowBox.y + 30);
+    await page.mouse.wheel(0, 600);
+    await page.waitForTimeout(250);
+    expect(await viewport.getAttribute('style')).toBe(beforeWheel);
+  }
   await editor.press('Control+A');
   await expect(page.getByRole('toolbar', { name: 'Text formatting' })).toBeVisible();
   await page.getByRole('button', { name: 'Highlight text' }).click();
