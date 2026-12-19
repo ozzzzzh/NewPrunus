@@ -22,7 +22,7 @@ export function Header() {
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-[var(--header-bg)]">
+    <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-[var(--header-bg)]">
       <div className="flex min-h-16 w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:px-6 lg:px-8">
         <Logo />
 
@@ -40,7 +40,7 @@ export function Header() {
                   'focus-ring whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition',
                   isActive
                     ? 'bg-brand-500/10 text-brand-200 ring-1 ring-inset ring-brand-400/20'
-                    : 'text-slate-400 hover:bg-white/[0.05] hover:text-white',
+                    : 'text-slate-400 hover:bg-[var(--surface-subtle)] hover:text-white',
                 )
               }
             >

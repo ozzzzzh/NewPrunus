@@ -33,7 +33,7 @@ export function ProgressBar({
   const safeValue = clamp(value);
   return (
     <div
-      className={cn('w-full overflow-hidden rounded-full bg-white/[0.07]', height, className)}
+      className={cn('w-full overflow-hidden rounded-full bg-[var(--surface-hover)]', height, className)}
       role="progressbar"
       aria-valuemin={0}
       aria-valuemax={100}

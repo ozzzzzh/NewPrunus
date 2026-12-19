@@ -91,7 +91,7 @@ export function Library() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-24 pt-8 sm:px-6 sm:pt-10 lg:px-8">
+    <div className="mx-auto max-w-[1600px] px-4 pb-24 pt-8 sm:px-6 sm:pt-10 lg:px-8">
       <div className="flex animate-fade-up flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-brand-300/90">
@@ -106,7 +106,7 @@ export function Library() {
         </div>
 
         {hasAny ? (
-          <div className="flex w-fit items-center gap-2 rounded-2xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-2.5 text-xs text-slate-400">
+          <div className="flex w-fit items-center gap-2 rounded-2xl border border-[var(--line)] bg-[var(--surface-faint)] px-3.5 py-2.5 text-xs text-slate-400">
             <span className="font-semibold text-white">{data.items.length}</span>
             {t('paths')}
             <span className="text-slate-600">·</span>
@@ -121,7 +121,7 @@ export function Library() {
           type="button"
           onClick={handleExport}
           disabled={!hasAny}
-          className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 font-medium text-slate-300 transition hover:bg-white/[0.06] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+          className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-3 font-medium text-slate-300 transition hover:bg-[var(--surface-hover)] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
         >
           <Download className="h-3.5 w-3.5" strokeWidth={1.9} />
           {t('Export data')}
@@ -129,7 +129,7 @@ export function Library() {
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 font-medium text-slate-300 transition hover:bg-white/[0.06] hover:text-white"
+          className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-3 font-medium text-slate-300 transition hover:bg-[var(--surface-hover)] hover:text-white"
         >
           <Upload className="h-3.5 w-3.5" strokeWidth={1.9} />
           {t('Import data')}
@@ -149,7 +149,7 @@ export function Library() {
       </div>
 
       {!hasAny ? (
-        <div className="soft-card mt-8 flex animate-fade-up flex-col items-center rounded-[28px] px-6 py-16 text-center sm:py-20">
+        <div className="soft-card mt-8 flex animate-fade-up flex-col items-center rounded-[var(--radius-panel)] px-6 py-16 text-center sm:py-20">
           <span className="grid h-16 w-16 place-items-center rounded-2xl border border-brand-400/20 bg-gradient-to-br from-brand-500/20 to-brand-300/10 text-brand-200">
             <LibraryIcon className="h-7 w-7" strokeWidth={1.7} />
           </span>
@@ -169,7 +169,7 @@ export function Library() {
             </Link>
             <Link
               to="/explore"
-              className="focus-ring inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-5 text-sm font-medium text-slate-200 transition hover:bg-white/[0.06]"
+              className="focus-ring inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-5 text-sm font-medium text-slate-200 transition hover:bg-[var(--surface-hover)]"
             >
               {t('Explore proven paths')}
               <ArrowRight className="h-4 w-4" />
@@ -182,7 +182,7 @@ export function Library() {
             <div
               role="group"
               aria-label={t('Filter library by type')}
-              className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl border border-white/[0.07] bg-white/[0.025] p-1"
+              className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl border border-[var(--line)] bg-[var(--surface-faint)] p-1"
             >
               {FILTERS.map((entry) => {
                 const active = filter === entry.value;
@@ -196,14 +196,14 @@ export function Library() {
                       'focus-ring flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-[13px] font-medium transition',
                       active
                         ? 'tab-active shadow-sm'
-                        : 'text-slate-300 hover:bg-white/[0.05] hover:text-white',
+                        : 'text-slate-300 hover:bg-[var(--surface-subtle)] hover:text-white',
                     )}
                   >
                     {t(entry.label)}
                     <span
                       className={cn(
                         'rounded-full px-1.5 py-0.5 text-[10px] leading-none',
-                        active ? 'bg-slate-200 text-slate-600' : 'bg-white/[0.06] text-slate-400',
+                        active ? 'bg-slate-200 text-slate-600' : 'bg-[var(--surface-hover)] text-slate-400',
                       )}
                     >
                       {counts[entry.value]}
@@ -221,14 +221,14 @@ export function Library() {
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={t('Search your library...')}
-                className="h-11 w-full rounded-xl border border-white/10 bg-[var(--surface-input)] pl-10 pr-10 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10"
+                className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-input)] pl-10 pr-10 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10"
               />
               {query ? (
                 <button
                   type="button"
                   onClick={() => setQuery('')}
                   aria-label={t('Clear search')}
-                  className="focus-ring absolute right-2.5 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-white/[0.06] hover:text-white"
+                  className="focus-ring absolute right-2.5 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-[var(--surface-hover)] hover:text-white"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -255,14 +255,14 @@ export function Library() {
           </div>
 
           {filtered.length > 0 ? (
-            <div className="mt-4 border-t border-white/[0.08]">
+            <div className="mt-4 border-t border-[var(--line)]">
               {filtered.map((item) => (
                 <LearningCard key={item.id} item={item} onDelete={setPendingDelete} />
               ))}
             </div>
           ) : (
             <div className="soft-card mt-4 flex flex-col items-center rounded-3xl px-6 py-14 text-center">
-              <span className="grid h-14 w-14 place-items-center rounded-2xl border border-white/[0.08] bg-white/[0.03] text-slate-500">
+              <span className="grid h-14 w-14 place-items-center rounded-2xl border border-[var(--line)] bg-[var(--surface-faint)] text-slate-500">
                 <Search className="h-6 w-6" strokeWidth={1.7} />
               </span>
               <h2 className="mt-5 text-xl font-bold text-white">
@@ -274,7 +274,7 @@ export function Library() {
               <button
                 type="button"
                 onClick={clearFilters}
-                className="focus-ring mt-5 h-10 rounded-xl border border-white/10 bg-white/[0.03] px-4 text-sm font-medium text-slate-200 transition hover:bg-white/[0.06]"
+                className="focus-ring mt-5 h-10 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-4 text-sm font-medium text-slate-200 transition hover:bg-[var(--surface-hover)]"
               >
                 {t('Clear filters')}
               </button>

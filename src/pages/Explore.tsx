@@ -99,7 +99,7 @@ export function Explore() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-24 pt-8 sm:px-6 sm:pt-10 lg:px-8">
+    <div className="mx-auto max-w-[1600px] px-4 pb-24 pt-8 sm:px-6 sm:pt-10 lg:px-8">
       <div className="flex animate-fade-up flex-col gap-6 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-brand-300/90">
@@ -123,14 +123,14 @@ export function Explore() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t('Search topics, tags, tools...')}
-            className="h-11 w-full rounded-xl border border-white/10 bg-[var(--surface-input)] pl-10 pr-10 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10"
+            className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-input)] pl-10 pr-10 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10"
           />
           {query ? (
             <button
               type="button"
               onClick={() => setQuery('')}
               aria-label={t('Clear search')}
-              className="focus-ring absolute right-2.5 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-white/[0.06] hover:text-white"
+              className="focus-ring absolute right-2.5 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-[var(--surface-hover)] hover:text-white"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -165,13 +165,13 @@ export function Explore() {
             return (
               <article
                 key={pack.id}
-                className="soft-card flex animate-fade-up flex-col rounded-3xl p-5 transition duration-300 hover:border-white/20 sm:p-6"
+                className="soft-card soft-card-interactive flex animate-fade-up flex-col rounded-3xl p-5 sm:p-6"
                 style={{ animationDelay: `${Math.min(index * 35, 280)}ms` }}
               >
                 <div className="flex items-start justify-between gap-3">
                   <span
                     className={cn(
-                      'theme-inverse grid h-12 w-12 shrink-0 place-items-center rounded-2xl border bg-gradient-to-br text-white shadow-lg',
+                      'theme-inverse grid h-12 w-12 shrink-0 place-items-center rounded-xl border bg-gradient-to-br text-white shadow-[var(--elev-1)]',
                       meta.border,
                       meta.gradient,
                     )}
@@ -189,7 +189,7 @@ export function Explore() {
                     >
                       {t(pack.category)}
                     </span>
-                    <span className="rounded-full border border-white/[0.07] bg-white/[0.025] px-2.5 py-1 text-[11px] font-medium text-slate-400">
+                    <span className="rounded-full border border-[var(--line)] bg-[var(--surface-faint)] px-2.5 py-1 text-[11px] font-medium text-slate-400">
                       {t(pack.level)}
                     </span>
                   </div>
@@ -207,14 +207,14 @@ export function Explore() {
                   {display.tags.slice(0, 4).map((tag) => (
                     <span
                       key={tag}
-                      className="rounded-md bg-white/[0.035] px-2 py-0.5 text-[11px] text-slate-500"
+                      className="rounded-md bg-[var(--surface-faint)] px-2 py-0.5 text-[11px] text-slate-500"
                     >
                       {tag}
                     </span>
                   ))}
                 </div>
 
-                <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/[0.06] pt-4 text-xs text-slate-500">
+                <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--line-subtle)] pt-4 text-xs text-slate-500">
                   <span className="inline-flex items-center gap-1.5">
                     <Layers className="h-3.5 w-3.5" strokeWidth={1.8} />
                     {t('{count} stages', { count: pack.stages.length })}
@@ -247,7 +247,7 @@ export function Explore() {
                     type="button"
                     onClick={() => start(pack, 'course')}
                     disabled={anyBusy}
-                    className="focus-ring flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] text-sm font-medium text-slate-200 transition hover:border-brand-400/30 hover:bg-white/[0.06] disabled:cursor-wait disabled:opacity-60"
+                    className="btn-secondary focus-ring flex h-11 flex-1 items-center justify-center gap-2 rounded-xl text-sm font-medium disabled:cursor-wait disabled:opacity-60"
                   >
                     {busy === courseKey ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -263,7 +263,7 @@ export function Explore() {
         </div>
       ) : (
         <div className="soft-card mt-5 flex flex-col items-center rounded-3xl px-6 py-16 text-center">
-          <span className="grid h-14 w-14 place-items-center rounded-2xl border border-white/[0.08] bg-white/[0.03] text-slate-500">
+          <span className="grid h-14 w-14 place-items-center rounded-2xl border border-[var(--line)] bg-[var(--surface-faint)] text-slate-500">
             <Search className="h-6 w-6" strokeWidth={1.7} />
           </span>
           <h2 className="mt-5 text-xl font-bold text-white">
@@ -275,7 +275,7 @@ export function Explore() {
           <button
             type="button"
             onClick={() => setQuery('')}
-            className="focus-ring mt-5 h-10 rounded-xl border border-white/10 bg-white/[0.03] px-4 text-sm font-medium text-slate-200 transition hover:bg-white/[0.06]"
+            className="focus-ring mt-5 h-10 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-4 text-sm font-medium text-slate-200 transition hover:bg-[var(--surface-hover)]"
           >
             {t('Clear search')}
           </button>

@@ -26,7 +26,7 @@ import { LogoMark } from './Logo';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const INPUT_CLASS =
-  'h-12 w-full rounded-xl border border-white/10 bg-[var(--surface-input)] pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10';
+  'h-12 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-input)] pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10';
 
 const PERKS = [
   'Courses, roadmaps, guides and quizzes from one goal',
@@ -153,7 +153,7 @@ export function AuthModal() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="auth-title"
-        className="custom-scroll relative max-h-[94vh] w-full max-w-4xl animate-scale-in overflow-y-auto rounded-[28px] border border-white/10 bg-[var(--surface-modal)] shadow-[var(--shadow-modal)]"
+        className="custom-scroll relative max-h-[94vh] w-full max-w-4xl animate-scale-in overflow-y-auto rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface-modal)] shadow-[var(--shadow-modal)]"
       >
         <div className="grid md:grid-cols-[0.92fr_1.08fr]">
           <div className="theme-inverse relative hidden flex-col justify-between overflow-hidden bg-[var(--surface-auth-hero)] p-8 md:flex">
@@ -208,7 +208,7 @@ export function AuthModal() {
                 onClick={closeAuth}
                 disabled={Boolean(submitting)}
                 aria-label={t('Close sign in dialog')}
-                className="focus-ring grid h-9 w-9 place-items-center rounded-xl border border-white/[0.07] bg-white/[0.03] text-slate-400 transition hover:bg-white/[0.07] hover:text-white disabled:opacity-50"
+                className="focus-ring grid h-9 w-9 place-items-center rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] text-slate-400 transition hover:bg-[var(--surface-hover)] hover:text-white disabled:opacity-50"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -225,7 +225,7 @@ export function AuthModal() {
               </p>
             </div>
 
-            <div className="mt-5 grid grid-cols-2 rounded-xl border border-white/[0.07] bg-white/[0.025] p-1">
+            <div className="mt-5 grid grid-cols-2 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] p-1">
               {(['signin', 'signup'] as AuthMode[]).map((entry) => (
                 <button
                   key={entry}
@@ -307,7 +307,7 @@ export function AuthModal() {
                     type="button"
                     onClick={() => setShowPassword((value) => !value)}
                     aria-label={showPassword ? t('Hide password') : t('Show password')}
-                    className="focus-ring absolute right-2.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-white/[0.05] hover:text-slate-200"
+                    className="focus-ring absolute right-2.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-[var(--surface-subtle)] hover:text-slate-200"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -364,16 +364,16 @@ export function AuthModal() {
             </form>
 
             <div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-[0.16em] text-slate-600">
-              <span className="h-px flex-1 bg-white/[0.07]" />
+              <span className="h-px flex-1 bg-[var(--surface-hover)]" />
               {t('or')}
-              <span className="h-px flex-1 bg-white/[0.07]" />
+              <span className="h-px flex-1 bg-[var(--surface-hover)]" />
             </div>
 
             <button
               type="button"
               onClick={handleDemo}
               disabled={Boolean(submitting)}
-              className="focus-ring flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] text-sm font-medium text-slate-200 transition hover:border-brand-400/30 hover:bg-white/[0.06] disabled:opacity-60"
+              className="focus-ring flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] text-sm font-medium text-slate-200 transition hover:border-brand-400/30 hover:bg-[var(--surface-hover)] disabled:opacity-60"
             >
               {submitting === 'demo' ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

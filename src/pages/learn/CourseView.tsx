@@ -537,7 +537,7 @@ export function CourseView({ item }: { item: CourseItem }) {
               </div>
             </div>
 
-            <div className="custom-scroll mt-5 min-h-0 flex-1 overflow-y-auto border-t border-white/[0.06] pt-4 pr-1">
+            <div className="custom-scroll mt-5 min-h-0 flex-1 overflow-y-auto border-t border-[var(--line-subtle)] pt-4 pr-1">
               {renderOutline}
             </div>
           </aside>
@@ -546,7 +546,7 @@ export function CourseView({ item }: { item: CourseItem }) {
         {/* Mobile/tablet outline. */}
         <details
           ref={mobileOutlineRef}
-          className="border-y border-white/[0.08] py-3 xl:hidden"
+          className="border-y border-[var(--line)] py-3 xl:hidden"
         >
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl [&::-webkit-details-marker]:hidden">
             <span className="flex items-center gap-2 text-sm font-semibold text-white">
@@ -574,7 +574,7 @@ export function CourseView({ item }: { item: CourseItem }) {
                   <button
                     type="button"
                     onClick={restoreOutline}
-                    className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-[11px] font-medium text-slate-300 transition hover:bg-white/[0.06] hover:text-white"
+                    className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-faint)] px-2.5 text-[11px] font-medium text-slate-300 transition hover:bg-[var(--surface-hover)] hover:text-white"
                   >
                     <ListTree className="h-3.5 w-3.5" strokeWidth={1.9} />
                     {t('Show outline')}
@@ -584,7 +584,7 @@ export function CourseView({ item }: { item: CourseItem }) {
                   <button
                     type="button"
                     onClick={restoreCanvas}
-                    className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-[11px] font-medium text-slate-300 transition hover:bg-white/[0.06] hover:text-white"
+                    className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-faint)] px-2.5 text-[11px] font-medium text-slate-300 transition hover:bg-[var(--surface-hover)] hover:text-white"
                   >
                     <Network className="h-3.5 w-3.5" strokeWidth={1.9} />
                     {t('Show knowledge tree')}
@@ -608,7 +608,7 @@ export function CourseView({ item }: { item: CourseItem }) {
               </div>
             ) : null}
 
-            <header className="border-b border-white/[0.08] pb-6">
+            <header className="border-b border-[var(--line)] pb-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   {selectedModule ? (
@@ -668,7 +668,7 @@ export function CourseView({ item }: { item: CourseItem }) {
                   <button
                     type="button"
                     onClick={retryDetail}
-                    className="focus-ring mt-4 inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-4 text-sm font-medium text-slate-100 transition hover:bg-white/[0.08]"
+                    className="focus-ring mt-4 inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] px-4 text-sm font-medium text-slate-100 transition hover:bg-[var(--surface-hover)]"
                   >
                     <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
                     {t('Try again')}
@@ -707,14 +707,14 @@ export function CourseView({ item }: { item: CourseItem }) {
                       <button
                         type="button"
                         onClick={retryExercises}
-                        className="focus-ring mt-3 inline-flex h-9 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 text-xs font-medium text-slate-100 transition hover:bg-white/[0.08]"
+                        className="focus-ring mt-3 inline-flex h-9 items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] px-3.5 text-xs font-medium text-slate-100 transition hover:bg-[var(--surface-hover)]"
                       >
                         <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
                         {t('Try again')}
                       </button>
                     </div>
                   ) : exercisesUnavailable ? (
-                    <div className="rounded-2xl border border-dashed border-white/[0.08] bg-white/[0.02] px-4 py-3">
+                    <div className="rounded-2xl border border-dashed border-[var(--line)] bg-[var(--surface-faint)] px-4 py-3">
                       <p className="text-xs font-medium text-slate-300">
                         {t('No extra exercises yet')}
                       </p>
@@ -725,7 +725,7 @@ export function CourseView({ item }: { item: CourseItem }) {
                   ) : null}
                 </div>
 
-                <div className="mt-7 flex flex-col gap-2.5 border-t border-white/[0.06] pt-5 sm:flex-row">
+                <div className="mt-7 flex flex-col gap-2.5 border-t border-[var(--line-subtle)] pt-5 sm:flex-row">
                   <button
                     type="button"
                     onClick={() => toggleUnit(item.id, selectedLesson.id)}
@@ -752,7 +752,7 @@ export function CourseView({ item }: { item: CourseItem }) {
                     <button
                       type="button"
                       onClick={() => selectLesson(nextAfterSelected.id)}
-                      className="focus-ring inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-5 text-sm font-medium text-slate-200 transition hover:bg-white/[0.06]"
+                      className="focus-ring inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-5 text-sm font-medium text-slate-200 transition hover:bg-[var(--surface-hover)]"
                     >
                       {t('Next lesson')}
                       <ArrowRight className="h-4 w-4" strokeWidth={2} />
@@ -786,7 +786,7 @@ export function CourseView({ item }: { item: CourseItem }) {
               onPointerCancel={stopCanvasResize}
               className="focus-ring group absolute -left-3 top-0 z-20 hidden h-full w-6 cursor-col-resize touch-none select-none items-center justify-center rounded-xl xl:flex"
             >
-              <span className="h-10 w-1 rounded-full bg-white/10 transition group-hover:bg-brand-400/50" />
+              <span className="h-10 w-1 rounded-full bg-[var(--surface-active)] transition group-hover:bg-brand-400/50" />
             </div>
             <Suspense fallback={<CanvasFallback label={t('Preparing your learning space...')} />}>
               <KnowledgeCanvas
@@ -809,13 +809,16 @@ export function CourseView({ item }: { item: CourseItem }) {
         title={outlineCollapsed ? t('Show outline') : t('Hide outline')}
         style={{ left: outlineCollapsed ? 0 : PAGE_GUTTER_XL + OUTLINE_WIDTH }}
         className={cn(
-          'focus-ring fixed top-1/2 z-40 hidden h-16 w-7 -translate-y-1/2 select-none items-center justify-center rounded-r-xl border border-l-0 border-white/10 bg-[var(--surface-popover)] shadow-[0_10px_24px_-14px_rgb(0_0_0/0.45)] transition xl:flex',
+          'focus-ring group fixed top-1/2 z-40 hidden h-16 w-7 -translate-y-1/2 select-none items-center justify-center rounded-r-xl border border-l-0 border-[var(--line)] bg-[var(--surface-popover)] shadow-[var(--elev-2)] transition xl:flex',
           outlineCollapsed
             ? 'text-brand-300 hover:text-brand-200'
             : 'text-slate-400 hover:text-white',
         )}
       >
-        <ListTree className="h-4 w-4" strokeWidth={1.9} />
+        <ListTree
+          className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5"
+          strokeWidth={1.9}
+        />
       </button>
       <button
         type="button"
@@ -825,13 +828,16 @@ export function CourseView({ item }: { item: CourseItem }) {
         title={canvasCollapsed ? t('Show knowledge tree') : t('Hide knowledge tree')}
         style={{ right: canvasCollapsed ? 0 : canvasWidth + CANVAS_GUTTER_OFFSET }}
         className={cn(
-          'focus-ring fixed top-1/2 z-40 hidden h-16 w-7 -translate-y-1/2 select-none items-center justify-center rounded-l-xl border border-r-0 border-white/10 bg-[var(--surface-popover)] shadow-[0_10px_24px_-14px_rgb(0_0_0/0.45)] transition xl:flex',
+          'focus-ring group fixed top-1/2 z-40 hidden h-16 w-7 -translate-y-1/2 select-none items-center justify-center rounded-l-xl border border-r-0 border-[var(--line)] bg-[var(--surface-popover)] shadow-[var(--elev-2)] transition xl:flex',
           canvasCollapsed
             ? 'text-brand-300 hover:text-brand-200'
             : 'text-slate-400 hover:text-white',
         )}
       >
-        <Network className="h-4 w-4" strokeWidth={1.9} />
+        <Network
+          className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5"
+          strokeWidth={1.9}
+        />
       </button>
 
       {!canvasCollapsed ? (
@@ -844,7 +850,7 @@ export function CourseView({ item }: { item: CourseItem }) {
           }
           aria-label={canvasInView ? t('Back to lesson') : t('Jump to knowledge tree')}
           title={canvasInView ? t('Back to lesson') : t('Jump to knowledge tree')}
-          className="focus-ring fixed bottom-5 right-5 z-30 inline-flex h-11 items-center gap-2 rounded-full border border-white/10 bg-[var(--surface-popover)] px-4 text-xs font-medium text-slate-200 shadow-[0_14px_36px_-18px_rgb(0_0_0/0.55)] transition hover:border-brand-400/30 hover:text-white xl:hidden"
+          className="focus-ring fixed bottom-5 right-5 z-30 inline-flex h-11 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface-popover)] px-4 text-xs font-medium text-slate-200 shadow-[var(--elev-2)] transition hover:border-brand-400/30 hover:text-white xl:hidden"
         >
           {canvasInView ? (
             <BookOpen className="h-4 w-4" strokeWidth={1.9} />

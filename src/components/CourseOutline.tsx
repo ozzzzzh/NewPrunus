@@ -26,7 +26,7 @@ export function CourseOutline({
           <section key={module.id}>
             <div className="flex items-baseline justify-between gap-2 px-2">
               <div className="min-w-0">
-                <span className="mr-2 font-mono text-[9px] text-slate-600">
+                <span className="mr-2 font-mono text-[10px] tracking-wider text-slate-600">
                   {String(moduleIndex + 1).padStart(2, '0')}
                 </span>
                 <span className="text-[11px] font-semibold leading-4 text-slate-400">
@@ -51,10 +51,10 @@ export function CourseOutline({
                     onClick={() => onSelect(lesson.id)}
                     aria-current={active ? 'step' : undefined}
                     className={cn(
-                      'focus-ring flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left transition',
+                      'focus-ring relative flex w-full items-start gap-2 rounded-[var(--radius-sm)] px-2.5 py-2 text-left transition',
                       active
-                        ? 'bg-[var(--active-bg)] text-[var(--active-fg)]'
-                        : 'text-slate-400 hover:bg-white/[0.04] hover:text-white',
+                        ? 'bg-[var(--active-bg)] text-[var(--active-fg)] shadow-[var(--elev-1)] before:absolute before:bottom-2 before:left-0 before:top-2 before:w-0.5 before:rounded-full before:bg-brand-500 before:content-[""]'
+                        : 'text-slate-400 hover:bg-[var(--surface-subtle)] hover:text-white',
                     )}
                   >
                     <span
@@ -63,7 +63,8 @@ export function CourseOutline({
                         done
                           ? active
                             ? 'border-[var(--active-fg)]/50 text-[var(--active-fg)]'
-                            : 'border-slate-500 bg-white/[0.06] text-slate-300'
+                            : 'border-slate-500 bg-[var(--surface-hover)] text-slate-300'
+
                           : active
                             ? 'border-[var(--active-fg)]/45'
                             : 'border-slate-700',

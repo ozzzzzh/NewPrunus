@@ -105,7 +105,7 @@ export function ConfirmDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative w-full max-w-md animate-scale-in rounded-[26px] border border-white/10 bg-[var(--surface-modal)] p-6 shadow-[var(--shadow-dialog)] sm:p-7"
+        className="relative w-full max-w-md animate-scale-in rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface-modal)] p-6 shadow-[var(--shadow-dialog)] sm:p-7"
       >
         <div
           className={cn(
@@ -121,7 +121,7 @@ export function ConfirmDialog({
           type="button"
           onClick={onCancel}
           aria-label={t('Close dialog')}
-          className="focus-ring absolute right-5 top-5 grid h-8 w-8 place-items-center rounded-lg text-slate-500 transition hover:bg-white/[0.06] hover:text-slate-200"
+          className="focus-ring absolute right-5 top-5 grid h-8 w-8 place-items-center rounded-lg text-slate-500 transition hover:bg-[var(--surface-hover)] hover:text-slate-200"
         >
           <X className="h-4 w-4" />
         </button>
@@ -134,7 +134,7 @@ export function ConfirmDialog({
             type="button"
             autoFocus
             onClick={onCancel}
-            className="focus-ring h-11 rounded-xl border border-white/10 bg-white/[0.03] px-4 text-sm font-medium text-slate-200 transition hover:bg-white/[0.07]"
+            className="focus-ring h-11 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-4 text-sm font-medium text-slate-200 transition hover:bg-[var(--surface-hover)]"
           >
             {cancelLabel}
           </button>

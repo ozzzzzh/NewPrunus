@@ -117,7 +117,7 @@ export function GenerationProgress({
       </div>
 
       <div
-        className="mt-4 h-2 overflow-hidden rounded-full bg-white/[0.06]"
+        className="mt-4 h-2 overflow-hidden rounded-full bg-[var(--surface-hover)]"
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={100}
@@ -125,8 +125,8 @@ export function GenerationProgress({
         aria-label={title}
       >
         <div
-          className="relative h-full overflow-hidden rounded-full transition-[width] duration-700 ease-linear"
-          style={{ width: `${percent}%` }}
+          className="relative h-full overflow-hidden rounded-full"
+          style={{ width: `${percent}%`, transition: 'width 600ms var(--ease-standard)' }}
         >
           <div className={cn('absolute inset-0 rounded-full bg-gradient-to-r', styles.bar)} />
           <div
@@ -160,7 +160,7 @@ export function GenerationProgress({
                     ? 'border-emerald-400/15 bg-emerald-500/[0.06] text-emerald-200/90'
                     : active
                       ? styles.stepActive
-                      : 'border-white/[0.05] bg-white/[0.015] text-slate-500',
+                      : 'border-[var(--line-subtle)] bg-[var(--surface-faint)] text-slate-500',
                 )}
               >
                 {done ? (

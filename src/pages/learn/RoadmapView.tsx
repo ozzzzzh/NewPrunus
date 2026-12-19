@@ -240,7 +240,7 @@ export function RoadmapView({ item }: { item: RoadmapItem }) {
       </div>
 
       <div className="soft-card overflow-hidden rounded-3xl">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line-subtle)] px-5 py-3.5">
           <div className="flex items-center gap-2 text-xs text-slate-400">
             <Waypoints className="h-4 w-4 text-sky-300" strokeWidth={1.8} />
             {t('Click any milestone to see why it matters, a practice task and resources.')}
@@ -410,7 +410,7 @@ export function RoadmapView({ item }: { item: RoadmapItem }) {
       >
         {selectedNode ? (
           <>
-            <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-white/[0.06] bg-[var(--surface-drawer)] px-6 py-4 sm:px-8">
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-[var(--line-subtle)] bg-[var(--surface-drawer)] px-6 py-4 sm:px-8">
               <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-400">
                 <span className="rounded-full border border-sky-400/20 bg-sky-500/10 px-2.5 py-1 font-medium text-sky-200">
                   {t('Milestone {current} of {total}', {
@@ -427,7 +427,7 @@ export function RoadmapView({ item }: { item: RoadmapItem }) {
                 type="button"
                 onClick={() => setSelectedNodeId(null)}
                 aria-label={t('Close milestone')}
-                className="focus-ring grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/[0.07] bg-white/[0.03] text-slate-400 transition hover:bg-white/[0.07] hover:text-white"
+                className="focus-ring grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] text-slate-400 transition hover:bg-[var(--surface-hover)] hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -474,7 +474,7 @@ export function RoadmapView({ item }: { item: RoadmapItem }) {
                     <button
                       type="button"
                       onClick={() => setRetryTick((value) => value + 1)}
-                      className="focus-ring mt-4 inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-4 text-sm font-medium text-slate-100 transition hover:bg-white/[0.08]"
+                      className="focus-ring mt-4 inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] px-4 text-sm font-medium text-slate-100 transition hover:bg-[var(--surface-hover)]"
                     >
                       <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
                       {t('Try again')}
@@ -516,7 +516,7 @@ export function RoadmapView({ item }: { item: RoadmapItem }) {
                               href={resource.url}
                               target="_blank"
                               rel="noreferrer"
-                              className="focus-ring group flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] px-3.5 py-3 text-sm text-slate-300 transition hover:border-brand-400/30 hover:bg-white/[0.04] hover:text-white"
+                              className="focus-ring group flex items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-3.5 py-3 text-sm text-slate-300 transition hover:border-brand-400/30 hover:bg-[var(--surface-subtle)] hover:text-white"
                             >
                               <span>{resource.label}</span>
                               <ExternalLink
@@ -529,7 +529,7 @@ export function RoadmapView({ item }: { item: RoadmapItem }) {
                       </ul>
                     </div>
                   ) : (
-                    <div className="mt-7 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 text-xs leading-5 text-slate-500">
+                    <div className="mt-7 rounded-2xl border border-[var(--line)] bg-[var(--surface-faint)] p-4 text-xs leading-5 text-slate-500">
                       <span className="font-medium text-slate-300">{t('Go deeper:')}</span>{' '}
                       {t('find the official documentation and one high-quality long-form resource for “{title}”, then keep the best link in your notes.', {
                         title: item.title,
@@ -564,7 +564,7 @@ export function RoadmapView({ item }: { item: RoadmapItem }) {
                       <button
                         type="button"
                         onClick={() => setSelectedNodeId(nextAfterSelected.id)}
-                        className="focus-ring inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-5 text-sm font-medium text-slate-200 transition hover:bg-white/[0.06]"
+                        className="focus-ring inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-5 text-sm font-medium text-slate-200 transition hover:bg-[var(--surface-hover)]"
                       >
                         {t('Next milestone')}
                         <ArrowRight className="h-4 w-4" strokeWidth={2} />

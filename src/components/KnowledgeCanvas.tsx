@@ -426,7 +426,7 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
             <button
               type="button"
               onClick={() => setFocusNodeId(null)}
-              className="focus-ring inline-flex items-center gap-1 rounded-md px-2 py-1 text-slate-400 transition hover:bg-white/5 hover:text-slate-100"
+              className="focus-ring inline-flex items-center gap-1 rounded-md px-2 py-1 text-slate-400 transition hover:bg-[var(--surface-subtle)] hover:text-slate-100"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               {t('Back to full tree')}
@@ -437,7 +437,7 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
               onClick={() => tree && setFocusNodeId(tree.activeNodeId)}
               aria-label={t('Focused chain')}
               title={t('Focused chain')}
-              className="focus-ring inline-flex items-center gap-1 rounded-md px-2 py-1 text-slate-400 transition hover:bg-white/5 hover:text-slate-100"
+              className="focus-ring inline-flex items-center gap-1 rounded-md px-2 py-1 text-slate-400 transition hover:bg-[var(--surface-subtle)] hover:text-slate-100"
             >
               <Maximize2 className="h-3.5 w-3.5" />
               {t('Focused chain')}
@@ -453,7 +453,7 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
               'focus-ring grid h-7 w-7 place-items-center rounded-md transition',
               showMinimap
                 ? 'bg-brand-500/15 text-brand-200'
-                : 'text-slate-500 hover:bg-white/5 hover:text-slate-200',
+                : 'text-slate-500 hover:bg-[var(--surface-subtle)] hover:text-slate-200',
             )}
           >
             <MapIcon className="h-3.5 w-3.5" />
@@ -501,7 +501,7 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
           title={t('New node')}
           aria-label={t('New node')}
           onClick={handleAddNode}
-          className="focus-ring absolute bottom-4 right-4 z-20 grid h-11 w-11 place-items-center rounded-full border border-[var(--knowledge-border)] bg-[var(--knowledge-card)] text-slate-500 shadow-[0_8px_24px_-12px_rgb(0_0_0/0.4)] transition hover:border-brand-400/40 hover:text-brand-600 hover:shadow-[0_10px_26px_-12px_rgb(0_0_0/0.45)]"
+          className="focus-ring absolute bottom-4 right-4 z-20 grid h-11 w-11 place-items-center rounded-full border border-[var(--knowledge-border)] bg-[var(--knowledge-card)] text-slate-500 shadow-[var(--elev-2)] transition hover:border-brand-400/40 hover:text-brand-600 hover:shadow-[var(--elev-2)]"
         >
           <Plus className="h-5 w-5" />
         </button>
@@ -533,7 +533,7 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
                 ? t('Configure an external LLM to continue the conversation.')
                 : t('Ask about this knowledge branch...')
             }
-            className="min-h-[44px] max-h-[120px] min-w-0 flex-1 resize-none overflow-y-auto rounded-xl border border-white/10 bg-[var(--surface-input)] px-3 py-2.5 text-sm leading-5 text-white outline-none focus:border-brand-400/60 focus:ring-4 focus:ring-brand-500/10 disabled:opacity-60"
+            className="min-h-[44px] max-h-[120px] min-w-0 flex-1 resize-none overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface-input)] px-3 py-2.5 text-sm leading-5 text-white outline-none focus:border-brand-400/60 focus:ring-4 focus:ring-brand-500/10 disabled:opacity-60"
           />
           <button
             type="submit"
@@ -557,7 +557,7 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
               <button
                 type="button"
                 onClick={() => requestRef.current?.abort()}
-                className="focus-ring rounded-md px-1.5 py-0.5 text-[10px] font-medium text-slate-400 transition hover:bg-white/5 hover:text-slate-200"
+                className="focus-ring rounded-md px-1.5 py-0.5 text-[10px] font-medium text-slate-400 transition hover:bg-[var(--surface-subtle)] hover:text-slate-200"
               >
                 {t('Cancel')}
               </button>

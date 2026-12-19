@@ -88,8 +88,8 @@ function Footer() {
   const statusLabel =
     storageError ?? (saveStatus === 'saving' ? t('Saving…') : t('Saved to this browser'));
   return (
-    <footer className="mt-auto border-t border-white/[0.05]">
-      <div className="mx-auto flex max-w-7xl flex-col gap-1.5 px-4 py-7 text-xs leading-5 text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+    <footer className="mt-auto border-t border-[var(--line-subtle)]">
+      <div className="mx-auto flex max-w-[1600px] flex-col gap-1.5 px-4 py-7 text-xs leading-5 text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
         <p>{t('Skilltrail — turn any goal into a learning path.')}</p>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span>{t('Built with React + Tailwind CSS. Progress stays in this browser.')}</span>

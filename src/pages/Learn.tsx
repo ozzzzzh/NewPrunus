@@ -117,7 +117,7 @@ export function Learn() {
         <div className="mt-6 flex flex-wrap justify-center gap-2.5">
           <Link
             to="/library"
-            className="focus-ring inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-5 text-sm font-medium text-slate-200 transition hover:bg-white/[0.06]"
+            className="focus-ring inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-5 text-sm font-medium text-slate-200 transition hover:bg-[var(--surface-hover)]"
           >
             <ArrowLeft className="h-4 w-4" strokeWidth={2} />
             {t('Back to library')}
@@ -162,7 +162,7 @@ export function Learn() {
               setActionsOpen(false);
               setDialog('reset');
             }}
-            className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-400 transition hover:bg-white/[0.05] hover:text-white"
+            className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-400 transition hover:bg-[var(--surface-subtle)] hover:text-white"
           >
             <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.9} />
             {t('Reset progress')}
@@ -174,14 +174,14 @@ export function Learn() {
             aria-expanded={actionsOpen}
             aria-haspopup="menu"
             onClick={() => setActionsOpen((open) => !open)}
-            className="focus-ring grid h-9 w-9 place-items-center rounded-lg text-slate-400 transition hover:bg-white/[0.05] hover:text-white"
+            className="focus-ring grid h-9 w-9 place-items-center rounded-lg text-slate-400 transition hover:bg-[var(--surface-subtle)] hover:text-white"
           >
             <MoreHorizontal className="h-4 w-4" strokeWidth={1.9} />
           </button>
           {actionsOpen ? (
             <div
               role="menu"
-              className="absolute right-0 top-full z-30 mt-2 w-48 rounded-xl border border-white/10 bg-[var(--surface-popover)] p-1.5 shadow-[0_18px_44px_-22px_rgb(0_0_0/0.45)]"
+              className="absolute right-0 top-full z-30 mt-2 w-48 rounded-xl border border-[var(--line)] bg-[var(--surface-popover)] p-1.5 shadow-[var(--elev-2)]"
             >
               <button
                 type="button"
@@ -203,7 +203,7 @@ export function Learn() {
       <header className="mt-4 animate-fade-up">
         <div className="flex flex-wrap items-center gap-2">
           <TypeBadge type={item.type} size="md" />
-          <span className="rounded-full border border-white/[0.07] bg-white/[0.025] px-3 py-1.5 text-xs font-medium text-slate-400">
+          <span className="rounded-full border border-[var(--line)] bg-[var(--surface-faint)] px-3 py-1.5 text-xs font-medium text-slate-400">
             {t(item.level)}
           </span>
           <span className="text-xs text-slate-500">

@@ -307,12 +307,12 @@ export const KnowledgeNodeCard = memo(function KnowledgeNodeCard({
       role="treeitem"
       aria-selected={active}
       data-active={active ? 'true' : 'false'}
-      className={`group relative flex h-full w-full cursor-pointer flex-col overflow-visible rounded-2xl border bg-[var(--knowledge-card)] p-4 text-left transition-[background-color,border-color,box-shadow] duration-300 ${
+      className={`group relative flex h-full w-full cursor-pointer flex-col overflow-visible rounded-2xl border bg-[var(--knowledge-card)] p-4 text-left transition-[background-color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
         editing
-          ? 'border-brand-500 ring-2 ring-brand-300/30 shadow-[0_6px_28px_-8px_rgb(0_0_0/0.2)]'
+          ? 'border-brand-500 ring-2 ring-brand-300/30 shadow-[var(--elev-2)]'
           : active
-            ? 'border-brand-400 opacity-100 shadow-[0_6px_28px_-8px_rgb(0_0_0/0.2)]'
-            : 'border-[var(--node-border)] opacity-90 shadow-sm hover:border-brand-300 hover:opacity-100 hover:shadow-[0_6px_24px_-10px_rgb(0_0_0/0.16)]'
+            ? 'border-brand-400 opacity-100 shadow-[var(--elev-2)]'
+            : 'border-[var(--node-border)] opacity-90 shadow-sm hover:border-brand-300 hover:opacity-100 hover:shadow-[var(--elev-2)]'
       }`}
       onClick={handleCardClick}
       onDoubleClick={handleDoubleClick}
@@ -407,7 +407,7 @@ export const KnowledgeNodeCard = memo(function KnowledgeNodeCard({
 
       {markerOpen ? (
         <div
-          className="absolute right-3 top-10 z-30 flex items-center gap-0.5 rounded-xl border border-white/10 bg-[var(--surface-popover)] p-1.5 shadow-[0_14px_36px_-18px_rgb(0_0_0/0.5)]"
+          className="absolute right-3 top-10 z-30 flex items-center gap-0.5 rounded-xl border border-[var(--line)] bg-[var(--surface-popover)] p-1.5 shadow-[var(--elev-2)]"
           onClick={stop}
         >
           {MARKER_OPTIONS.map((option) => (
@@ -434,7 +434,7 @@ export const KnowledgeNodeCard = memo(function KnowledgeNodeCard({
                 data.onMarker(node.id, undefined);
                 setMarkerOpen(false);
               }}
-              className="grid h-8 w-7 place-items-center rounded-lg text-xs text-slate-500 transition hover:bg-white/5 hover:text-slate-200"
+              className="grid h-8 w-7 place-items-center rounded-lg text-xs text-slate-500 transition hover:bg-[var(--surface-subtle)] hover:text-slate-200"
             >
               ×
             </button>
@@ -445,7 +445,7 @@ export const KnowledgeNodeCard = memo(function KnowledgeNodeCard({
       {moreOpen && !editing ? (
         <div
           role="menu"
-          className="absolute right-3 top-10 z-30 w-40 rounded-xl border border-white/10 bg-[var(--surface-popover)] p-1.5 shadow-[0_14px_36px_-18px_rgb(0_0_0/0.5)]"
+          className="absolute right-3 top-10 z-30 w-40 rounded-xl border border-[var(--line)] bg-[var(--surface-popover)] p-1.5 shadow-[var(--elev-2)]"
           onClick={stop}
         >
           {node.childrenIds.length > 0 ? (
@@ -532,7 +532,7 @@ export const KnowledgeNodeCard = memo(function KnowledgeNodeCard({
               role="toolbar"
               aria-label={t('Text formatting')}
               style={{ left: selectionMenu.left, top: selectionMenu.top }}
-              className="fixed z-[80] flex -translate-x-1/2 -translate-y-full items-center gap-0.5 rounded-lg border border-white/10 bg-[var(--surface-popover)] p-1 shadow-[0_14px_36px_-18px_rgb(0_0_0/0.5)]"
+              className="fixed z-[80] flex -translate-x-1/2 -translate-y-full items-center gap-0.5 rounded-lg border border-[var(--line)] bg-[var(--surface-popover)] p-1 shadow-[var(--elev-2)]"
             >
               <button
                 type="button"

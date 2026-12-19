@@ -134,7 +134,7 @@ export function QuizView({ item }: { item: QuizItem }) {
             ].map((entry) => (
               <div
                 key={entry.label}
-                className="flex items-center gap-2.5 rounded-2xl border border-white/[0.06] bg-white/[0.02] px-3.5 py-3 text-sm text-slate-300"
+                className="flex items-center gap-2.5 rounded-2xl border border-[var(--line-subtle)] bg-[var(--surface-faint)] px-3.5 py-3 text-sm text-slate-300"
               >
                 <entry.Icon className="h-4 w-4 shrink-0 text-amber-300" strokeWidth={1.8} />
                 {entry.label}
@@ -191,7 +191,7 @@ export function QuizView({ item }: { item: QuizItem }) {
             </button>
             <Link
               to="/library"
-              className="focus-ring inline-flex h-12 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] px-5 text-sm font-medium text-slate-200 transition hover:bg-white/[0.06]"
+              className="focus-ring inline-flex h-12 items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-5 text-sm font-medium text-slate-200 transition hover:bg-[var(--surface-hover)]"
             >
               {t('Back to library')}
             </Link>
@@ -281,7 +281,7 @@ export function QuizView({ item }: { item: QuizItem }) {
                     setQuestionError(null);
                     setRetryTick((value) => value + 1);
                   }}
-                  className="focus-ring mt-4 inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-4 text-sm font-medium text-slate-100 transition hover:bg-white/[0.08]"
+                  className="focus-ring mt-4 inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] px-4 text-sm font-medium text-slate-100 transition hover:bg-[var(--surface-hover)]"
                 >
                   <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
                   {t('Try again')}
@@ -326,8 +326,8 @@ export function QuizView({ item }: { item: QuizItem }) {
                       className={cn(
                         'focus-ring group flex w-full items-start gap-3 rounded-2xl border p-4 text-left text-sm leading-6 transition sm:p-5',
                         active
-                          ? 'border-white/35 bg-white/[0.08] text-white'
-                          : 'border-white/[0.08] bg-white/[0.02] text-slate-300 hover:border-white/20 hover:bg-white/[0.04]',
+                          ? 'border-[var(--line-strong)] bg-[var(--surface-hover)] text-white'
+                          : 'border-[var(--line)] bg-[var(--surface-faint)] text-slate-300 hover:border-[var(--line-strong)] hover:bg-[var(--surface-subtle)]',
                       )}
                     >
                       <span
@@ -335,7 +335,7 @@ export function QuizView({ item }: { item: QuizItem }) {
                           'grid h-7 w-7 shrink-0 place-items-center rounded-lg border text-xs font-semibold transition',
                           active
                             ? 'theme-inverse border-transparent bg-gradient-to-br from-brand-500 to-fuchsia-500 text-white'
-                            : 'border-white/10 bg-white/[0.03] text-slate-400 group-hover:text-slate-200',
+                            : 'border-[var(--line)] bg-[var(--surface-faint)] text-slate-400 group-hover:text-slate-200',
                         )}
                       >
                         {String.fromCharCode(65 + optionIndex)}
@@ -353,7 +353,7 @@ export function QuizView({ item }: { item: QuizItem }) {
                   type="button"
                   onClick={() => setCurrent((value) => Math.max(0, value - 1))}
                   disabled={current === 0}
-                  className="focus-ring inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-4 text-sm font-medium text-slate-200 transition hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-35"
+                  className="focus-ring inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-4 text-sm font-medium text-slate-200 transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-35"
                 >
                   <ChevronLeft className="h-4 w-4" strokeWidth={2} />
                   {t('Previous')}
@@ -463,7 +463,7 @@ export function QuizView({ item }: { item: QuizItem }) {
               </button>
               <Link
                 to="/library"
-                className="focus-ring inline-flex h-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] px-4 text-sm font-medium text-slate-200 transition hover:bg-white/[0.06]"
+                className="focus-ring inline-flex h-11 items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-4 text-sm font-medium text-slate-200 transition hover:bg-[var(--surface-hover)]"
               >
                 {t('Back to library')}
               </Link>

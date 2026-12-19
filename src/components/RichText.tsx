@@ -154,7 +154,7 @@ export const RichText = memo(function RichText({ text }: { text: string }) {
           return (
             <code
               key={index}
-              className="mx-0.5 rounded-md border border-white/[0.07] bg-white/[0.06] px-1.5 py-0.5 font-mono text-[0.88em] text-slate-100"
+              className="mx-0.5 rounded-md border border-[var(--line)] bg-[var(--surface-hover)] px-1.5 py-0.5 font-mono text-[0.88em] text-slate-100"
             >
               {part.slice(1, -1)}
             </code>

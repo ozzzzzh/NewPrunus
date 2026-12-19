@@ -14,7 +14,7 @@ export function MarkdownLite({ text }: { text: string }) {
           return (
             <pre
               key={`code-${blockIndex}`}
-              className="custom-scroll overflow-x-auto rounded-xl border border-white/[0.08] bg-[var(--surface-code-2)] p-3 text-[12px] leading-5 text-slate-200"
+              className="custom-scroll overflow-x-auto rounded-xl border border-[var(--line)] bg-[var(--surface-code-2)] p-3 text-[12px] leading-5 text-slate-200"
             >
               <code data-language={language || undefined}>{code}</code>
             </pre>

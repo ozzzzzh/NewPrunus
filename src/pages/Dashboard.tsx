@@ -113,7 +113,7 @@ export function Dashboard() {
   ];
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-24 pt-8 sm:px-6 sm:pt-10 lg:px-8">
+    <div className="mx-auto max-w-[1600px] px-4 pb-24 pt-8 sm:px-6 sm:pt-10 lg:px-8">
       <div className="flex animate-fade-up flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-brand-300/90">
@@ -131,7 +131,7 @@ export function Dashboard() {
           <button
             type="button"
             onClick={() => openAuth('signup')}
-            className="group inline-flex w-fit items-center gap-2 rounded-2xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-2.5 text-xs text-slate-400 transition hover:border-brand-400/30 hover:text-slate-200"
+            className="group inline-flex w-fit items-center gap-2 rounded-2xl border border-[var(--line)] bg-[var(--surface-faint)] px-3.5 py-2.5 text-xs text-slate-400 transition hover:border-brand-400/30 hover:text-slate-200"
           >
             <span className="h-1.5 w-1.5 rounded-full bg-brand-400" aria-hidden="true" />
             {t('Guest mode')}
@@ -150,7 +150,7 @@ export function Dashboard() {
       {hasData ? (
         <>
           <div
-            className="mt-8 grid animate-fade-up grid-cols-2 gap-y-5 border-y border-white/[0.08] py-5 sm:grid-cols-4"
+            className="mt-8 grid animate-fade-up grid-cols-2 gap-y-5 border-y border-[var(--line)] py-5 sm:grid-cols-4"
             style={{ animationDelay: '120ms' }}
           >
             {statItems.map((stat, index) => (
@@ -158,7 +158,7 @@ export function Dashboard() {
                 key={stat.label}
                 className={cn(
                   'flex items-center gap-3',
-                  index > 0 && 'sm:border-l sm:border-white/[0.08] sm:pl-6',
+                  index > 0 && 'sm:border-l sm:border-[var(--line)] sm:pl-6',
                 )}
               >
                 <span className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-lg', stat.tint)}>
@@ -200,7 +200,7 @@ export function Dashboard() {
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
-            <div className="mt-5 border-t border-white/[0.08]">
+            <div className="mt-5 border-t border-[var(--line)]">
               {continueItems.map((item) => (
                 <LearningCard key={item.id} item={item} />
               ))}
@@ -230,7 +230,7 @@ export function Dashboard() {
                       : t('No steps logged yet — finish a lesson or quiz to start the chart.')}
                   </p>
                 </div>
-                <div className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] px-3 py-2">
+                <div className="flex items-center gap-3 rounded-2xl border border-[var(--line-subtle)] bg-[var(--surface-faint)] px-3 py-2">
                   <ProgressRing
                     value={dailyGoal}
                     size={44}
@@ -268,9 +268,9 @@ export function Dashboard() {
                           className={cn(
                             'w-full max-w-[28px] rounded-t-md transition-all duration-700',
                             day.count === 0
-                              ? 'bg-white/[0.05]'
+                              ? 'bg-[var(--surface-subtle)]'
                               : day.isToday
-                                ? 'bg-gradient-to-t from-brand-600 to-brand-300 shadow-[0_0_24px_-4px_rgba(126,163,117,0.5)]'
+                                ? 'bg-gradient-to-t from-brand-600 to-brand-300 shadow-[var(--elev-1)]'
                                 : 'bg-gradient-to-t from-brand-800 to-brand-400/80',
                           )}
                           style={{ height: `${height}%` }}
@@ -322,7 +322,7 @@ export function Dashboard() {
                       <li key={event.id}>
                         <Link
                           to={`/learn/${event.itemId}`}
-                          className="focus-ring -mx-2 flex items-center gap-3 rounded-2xl px-2 py-2.5 transition hover:bg-white/[0.03]"
+                          className="focus-ring -mx-2 flex items-center gap-3 rounded-2xl px-2 py-2.5 transition hover:bg-[var(--surface-faint)]"
                         >
                           <span
                             className={cn(
@@ -348,7 +348,7 @@ export function Dashboard() {
                   })}
                 </ul>
               ) : (
-                <div className="mt-5 rounded-2xl border border-dashed border-white/[0.08] px-4 py-8 text-center">
+                <div className="mt-5 rounded-2xl border border-dashed border-[var(--line)] px-4 py-8 text-center">
                   <p className="text-sm text-slate-400">{t('No activity yet.')}</p>
                   <p className="mt-1 text-xs text-slate-500">
                     {t('Finish a lesson or a quiz and it will show up here.')}
@@ -380,7 +380,7 @@ export function Dashboard() {
               </Link>
             </div>
 
-            <div className="mt-6 grid gap-8 border-t border-white/[0.08] pt-6 md:grid-cols-3">
+            <div className="mt-6 grid gap-8 border-t border-[var(--line)] pt-6 md:grid-cols-3">
               {STARTERS.map((pack) => {
                 const meta = CATEGORY_META[pack.category];
                 const Icon = meta.Icon;
@@ -421,7 +421,7 @@ export function Dashboard() {
               })}
             </div>
 
-            <div className="mt-9 grid gap-6 border-t border-white/[0.08] pt-7 sm:grid-cols-3">
+            <div className="mt-9 grid gap-6 border-t border-[var(--line)] pt-7 sm:grid-cols-3">
               {FEATURES.map((feature) => (
                 <div key={feature.title} className="flex gap-3">
                   <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand-500/10 text-brand-300">

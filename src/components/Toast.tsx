@@ -13,7 +13,7 @@ export function Toast() {
       {toast ? (
         <div
           key={toast.id}
-          className="flex max-w-md animate-fade-up items-center gap-2.5 rounded-2xl border border-white/10 bg-[var(--surface-toast)] px-4 py-3 text-sm font-medium text-slate-100 shadow-[var(--shadow-toast)]"
+          className="flex max-w-md animate-fade-up items-center gap-2.5 rounded-2xl border border-[var(--line)] bg-[var(--surface-toast)] px-4 py-3 text-sm font-medium text-slate-100 shadow-[var(--shadow-toast)]"
         >
           <CheckCircle2 className="h-[18px] w-[18px] shrink-0 text-brand-300" strokeWidth={2} />
           <span>{toast.message}</span>

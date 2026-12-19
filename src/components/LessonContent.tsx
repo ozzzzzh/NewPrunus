@@ -28,7 +28,7 @@ export function LessonContent({
             <section
               key={`${lesson.id}-section-${index}`}
               data-source-section-index={index}
-              className={cn(index > 0 && 'border-t border-white/[0.07] pt-9')}
+              className={cn(index > 0 && 'border-t border-[var(--line)] pt-9')}
             >
               <div className="flex items-baseline gap-3">
                 <span className="font-mono text-[11px] font-semibold tracking-[0.18em] text-brand-300/60">
@@ -60,7 +60,7 @@ export function LessonContent({
                       data-source-index={stepIndex}
                       className="flex gap-3 text-[15.5px] leading-7 text-slate-300"
                     >
-                      <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border border-white/[0.12] text-[11px] font-semibold text-slate-300">
+                      <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border border-[var(--line)] text-[11px] font-semibold text-slate-300">
                         {stepIndex + 1}
                       </span>
                       <span className="min-w-0">
@@ -92,7 +92,7 @@ export function LessonContent({
                       data-source-section={index}
                       data-source-kind="term"
                       data-source-index={termIndex}
-                      className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3.5"
+                      className="rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] p-3.5"
                     >
                       <dt className="text-[13px] font-semibold text-slate-100">{entry.term}</dt>
                       <dd className="mt-1 text-[13px] leading-6 text-slate-400">
@@ -109,7 +109,7 @@ export function LessonContent({
                       <RichText text={section.table.caption} />
                     </p>
                   ) : null}
-                  <div className="overflow-x-auto rounded-xl border border-white/[0.08]">
+                  <div className="overflow-x-auto rounded-xl border border-[var(--line)]">
                     <table className="w-full min-w-[480px] border-collapse text-left text-[14px] leading-6 text-slate-300">
                       <thead>
                         <tr>
@@ -117,7 +117,7 @@ export function LessonContent({
                             <th
                               key={columnIndex}
                               scope="col"
-                              className="border-b border-white/[0.08] bg-white/[0.035] px-3.5 py-2.5 text-[12px] font-semibold text-slate-400"
+                              className="border-b border-[var(--line)] bg-[var(--surface-faint)] px-3.5 py-2.5 text-[12px] font-semibold text-slate-400"
                             >
                               <RichText text={column} />
                             </th>
@@ -128,7 +128,7 @@ export function LessonContent({
                         {section.table.rows.map((row, rowIndex) => (
                           <tr
                             key={rowIndex}
-                            className="border-b border-white/[0.06] last:border-b-0"
+                            className="border-b border-[var(--line-subtle)] last:border-b-0"
                           >
                             {row.map((cell, cellIndex) => (
                               <td
@@ -178,7 +178,7 @@ export function LessonContent({
                     loading="lazy"
                     decoding="async"
                     referrerPolicy="no-referrer"
-                    className="max-h-[420px] w-full rounded-xl border border-white/[0.08] bg-white/[0.02] object-contain"
+                    className="max-h-[420px] w-full rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] object-contain"
                   />
                   {section.figure.caption ? (
                     <figcaption className="mt-2 text-center text-[12px] leading-5 text-slate-500">
@@ -214,9 +214,9 @@ export function LessonContent({
                   data-source-section={index}
                   data-source-kind="code"
                   data-source-index="0"
-                  className="mt-5 overflow-hidden rounded-2xl border border-white/[0.08] bg-[var(--surface-code-2)]"
+                  className="mt-5 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-code-2)]"
                 >
-                  <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-2.5 text-[11px] text-slate-500">
+                  <div className="flex items-center justify-between gap-3 border-b border-[var(--line-subtle)] px-4 py-2.5 text-[11px] text-slate-500">
                     <span className="font-medium text-slate-400">{section.code.label}</span>
                     <span className="font-mono uppercase tracking-[0.12em]">
                       {section.code.language}
@@ -249,7 +249,7 @@ export function LessonContent({
       )}
 
       {lesson.sources && lesson.sources.length > 0 ? (
-        <section className="mt-10 border-t border-white/[0.07] pt-6">
+        <section className="mt-10 border-t border-[var(--line)] pt-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
               {t('Sources')}

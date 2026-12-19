@@ -396,7 +396,7 @@ export function GeneratorCard() {
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="generator-panel overflow-hidden rounded-[28px] p-5 sm:p-7 lg:p-8"
+      className="generator-panel overflow-hidden rounded-[var(--radius-panel)] p-5 sm:p-7 lg:p-8"
     >
       <div className="relative">
         <h2 className="font-display text-2xl font-bold tracking-tight text-white sm:text-[28px]">
@@ -430,7 +430,7 @@ export function GeneratorCard() {
               'h-[62px] w-full rounded-2xl border bg-[var(--surface-input)] px-5 text-base text-white outline-none transition placeholder:text-slate-500 disabled:cursor-wait disabled:opacity-70 sm:text-[17px]',
               error
                 ? 'border-rose-400/50 focus:border-rose-400 focus:ring-4 focus:ring-rose-500/10'
-                : 'border-white/10 focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10',
+                : 'border-[var(--line)] focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10',
             )}
           />
           {error ? (
@@ -450,7 +450,7 @@ export function GeneratorCard() {
             role="tablist"
             aria-label={t('What to generate')}
             onKeyDown={handleTypeTabKeyDown}
-            className="no-scrollbar grid w-full grid-cols-2 gap-1 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-1 sm:flex sm:w-auto sm:items-center sm:overflow-x-auto"
+            className="no-scrollbar grid w-full grid-cols-2 gap-1 rounded-2xl border border-[var(--line)] bg-[var(--surface-faint)] p-1 sm:flex sm:w-auto sm:items-center sm:overflow-x-auto"
           >
             {TYPES.map((entry) => {
               const meta = TYPE_META[entry];
@@ -471,7 +471,7 @@ export function GeneratorCard() {
                     'focus-ring flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-[13px] font-medium transition disabled:opacity-60 sm:px-3.5 sm:py-2.5',
                     active
                       ? 'tab-active shadow-[var(--shadow-tab-active)]'
-                      : 'text-slate-300 hover:bg-white/[0.05] hover:text-white',
+                      : 'text-slate-300 hover:bg-[var(--surface-subtle)] hover:text-white',
                   )}
                 >
                   <Icon className="h-4 w-4" strokeWidth={active ? 2.1 : 1.8} />
@@ -506,7 +506,7 @@ export function GeneratorCard() {
           aria-labelledby={`generator-tab-${type}`}
         >
         {confirming ? (
-          <div className="mt-5 border-t border-white/[0.08] pt-4">
+          <div className="mt-5 border-t border-[var(--line)] pt-4">
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-300">
               {t('Before generating')}
             </p>
@@ -527,7 +527,7 @@ export function GeneratorCard() {
                   onChange={(event) =>
                     setBrief((current) => ({ ...current, audience: event.target.value }))
                   }
-                  className="h-11 w-full rounded-xl border border-white/10 bg-[var(--surface-input)] px-3 text-sm text-white outline-none transition focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10"
+                  className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-input)] px-3 text-sm text-white outline-none transition focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10"
                 >
                   {BRIEF_OPTIONS.audience.map((option) => (
                     <option key={option} value={option}>
@@ -545,7 +545,7 @@ export function GeneratorCard() {
                   onChange={(event) =>
                     setBrief((current) => ({ ...current, goal: event.target.value }))
                   }
-                  className="h-11 w-full rounded-xl border border-white/10 bg-[var(--surface-input)] px-3 text-sm text-white outline-none transition focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10"
+                  className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-input)] px-3 text-sm text-white outline-none transition focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10"
                 >
                   {BRIEF_OPTIONS.goal.map((option) => (
                     <option key={option} value={option}>
@@ -563,7 +563,7 @@ export function GeneratorCard() {
                   onChange={(event) =>
                     setBrief((current) => ({ ...current, duration: event.target.value }))
                   }
-                  className="h-11 w-full rounded-xl border border-white/10 bg-[var(--surface-input)] px-3 text-sm text-white outline-none transition focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10"
+                  className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-input)] px-3 text-sm text-white outline-none transition focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10"
                 >
                   {BRIEF_OPTIONS.duration.map((option) => (
                     <option key={option} value={option}>
@@ -618,7 +618,7 @@ export function GeneratorCard() {
                 type="button"
                 disabled={loading}
                 onClick={() => applySuggestion(suggestion)}
-                className="focus-ring rounded-full border border-white/[0.08] bg-white/[0.02] px-3 py-1.5 text-slate-300 transition hover:border-brand-400/30 hover:bg-brand-500/10 hover:text-white disabled:opacity-60"
+                className="focus-ring rounded-full border border-[var(--line)] bg-[var(--surface-faint)] px-3 py-1.5 text-slate-300 transition hover:border-brand-400/30 hover:bg-brand-500/10 hover:text-white disabled:opacity-60"
               >
                 {suggestion}
               </button>
