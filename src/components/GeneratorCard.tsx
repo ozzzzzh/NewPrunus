@@ -89,7 +89,7 @@ function EnginePill({ status, className }: { status: LlmStatus | null; className
       ? t('External LLM enabled via {provider}. Falls back to the local engine if a request fails.', {
           provider: status.provider ?? 'API',
         })
-      : t('Built-in local outline engine. Set LLM_API_KEY in .env to connect an external LLM.');
+      : t('Built-in local engine. Connect an external model to generate richer content.');
 
   return (
     <span
@@ -573,7 +573,7 @@ export function GeneratorCard() {
               type="submit"
               disabled={loading}
               aria-live="polite"
-              className="btn-primary focus-ring relative mt-5 flex h-[60px] w-full items-center justify-center gap-2.5 overflow-hidden rounded-2xl text-base font-semibold text-white sm:text-[17px]"
+              className="btn-primary focus-ring relative mt-5 flex h-12 w-full items-center justify-center gap-2.5 overflow-hidden rounded-xl text-base font-semibold text-white sm:ml-auto sm:w-auto sm:min-w-[220px] sm:px-7 sm:text-[15px]"
             >
           {loading ? (
             <Loader2 className="relative h-5 w-5 animate-spin" />

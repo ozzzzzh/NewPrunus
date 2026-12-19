@@ -18,6 +18,7 @@ import {
   Italic,
   Maximize2,
   MessageCircleQuestion,
+  MoreHorizontal,
   Pencil,
   Quote,
   Sprout,
@@ -124,7 +125,9 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
   const Icon = ROLE_ICON[node.role];
   const [editing, setEditing] = useState(false);
   const [markerOpen, setMarkerOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [selectionMenu, setSelectionMenu] = useState<{ left: number; top: number } | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
   const editorRef = useRef<HTMLDivElement | null>(null);
   const lastClickRef = useRef(0);
   const skipBlurSaveRef = useRef(false);
@@ -145,6 +148,7 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
       return;
     }
     setMarkerOpen(false);
+    setMoreOpen(false);
     const editor = editorRef.current;
     if (!editor) return;
     editor.textContent = node.content;
@@ -165,6 +169,7 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
 
   const startEditing = () => {
     setMarkerOpen(false);
+    setMoreOpen(false);
     setEditing(true);
   };
 
@@ -180,6 +185,18 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
       if (editing) data.onEditingChange(node.id, false);
     };
   }, [data.onEditingChange, editing, node.id]);
+
+  useEffect(() => {
+    if (!markerOpen && !moreOpen) return;
+    const closeOnPointerDown = (event: PointerEvent) => {
+      if (!cardRef.current?.contains(event.target as globalThis.Node)) {
+        setMarkerOpen(false);
+        setMoreOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', closeOnPointerDown);
+    return () => document.removeEventListener('pointerdown', closeOnPointerDown);
+  }, [markerOpen, moreOpen]);
 
   const finishEditing = (save: boolean) => {
     if (!editing) return;
@@ -246,6 +263,7 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
 
   const handleCardClick = () => {
     setMarkerOpen(false);
+    setMoreOpen(false);
     if (editing) return;
     const now = Date.now();
     if (now - lastClickRef.current < 320) {
@@ -283,6 +301,7 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
 
   return (
     <div
+      ref={cardRef}
       role="treeitem"
       aria-selected={active}
       data-active={active ? 'true' : 'false'}
@@ -291,7 +310,7 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
           ? 'border-brand-500 ring-2 ring-brand-300/30 shadow-[0_6px_28px_-8px_rgb(0_0_0/0.2)]'
           : active
             ? 'border-brand-400 opacity-100 shadow-[0_6px_28px_-8px_rgb(0_0_0/0.2)]'
-            : 'border-[var(--node-border)] opacity-75 shadow-sm hover:border-brand-300 hover:opacity-100 hover:shadow-[0_6px_24px_-10px_rgb(0_0_0/0.16)]'
+            : 'border-[var(--node-border)] opacity-90 shadow-sm hover:border-brand-300 hover:opacity-100 hover:shadow-[0_6px_24px_-10px_rgb(0_0_0/0.16)]'
       }`}
       onClick={handleCardClick}
       onDoubleClick={handleDoubleClick}
@@ -318,67 +337,70 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
           ) : null}
         </div>
 
-        <div className="flex items-center gap-0.5" onClick={stop}>
-          <button
-            type="button"
-            title={t('Marker')}
-            aria-label={t('Marker')}
-            aria-expanded={markerOpen}
-            onClick={() => setMarkerOpen((value) => !value)}
-            className="focus-ring grid h-6 w-6 place-items-center rounded-md text-slate-500 transition hover:bg-brand-500/10 hover:text-brand-200"
+        {editing ? (
+          <span
+            title={t('Esc cancels · Ctrl/Cmd+Enter saves')}
+            className="inline-flex items-center gap-1.5 rounded-full border border-brand-400/25 bg-brand-500/10 px-2.5 py-1 text-[10px] font-medium text-brand-200"
           >
-            {node.marker ? (
-              <span className="text-sm leading-none">{MARKER_EMOJI[node.marker]}</span>
-            ) : (
-              <Tag className="h-3.5 w-3.5" />
-            )}
-          </button>
-          {node.childrenIds.length > 0 ? (
+            <Pencil className="h-3 w-3" />
+            {t('Editing')}
+          </span>
+        ) : (
+          <div className="flex items-center gap-0.5" onClick={stop}>
             <button
               type="button"
-              title={node.collapsed ? t('Expand') : t('Collapse')}
-              aria-label={node.collapsed ? t('Expand') : t('Collapse')}
-              onClick={() => data.onToggleCollapse(node.id)}
-              className="focus-ring grid h-6 w-6 place-items-center rounded-md text-slate-500 transition hover:bg-brand-500/10 hover:text-brand-200"
+              title={t('Marker')}
+              aria-label={t('Marker')}
+              aria-expanded={markerOpen}
+              onClick={() => {
+                setMoreOpen(false);
+                setMarkerOpen((value) => !value);
+              }}
+              className="focus-ring grid h-7 w-7 place-items-center rounded-md text-slate-500 transition hover:bg-brand-500/10 hover:text-brand-200"
             >
-              {node.collapsed ? (
-                <ChevronRight className="h-3.5 w-3.5" />
+              {node.marker ? (
+                <span className="text-base leading-none">{MARKER_EMOJI[node.marker]}</span>
               ) : (
-                <ChevronDown className="h-3.5 w-3.5" />
+                <Tag className="h-4 w-4" />
               )}
             </button>
-          ) : null}
-          <button
-            type="button"
-            title={t('Expand chain')}
-            aria-label={t('Expand chain')}
-            data-tour="expand-btn"
-            onClick={() => data.onFocusChain(node.id)}
-            className="focus-ring grid h-6 w-6 place-items-center rounded-md text-slate-500 transition hover:bg-brand-500/10 hover:text-brand-200"
-          >
-            <Maximize2 className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            title={t('Edit')}
-            aria-label={t('Edit')}
-            onClick={startEditing}
-            className="focus-ring grid h-6 w-6 place-items-center rounded-md text-slate-500 transition hover:bg-brand-500/10 hover:text-brand-200"
-          >
-            <Pencil className="h-3.5 w-3.5" />
-          </button>
-          {node.role !== 'root' ? (
             <button
               type="button"
-              title={t('Delete')}
-              aria-label={t('Delete')}
-              onClick={() => data.onDelete(node.id)}
-              className="focus-ring grid h-6 w-6 place-items-center rounded-md text-slate-500 transition hover:bg-rose-500/10 hover:text-rose-300"
+              title={t('Expand chain')}
+              aria-label={t('Expand chain')}
+              data-tour="expand-btn"
+              onClick={() => data.onFocusChain(node.id)}
+              className="focus-ring grid h-7 w-7 place-items-center rounded-md text-slate-500 transition hover:bg-brand-500/10 hover:text-brand-200"
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Maximize2 className="h-4 w-4" />
             </button>
-          ) : null}
-        </div>
+            <button
+              type="button"
+              title={t('Edit')}
+              aria-label={t('Edit')}
+              onClick={startEditing}
+              className="focus-ring grid h-7 w-7 place-items-center rounded-md text-slate-500 transition hover:bg-brand-500/10 hover:text-brand-200"
+            >
+              <Pencil className="h-4 w-4" />
+            </button>
+            {node.childrenIds.length > 0 || node.role !== 'root' ? (
+              <button
+                type="button"
+                title={t('More node actions')}
+                aria-label={t('More node actions')}
+                aria-expanded={moreOpen}
+                aria-haspopup="menu"
+                onClick={() => {
+                  setMarkerOpen(false);
+                  setMoreOpen((value) => !value);
+                }}
+                className="focus-ring grid h-7 w-7 place-items-center rounded-md text-slate-500 transition hover:bg-brand-500/10 hover:text-brand-200"
+              >
+                <MoreHorizontal className="h-4 w-4" />
+              </button>
+            ) : null}
+          </div>
+        )}
       </div>
 
       {markerOpen ? (
@@ -413,6 +435,47 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
               className="grid h-8 w-7 place-items-center rounded-lg text-xs text-slate-500 transition hover:bg-white/5 hover:text-slate-200"
             >
               ×
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {moreOpen && !editing ? (
+        <div
+          role="menu"
+          className="absolute right-3 top-10 z-30 w-40 rounded-xl border border-white/10 bg-[var(--surface-popover)] p-1.5 shadow-[0_14px_36px_-18px_rgb(0_0_0/0.5)]"
+          onClick={stop}
+        >
+          {node.childrenIds.length > 0 ? (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMoreOpen(false);
+                data.onToggleCollapse(node.id);
+              }}
+              className="focus-ring flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-slate-300 transition hover:bg-brand-500/10 hover:text-brand-100"
+            >
+              {node.collapsed ? (
+                <ChevronRight className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+              {node.collapsed ? t('Expand') : t('Collapse')}
+            </button>
+          ) : null}
+          {node.role !== 'root' ? (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMoreOpen(false);
+                data.onDelete(node.id);
+              }}
+              className="focus-ring flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-rose-300 transition hover:bg-rose-500/10"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              {t('Delete')}
             </button>
           ) : null}
         </div>

@@ -37,7 +37,7 @@ export function Header() {
                 cn(
                   'focus-ring whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition',
                   isActive
-                    ? 'text-brand-200'
+                    ? 'bg-brand-500/10 text-brand-200 ring-1 ring-inset ring-brand-400/20'
                     : 'text-slate-400 hover:bg-white/[0.05] hover:text-white',
                 )
               }

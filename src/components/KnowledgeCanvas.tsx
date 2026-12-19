@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Bot,
   Loader2,
+  Map as MapIcon,
   Maximize2,
   Plus,
   Send,
@@ -42,6 +43,7 @@ import {
   updateKnowledgeNode,
 } from '../lib/knowledgeTree';
 import { buildCourseTutorContext } from '../lib/tutorContext';
+import { cn } from '../lib/utils';
 import type {
   CourseItem,
   CourseLesson,
@@ -207,6 +209,7 @@ export function KnowledgeCanvas({
   const [focusNodeId, setFocusNodeId] = useState<string | null>(null);
   const [editRequest, setEditRequest] = useState<{ nodeId: string; nonce: number } | null>(null);
   const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
+  const [showMinimap, setShowMinimap] = useState(false);
   const requestRef = useRef<AbortController | null>(null);
   const pendingAskKeyRef = useRef<string | null>(null);
   const flowRef = useRef<ReactFlowInstance<KnowledgeFlowNode, Edge> | null>(null);
@@ -370,6 +373,17 @@ export function KnowledgeCanvas({
         : null,
     [focusNodeId, tree],
   );
+  const focusPathLabel = useMemo(() => {
+    if (!focusPath || !course) return '';
+    return focusPath
+      .map((node) => {
+        const label = node.role === 'root' ? course.title : node.content;
+        const compact = label.replace(/\s+/g, ' ').trim();
+        return compact.length > 24 ? `${compact.slice(0, 24)}…` : compact;
+      })
+      .join(' → ');
+  }, [course, focusPath]);
+  const nodeCount = tree ? Object.keys(tree.nodes).length : 0;
   const flow = useMemo(
     () =>
       tree && course
@@ -448,22 +462,60 @@ export function KnowledgeCanvas({
     <div
       className={`relative flex h-full min-h-[480px] flex-col overflow-hidden rounded-2xl border border-[var(--knowledge-border)] bg-[var(--knowledge-canvas-bg)] ${className}`}
     >
-      {focusPath ? (
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--knowledge-border)] bg-[var(--surface-popover)] px-3 py-2 text-[11px] text-slate-500">
-          <span className="inline-flex items-center gap-1.5">
-            <Maximize2 className="h-3.5 w-3.5" />
-            {t('Focused chain')}
+      <div className="flex shrink-0 items-center gap-2 border-b border-[var(--knowledge-border)] bg-[var(--surface-popover)] px-3 py-2 text-[11px] text-slate-500">
+        <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-slate-400">
+          <Maximize2 className="h-3.5 w-3.5" />
+          {t('Knowledge tree')}
+          <span className="rounded-full border border-[var(--knowledge-border)] px-1.5 py-0.5 text-[10px] font-normal text-slate-500">
+            {nodeCount}
           </span>
+        </span>
+        {focusPath ? (
+          <span className="min-w-0 flex-1 truncate text-slate-500" title={focusPathLabel}>
+            {focusPathLabel}
+          </span>
+        ) : (
+          <span className="min-w-0 flex-1" />
+        )}
+        <div className="ml-auto flex shrink-0 items-center gap-0.5">
+          {focusPath ? (
+            <button
+              type="button"
+              onClick={() => setFocusNodeId(null)}
+              className="focus-ring inline-flex items-center gap-1 rounded-md px-2 py-1 text-slate-400 transition hover:bg-white/5 hover:text-slate-100"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              {t('Back to full tree')}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => tree && setFocusNodeId(tree.activeNodeId)}
+              aria-label={t('Focused chain')}
+              title={t('Focused chain')}
+              className="focus-ring inline-flex items-center gap-1 rounded-md px-2 py-1 text-slate-400 transition hover:bg-white/5 hover:text-slate-100"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+              {t('Focused chain')}
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => setFocusNodeId(null)}
-            className="focus-ring inline-flex items-center gap-1 rounded-md px-2 py-1 text-slate-400 transition hover:bg-white/5 hover:text-slate-100"
+            onClick={() => setShowMinimap((visible) => !visible)}
+            aria-label={t('Minimap')}
+            aria-pressed={showMinimap}
+            title={t('Minimap')}
+            className={cn(
+              'focus-ring grid h-7 w-7 place-items-center rounded-md transition',
+              showMinimap
+                ? 'bg-brand-500/15 text-brand-200'
+                : 'text-slate-500 hover:bg-white/5 hover:text-slate-200',
+            )}
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            {t('Back to full tree')}
+            <MapIcon className="h-3.5 w-3.5" />
           </button>
         </div>
-      ) : null}
+      </div>
 
       <div className="relative min-h-0 flex-1">
         <ReactFlow
@@ -489,14 +541,23 @@ export function KnowledgeCanvas({
         >
           <Background color="var(--knowledge-grid)" gap={26} size={1} />
           <Controls showInteractive={false} />
-          <MiniMap
-            pannable={!editingNodeId}
-            zoomable={!editingNodeId}
-            style={{ width: 140, height: 96 }}
-            nodeColor={() => 'var(--color-brand-500)'}
-            maskColor="rgba(0,0,0,0.16)"
-          />
+          {showMinimap ? (
+            <MiniMap
+              pannable={!editingNodeId}
+              zoomable={!editingNodeId}
+              style={{ width: 140, height: 96 }}
+              nodeColor={() => 'var(--color-brand-500)'}
+              maskColor="rgba(0,0,0,0.16)"
+            />
+          ) : null}
         </ReactFlow>
+        {!focusPath && nodeCount <= 1 ? (
+          <div className="pointer-events-none absolute inset-x-0 top-6 z-10 flex justify-center px-6 text-center">
+            <p className="max-w-xs rounded-full border border-[var(--knowledge-border)] bg-[var(--surface-popover)]/80 px-3 py-1.5 text-[11px] leading-5 text-slate-500 backdrop-blur-sm">
+              {t('Attach a lesson excerpt to the root, or press + to add a note.')}
+            </p>
+          </div>
+        ) : null}
       </div>
 
       <form

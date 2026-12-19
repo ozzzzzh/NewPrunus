@@ -171,6 +171,12 @@ html[data-theme="light"] {
   --knowledge-border: rgb(63 92 56 / 0.1);
 }
 
+@media (min-width: 1280px) {
+  .course-workspace {
+    grid-template-columns: 220px minmax(0, 1fr) var(--canvas-width, 520px);
+  }
+}
+
 /* The reading column stays intentionally quiet: brand and semantic colors are
    scoped back to neutral grays inside the article while navigation, the tutor,
    and the rest of the application keep the Prunus leaf-green brand accent. */

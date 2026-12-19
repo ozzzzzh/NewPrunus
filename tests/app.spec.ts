@@ -96,7 +96,8 @@ test('generates a course, tracks progress and keeps it after reload', async ({ p
   await resetDialog.getByRole('button', { name: 'Reset progress' }).click();
   await expect(page.getByText('0 of 12 lessons').first()).toBeVisible();
 
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
   const deleteDialog = page.getByRole('dialog', { name: /Delete “PostgreSQL Performance Tuning”/ });
   await expect(deleteDialog).toBeVisible();
   await deleteDialog.getByRole('button', { name: 'Delete path' }).click();
@@ -684,9 +685,11 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
     .filter({ has: page.locator('a[title^="Open source"]') })
     .first();
   await expect(sourceCard).toHaveCount(1);
-  await rootNode.getByRole('button', { name: 'Collapse' }).click();
+  await rootNode.getByRole('button', { name: 'More node actions' }).click();
+  await rootNode.getByRole('menuitem', { name: 'Collapse' }).click();
   await expect(sourceCard).toHaveCount(0);
-  await rootNode.getByRole('button', { name: 'Expand', exact: true }).click();
+  await rootNode.getByRole('button', { name: 'More node actions' }).click();
+  await rootNode.getByRole('menuitem', { name: 'Expand' }).click();
   await expect(sourceCard).toHaveCount(1);
 
   await sourceCard.click();
@@ -709,7 +712,8 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
   await expect(flowNode('Explain this excerpt')).toHaveCount(1);
 
   const questionCard = flowNode('Explain this excerpt').first();
-  await questionCard.getByRole('button', { name: 'Delete' }).click();
+  await questionCard.getByRole('button', { name: 'More node actions' }).click();
+  await questionCard.getByRole('menuitem', { name: 'Delete' }).click();
   const deleteDialog = page.getByRole('dialog', { name: 'Delete this subtree?' });
   await expect(deleteDialog).toBeVisible();
   await expect(deleteDialog).toContainText('This removes 4 nodes');

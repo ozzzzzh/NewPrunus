@@ -1,6 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, Clock, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Clock,
+  MoreHorizontal,
+  RotateCcw,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { TypeBadge } from '../components/TypeBadge';
 import { useApp } from '../context/AppContext';
@@ -44,12 +52,30 @@ export function Learn() {
   const { data, touchItem, resetItemProgress, deleteItem, language, t } = useApp();
   const [dialog, setDialog] = useState<'reset' | 'delete' | null>(null);
   const [viewVersion, setViewVersion] = useState(0);
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const actionsRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (id) touchItem(id);
     // Only re-run when opening a different path, not when progress changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  useEffect(() => {
+    if (!actionsOpen) return;
+    const closeOnPointerDown = (event: PointerEvent) => {
+      if (!actionsRef.current?.contains(event.target as Node)) setActionsOpen(false);
+    };
+    const closeOnKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setActionsOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnPointerDown);
+    document.addEventListener('keydown', closeOnKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnPointerDown);
+      document.removeEventListener('keydown', closeOnKeyDown);
+    };
+  }, [actionsOpen]);
 
   const item = data.items.find((entry) => entry.id === id);
 
@@ -89,37 +115,69 @@ export function Learn() {
   const MetaIcon = meta.Icon;
 
   return (
-    <div className="mx-auto max-w-[2400px] px-4 pb-24 pt-6 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-[2400px] px-4 pb-24 pt-5 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
-          to="/library"
-          className="focus-ring inline-flex items-center gap-1.5 rounded-lg text-sm text-slate-400 transition hover:text-white"
+        <nav
+          aria-label={t('Breadcrumb')}
+          className="flex min-w-0 items-center gap-2 text-sm"
         >
-          <ArrowLeft className="h-4 w-4" strokeWidth={2} />
-          {t('Library')}
-        </Link>
+          <Link
+            to="/library"
+            className="focus-ring inline-flex shrink-0 items-center gap-1.5 rounded-lg text-slate-400 transition hover:text-white"
+          >
+            <ArrowLeft className="h-4 w-4" strokeWidth={2} />
+            {t('Library')}
+          </Link>
+          <span className="text-slate-600">/</span>
+          <span className="truncate text-slate-500">{item.title}</span>
+        </nav>
 
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div ref={actionsRef} className="relative flex flex-wrap items-center justify-end gap-1.5">
           <button
             type="button"
-            onClick={() => setDialog('reset')}
-            className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/[0.07] bg-white/[0.025] px-3 text-xs font-medium text-slate-300 transition hover:bg-white/[0.06] hover:text-white"
+            onClick={() => {
+              setActionsOpen(false);
+              setDialog('reset');
+            }}
+            className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-400 transition hover:bg-white/[0.05] hover:text-white"
           >
             <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.9} />
             {t('Reset progress')}
           </button>
           <button
             type="button"
-            onClick={() => setDialog('delete')}
-            className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/[0.07] bg-white/[0.025] px-3 text-xs font-medium text-rose-300 transition hover:border-rose-400/25 hover:bg-rose-500/10"
+            aria-label={t('More actions')}
+            title={t('More actions')}
+            aria-expanded={actionsOpen}
+            aria-haspopup="menu"
+            onClick={() => setActionsOpen((open) => !open)}
+            className="focus-ring grid h-9 w-9 place-items-center rounded-lg text-slate-400 transition hover:bg-white/[0.05] hover:text-white"
           >
-            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.9} />
-            {t('Delete')}
+            <MoreHorizontal className="h-4 w-4" strokeWidth={1.9} />
           </button>
+          {actionsOpen ? (
+            <div
+              role="menu"
+              className="absolute right-0 top-full z-30 mt-2 w-48 rounded-xl border border-white/10 bg-[var(--surface-popover)] p-1.5 shadow-[0_18px_44px_-22px_rgb(0_0_0/0.45)]"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setActionsOpen(false);
+                  setDialog('delete');
+                }}
+                className="focus-ring flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-rose-300 transition hover:bg-rose-500/10"
+              >
+                <Trash2 className="h-3.5 w-3.5" strokeWidth={1.9} />
+                {t('Delete')}
+              </button>
+            </div>
+          ) : null}
         </div>
       </div>
 
-      <header className="mt-5 animate-fade-up">
+      <header className="mt-4 animate-fade-up">
         <div className="flex flex-wrap items-center gap-2">
           <TypeBadge type={item.type} size="md" />
           <span className="rounded-full border border-white/[0.07] bg-white/[0.025] px-3 py-1.5 text-xs font-medium text-slate-400">
@@ -132,10 +190,10 @@ export function Learn() {
           </span>
         </div>
 
-        <h1 className="mt-4 max-w-4xl font-display text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl">
+        <h1 className="mt-3 max-w-4xl font-display text-2xl font-bold leading-tight tracking-tight text-white sm:text-[30px]">
           {item.title}
         </h1>
-        <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-400 sm:text-[15px]">
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400 sm:text-[15px]">
           {item.description}
         </p>
 
@@ -158,7 +216,7 @@ export function Learn() {
         </div>
       </header>
 
-      <div className="mt-7">
+      <div className="mt-6">
         {item.type === 'course' ? (
           <CourseView key={`${item.id}-${viewVersion}`} item={item} />
         ) : item.type === 'roadmap' ? (

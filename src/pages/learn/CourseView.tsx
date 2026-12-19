@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -62,7 +68,11 @@ export function CourseView({ item }: { item: CourseItem }) {
   const [exercisesUnavailable, setExercisesUnavailable] = useState(false);
   const [exercisesRetryTick, setExercisesRetryTick] = useState(0);
   const articleRef = useRef<HTMLElement | null>(null);
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const resizingCanvasRef = useRef(false);
   const lessonQueryRef = useRef<string | null>(null);
+  const [canvasWidth, setCanvasWidth] = useState(520);
   const [selectionAction, setSelectionAction] = useState<{
     text: string;
     left: number;
@@ -103,6 +113,25 @@ export function CourseView({ item }: { item: CourseItem }) {
     window.setTimeout(() => {
       articleRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 0);
+  };
+
+  const startCanvasResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    resizingCanvasRef.current = true;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const resizeCanvas = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!resizingCanvasRef.current || !gridRef.current) return;
+    const bounds = gridRef.current.getBoundingClientRect();
+    setCanvasWidth(Math.min(640, Math.max(360, bounds.right - event.clientX)));
+  };
+
+  const stopCanvasResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    resizingCanvasRef.current = false;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
   };
 
   useEffect(() => {
@@ -532,7 +561,11 @@ export function CourseView({ item }: { item: CourseItem }) {
 
   return (
     <>
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[220px_minmax(0,1fr)_clamp(480px,40vw,900px)] xl:gap-6">
+      <div
+        ref={gridRef}
+        className="course-workspace grid grid-cols-1 gap-4 xl:gap-6"
+        style={{ '--canvas-width': `${canvasWidth}px` } as CSSProperties}
+      >
       {/* Left: the full course outline, flush with the page edge and not boxed. */}
       <aside className="hidden min-h-0 flex-col overflow-hidden xl:sticky xl:top-20 xl:flex xl:h-[calc(100vh-5rem)]">
         <div className="flex items-center gap-3">
@@ -1007,9 +1040,14 @@ export function CourseView({ item }: { item: CourseItem }) {
                   </button>
                 </div>
               ) : exercisesUnavailable ? (
-                <p className="rounded-2xl border border-dashed border-white/[0.08] px-4 py-3 text-xs leading-5 text-slate-500">
-                  {t('Post-lesson exercises are generated from the outline with the configured LLM. Set LLM_API_KEY to enable them.')}
-                </p>
+                <div className="rounded-2xl border border-dashed border-white/[0.08] bg-white/[0.02] px-4 py-3">
+                  <p className="text-xs font-medium text-slate-300">
+                    {t('No extra exercises yet')}
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-slate-500">
+                    {t("Connect a model to generate more from this lesson's outline.")}
+                  </p>
+                </div>
               ) : null}
             </div>
 
@@ -1053,7 +1091,26 @@ export function CourseView({ item }: { item: CourseItem }) {
       </ReadingHighlightContext.Provider>
 
       {/* Right: a persistent knowledge canvas; the tree is part of the course. */}
-      <div className="min-h-[560px] xl:sticky xl:top-20 xl:h-[calc(100vh-5rem)]">
+      <div
+        ref={canvasRef}
+        className="relative min-h-[560px] scroll-mt-20 xl:sticky xl:top-20 xl:h-[calc(100vh-5rem)]"
+      >
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={t('Resize knowledge canvas')}
+          aria-valuemin={360}
+          aria-valuemax={640}
+          aria-valuenow={Math.round(canvasWidth)}
+          title={t('Resize knowledge canvas')}
+          onPointerDown={startCanvasResize}
+          onPointerMove={resizeCanvas}
+          onPointerUp={stopCanvasResize}
+          onPointerCancel={stopCanvasResize}
+          className="group absolute -left-3 top-0 z-20 hidden h-full w-6 cursor-col-resize touch-none select-none items-center justify-center xl:flex"
+        >
+          <span className="h-10 w-1 rounded-full bg-white/10 transition group-hover:bg-brand-400/50" />
+        </div>
         <KnowledgeCanvas
           course={item}
           pendingAsk={pendingAsk}
@@ -1061,6 +1118,16 @@ export function CourseView({ item }: { item: CourseItem }) {
         />
       </div>
       </div>
+      <button
+        type="button"
+        onClick={() => canvasRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+        aria-label={t('Jump to knowledge tree')}
+        title={t('Jump to knowledge tree')}
+        className="focus-ring fixed bottom-5 right-5 z-30 inline-flex h-11 items-center gap-2 rounded-full border border-white/10 bg-[var(--surface-popover)] px-4 text-xs font-medium text-slate-200 shadow-[0_14px_36px_-18px_rgb(0_0_0/0.55)] transition hover:border-brand-400/30 hover:text-white xl:hidden"
+      >
+        <Sprout className="h-4 w-4" strokeWidth={1.9} />
+        {t('Knowledge tree')}
+      </button>
       {selectionAction ? (
         <div
           style={{ left: selectionAction.left, top: selectionAction.top }}
