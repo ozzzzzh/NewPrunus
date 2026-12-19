@@ -22,6 +22,7 @@ import {
   Loader2,
   PanelLeftClose,
   PanelLeftOpen,
+  PanelRightClose,
   PanelRightOpen,
   RefreshCw,
   Sprout,
@@ -163,9 +164,8 @@ export function CourseView({ item }: { item: CourseItem }) {
   const [canvasCollapsed, setCanvasCollapsed] = useState(() =>
     readFlag(CANVAS_COLLAPSED_KEY),
   );
-  const collapseCanvas = useCallback(() => setCanvasCollapsed(true), []);
-  const restoreOutline = useCallback(() => setOutlineCollapsed(false), []);
-  const restoreCanvas = useCallback(() => setCanvasCollapsed(false), []);
+  const restoreOutline = () => setOutlineCollapsed(false);
+  const restoreCanvas = () => setCanvasCollapsed(false);
   const [pendingAsk, setPendingAsk] = useState<{ nodeId: string; nonce: number } | null>(null);
   const [canvasInView, setCanvasInView] = useState(false);
 
@@ -494,15 +494,6 @@ export function CourseView({ item }: { item: CourseItem }) {
                   {t('{done} of {total} lessons', { done, total })}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setOutlineCollapsed(true)}
-                aria-label={t('Hide outline')}
-                title={t('Hide outline')}
-                className="focus-ring grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-white/[0.05] hover:text-white"
-              >
-                <PanelLeftClose className="h-4 w-4" strokeWidth={1.8} />
-              </button>
             </div>
 
             <div className="custom-scroll mt-5 min-h-0 flex-1 overflow-y-auto border-t border-white/[0.06] pt-4 pr-1">
@@ -761,12 +752,42 @@ export function CourseView({ item }: { item: CourseItem }) {
                 course={item}
                 pendingAsk={pendingAsk}
                 readerLessonId={selectedLesson?.id}
-                onCollapse={collapseCanvas}
               />
             </Suspense>
           </div>
         ) : null}
       </div>
+
+      {/* Edge handles stay at the middle of the viewport while scrolling, so
+          collapsing/expanding either panel never requires scrolling back up. */}
+      <button
+        type="button"
+        onClick={() => setOutlineCollapsed((collapsed) => !collapsed)}
+        aria-label={outlineCollapsed ? t('Show outline') : t('Hide outline')}
+        aria-expanded={!outlineCollapsed}
+        title={outlineCollapsed ? t('Show outline') : t('Hide outline')}
+        className="focus-ring fixed left-0 top-1/2 z-40 hidden h-14 w-7 -translate-y-1/2 select-none items-center justify-center rounded-r-xl border border-l-0 border-white/10 bg-[var(--surface-popover)] text-slate-500 shadow-[0_10px_24px_-14px_rgb(0_0_0/0.45)] transition hover:text-white xl:flex"
+      >
+        {outlineCollapsed ? (
+          <PanelLeftOpen className="h-4 w-4" strokeWidth={1.9} />
+        ) : (
+          <PanelLeftClose className="h-4 w-4" strokeWidth={1.9} />
+        )}
+      </button>
+      <button
+        type="button"
+        onClick={() => setCanvasCollapsed((collapsed) => !collapsed)}
+        aria-label={canvasCollapsed ? t('Show knowledge tree') : t('Hide knowledge tree')}
+        aria-expanded={!canvasCollapsed}
+        title={canvasCollapsed ? t('Show knowledge tree') : t('Hide knowledge tree')}
+        className="focus-ring fixed right-0 top-1/2 z-40 hidden h-14 w-7 -translate-y-1/2 select-none items-center justify-center rounded-l-xl border border-r-0 border-white/10 bg-[var(--surface-popover)] text-slate-500 shadow-[0_10px_24px_-14px_rgb(0_0_0/0.45)] transition hover:text-white xl:flex"
+      >
+        {canvasCollapsed ? (
+          <PanelRightOpen className="h-4 w-4" strokeWidth={1.9} />
+        ) : (
+          <PanelRightClose className="h-4 w-4" strokeWidth={1.9} />
+        )}
+      </button>
 
       {!canvasCollapsed ? (
         <button

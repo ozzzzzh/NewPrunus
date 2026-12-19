@@ -138,7 +138,7 @@ export function Learn() {
   const MetaIcon = meta.Icon;
 
   return (
-    <div className="mx-auto max-w-[2400px] px-4 pb-24 pt-5 sm:px-6 lg:px-8">
+    <div className="w-full px-4 pb-24 pt-5 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <nav
           aria-label={t('Breadcrumb')}
