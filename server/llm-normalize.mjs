@@ -875,28 +875,80 @@ export function normalizeExerciseSet(payload) {
 
 /* ---------------------------------- HTTP ----------------------------------- */
 
+function collectBalancedObjects(text) {
+  const objects = [];
+  let depth = 0;
+  let start = -1;
+  let inString = false;
+  let escaped = false;
+
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') {
+      inString = true;
+      continue;
+    }
+    if (char === '{') {
+      if (depth === 0) start = index;
+      depth += 1;
+    } else if (char === '}' && depth > 0) {
+      depth -= 1;
+      if (depth === 0 && start >= 0) {
+        objects.push(text.slice(start, index + 1));
+        start = -1;
+        if (objects.length >= 8) break;
+      }
+    }
+  }
+  return objects;
+}
+
 export function extractJsonObject(content) {
   if (typeof content !== 'string') {
     throw new LlmOutputError('The model returned no text.');
   }
 
-  let text = content.trim();
+  const text = content.replace(/^\uFEFF/, '').trim();
   if (!text) throw new LlmOutputError('The model returned an empty response.');
 
-  const fenced = text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
-  if (fenced) text = fenced[1].trim();
+  const candidates = [];
+  const trimmedFence = text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  if (trimmedFence) candidates.push(trimmedFence[1].trim());
+  // Providers sometimes wrap JSON in a markdown fence with commentary around it.
+  for (const match of text.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)) {
+    const inner = match[1].trim();
+    if (inner) candidates.push(inner);
+  }
+  candidates.push(text);
 
-  const candidates = [text];
   const firstBrace = text.indexOf('{');
   const lastBrace = text.lastIndexOf('}');
   if (firstBrace >= 0 && lastBrace > firstBrace) {
     candidates.push(text.slice(firstBrace, lastBrace + 1));
   }
 
+  // Balanced-brace scanning recovers the object even when trailing prose
+  // contains stray braces or the model returns more than one object.
+  const baseCandidates = [...candidates];
+  for (const candidate of baseCandidates) {
+    candidates.push(...collectBalancedObjects(candidate));
+  }
+
+  const seen = new Set();
   for (const candidate of candidates) {
+    if (!candidate || seen.has(candidate)) continue;
+    seen.add(candidate);
     try {
       const parsed = JSON.parse(candidate);
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return parsed;
+      }
     } catch {
       // Try the next candidate.
     }

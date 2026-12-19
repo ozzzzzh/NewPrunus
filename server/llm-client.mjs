@@ -138,12 +138,12 @@ export async function requestChatCompletionWithGrowth(messages, config, options)
     if (
       error instanceof LlmServiceError &&
       (error.code === 'llm_truncated' || error.code === 'llm_empty') &&
-      config.maxTokens < 8000
+      config.maxTokens < 16000
     ) {
       const grownConfig = {
         ...config,
-        maxTokens: Math.min(8000, Math.max(config.maxTokens * 2, 4096)),
-        timeoutMs: Math.min(config.timeoutMs, 30_000),
+        maxTokens: Math.min(16000, Math.max(config.maxTokens * 2, 8192)),
+        timeoutMs: Math.min(config.timeoutMs, 90_000),
       };
       return requestChatCompletion(messages, grownConfig, options);
     }
@@ -227,6 +227,16 @@ export async function generateJsonWithRepair({ config, messages, normalize, inva
     } catch (error) {
       if (!(error instanceof LlmOutputError)) throw error;
       lastErrorMessage = error.message;
+      // Keep a short diagnostic trail so an occasional provider formatting
+      // failure can be investigated from the service logs without the raw
+      // prompt or API key.
+      const preview =
+        content.length > 360
+          ? `${content.slice(0, 220)} … ${content.slice(-120)}`
+          : content;
+      console.warn(
+        `[llm] unusable ${invalidLabel} (attempt ${attempt + 1}): ${error.message} | content=${JSON.stringify(preview)}`,
+      );
       if (attempt === 0) {
         conversation.push(
           { role: 'assistant', content: content.slice(0, 8000) },

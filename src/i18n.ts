@@ -526,7 +526,8 @@ const ZH: Record<string, string> = {
   "Writing the explanation": "撰写讲解内容",
   "Adding a callout and example": "补充提示与示例",
   "Writing the question and options": "撰写题干与选项",
-  "Explaining the answer": "撰写答案解析"
+  "Explaining the answer": "撰写答案解析",
+  "The model returned content in an unexpected format after retrying. Please try again, or switch to a different model.": "模型重试后返回的内容格式仍不符合要求。请再试一次；若反复出现，可更换模型。"
 };
 
 export function detectInitialLanguage(): UiLanguage {

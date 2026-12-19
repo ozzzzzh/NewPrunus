@@ -88,7 +88,7 @@ export async function generateDetailWithLlm(input) {
     messages,
     normalize: (payload) => normalizeDetailChunk(request.target.kind, payload, request.language),
     invalidLabel: 'a detail chunk',
-    budgetMs: 90_000,
+    budgetMs: 150_000,
   });
   if (request.target.kind === 'lesson' && Array.isArray(detail.sections)) {
     const allowedImages = new Set(
@@ -126,7 +126,7 @@ export async function generateExercisesWithLlm(input) {
     messages,
     normalize: normalizeExerciseSet,
     invalidLabel: 'an exercise set',
-    budgetMs: 90_000,
+    budgetMs: 120_000,
   });
   return {
     exercises: result.exercises,

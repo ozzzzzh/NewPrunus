@@ -226,6 +226,15 @@ describe('JSON extraction', () => {
     });
   });
 
+  it('recovers JSON from fenced blocks with prose and stray braces around it', () => {
+    const fencedWithProse =
+      'Sure! Here is the result:\n```json\n{"title":"Hello"}\n```\nLet me know if {anything} else is needed.';
+    expect(extractJsonObject(fencedWithProse)).toEqual({ title: 'Hello' });
+    expect(extractJsonObject('preface {"title":"A {brace} in a string"} then {not valid json}')).toEqual({
+      title: 'A {brace} in a string',
+    });
+  });
+
   it('rejects arrays, plain text and empty responses', () => {
     expect(() => extractJsonObject('[1,2,3]')).toThrow(LlmOutputError);
     expect(() => extractJsonObject('not json at all')).toThrow(LlmOutputError);

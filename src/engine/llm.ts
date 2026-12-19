@@ -53,7 +53,8 @@ const LLM_ERROR_MESSAGE_KEYS: Record<string, string> = {
   network_error: 'Could not reach the LLM service.',
   llm_unreachable: 'Could not reach the LLM provider.',
   llm_unavailable: 'The LLM provider is temporarily unavailable.',
-  llm_invalid_output: 'The LLM returned an unusable response.',
+  llm_invalid_output:
+    'The model returned content in an unexpected format after retrying. Please try again, or switch to a different model.',
   invalid_response: 'The LLM returned an unusable response.',
   llm_truncated: 'The LLM response was cut off before it finished.',
   llm_not_configured: 'External LLM is not configured.',
