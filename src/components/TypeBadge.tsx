@@ -1,4 +1,4 @@
-import { useApp } from '../context/AppContext';
+import { useAppPreferences } from '../context/AppContext';
 import { cn } from '../lib/utils';
 import { TYPE_META } from '../lib/visuals';
 import type { LearningType } from '../types';
@@ -39,7 +39,7 @@ export function TypeBadge({
   size?: 'sm' | 'md';
   className?: string;
 }) {
-  const { t } = useApp();
+  const { t } = useAppPreferences();
   const meta = TYPE_META[type];
   const Icon = meta.Icon;
   return (

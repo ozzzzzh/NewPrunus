@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import { Moon, Sun } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import { useAppActions, useAppData, useAppPreferences } from '../context/AppContext';
 import { cn } from '../lib/utils';
 import { Logo } from './Logo';
 
@@ -11,7 +11,9 @@ interface NavItem {
 }
 
 export function Header() {
-  const { user, openAuth, signOut, language, toggleLanguage, theme, toggleTheme, t } = useApp();
+  const { user } = useAppData();
+  const { openAuth, signOut } = useAppActions();
+  const { language, toggleLanguage, theme, toggleTheme, t } = useAppPreferences();
 
   const navItems: NavItem[] = [
     { to: '/', label: t('Dashboard'), end: true },

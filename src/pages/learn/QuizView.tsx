@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -18,8 +18,9 @@ import {
 } from 'lucide-react';
 import { ProgressBar, ProgressRing } from '../../components/Progress';
 import { RichText } from '../../components/RichText';
-import { useApp } from '../../context/AppContext';
+import { useAppActions, useAppPreferences } from '../../context/AppContext';
 import { describeLlmError, generateQuizQuestionDetail } from '../../engine/llm';
+import { dedupeRequest } from '../../lib/requestRegistry';
 import { cn } from '../../lib/utils';
 import type { QuizItem } from '../../types';
 
@@ -36,8 +37,14 @@ function scoreMessage(score: number, passed: boolean): string {
   return score >= 50 ? 'Almost there.' : 'Good start — keep going.';
 }
 
+const mergedQuizQuestions = new Set<string>();
+
 export function QuizView({ item }: { item: QuizItem }) {
-  const { recordQuizAttempt, updateItem, language, t } = useApp();
+  const { recordQuizAttempt, updateItem } = useAppActions();
+  const { language, t } = useAppPreferences();
+  const contentLanguage = item.language ?? language;
+  const itemRef = useRef(item);
+  itemRef.current = item;
   const total = Math.max(item.questionCount ?? 0, item.questions.length) || 5;
   const canLazyLoad = item.packId === 'llm';
 
@@ -47,45 +54,41 @@ export function QuizView({ item }: { item: QuizItem }) {
     Array.from({ length: total }, () => null),
   );
   const [result, setResult] = useState<QuizResult | null>(null);
-  const [questionError, setQuestionError] = useState<string | null>(null);
+  const [questionError, setQuestionError] = useState<{ index: number; message: string } | null>(
+    null,
+  );
   const [retryTick, setRetryTick] = useState(0);
+  const currentQuestionError =
+    questionError && questionError.index === current ? questionError.message : null;
 
   // Progressive generation: load one question only when the learner reaches it.
+  // The request keeps running when the learner pages away, so progress through
+  // the quiz is never lost to a cancelled request.
   useEffect(() => {
     if (phase !== 'playing' || canLazyLoad === false) return;
-    if (item.questions[current]) {
-      setQuestionError(null);
-      return;
-    }
+    if (item.questions[current]) return;
 
-    const controller = new AbortController();
-    setQuestionError(null);
+    const currentItem = itemRef.current;
+    const key = `quiz-question:${currentItem.id}:${current}:${contentLanguage}`;
 
-    generateQuizQuestionDetail(
-      item,
-      current,
-      item.language ?? language,
-      controller.signal,
+    dedupeRequest(key, () =>
+      generateQuizQuestionDetail(currentItem, current, contentLanguage),
     )
       .then((detail) => {
-        if (controller.signal.aborted) return;
-        updateItem(item.id, (currentItem) => {
-          if (currentItem.type !== 'quiz') return currentItem;
-          if (currentItem.questions[current]) return currentItem;
-          const nextQuestions = [...currentItem.questions];
+        if (mergedQuizQuestions.has(key)) return;
+        mergedQuizQuestions.add(key);
+        updateItem(currentItem.id, (currentItemState) => {
+          if (currentItemState.type !== 'quiz') return currentItemState;
+          if (currentItemState.questions[current]) return currentItemState;
+          const nextQuestions = [...currentItemState.questions];
           nextQuestions[current] = detail;
-          return { ...currentItem, questions: nextQuestions };
+          return { ...currentItemState, questions: nextQuestions };
         });
       })
       .catch((caught) => {
-        if (controller.signal.aborted) return;
-        setQuestionError(describeLlmError(caught, language));
+        setQuestionError({ index: current, message: describeLlmError(caught, language) });
       });
-
-    return () => controller.abort();
-    // Fetch once per reached index (or retry), not on every progress update.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, current, item.questions.length, item.id, retryTick]);
+  }, [phase, current, item.questions.length, contentLanguage, retryTick, updateItem, language]);
 
   const startQuiz = () => {
     setAnswers(Array.from({ length: total }, () => null));
@@ -265,13 +268,13 @@ export function QuizView({ item }: { item: QuizItem }) {
           </div>
 
           {!question ? (
-            questionError ? (
+            currentQuestionError ? (
               <div className="mt-5 rounded-2xl border border-amber-400/20 bg-amber-500/[0.06] p-5">
                 <div className="flex items-center gap-2 text-sm font-semibold text-amber-100">
                   <AlertTriangle className="h-4 w-4" strokeWidth={1.9} />
                   {t('Could not generate this question')}
                 </div>
-                <p className="mt-2 text-sm leading-6 text-slate-300">{questionError}</p>
+                <p className="mt-2 text-sm leading-6 text-slate-300">{currentQuestionError}</p>
                 <button
                   type="button"
                   onClick={() => {

@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircle, Check, Loader2, Sparkles } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import { useAppActions, useAppPreferences } from '../context/AppContext';
 import { generateLocalLearningItem } from '../engine/local';
 import {
   describeLlmError,
-  fetchLlmStatus,
   generateOutlineWithLlm,
+  refreshLlmStatus,
   type LlmStatus,
 } from '../engine/llm';
 import { cn } from '../lib/utils';
@@ -76,7 +76,7 @@ function wait(milliseconds: number): Promise<void> {
 }
 
 function EnginePill({ status, className }: { status: LlmStatus | null; className?: string }) {
-  const { t } = useApp();
+  const { t } = useAppPreferences();
   const configured = status?.configured === true;
   const label = !status
     ? t('Checking engine')
@@ -116,7 +116,8 @@ function EnginePill({ status, className }: { status: LlmStatus | null; className
 }
 
 export function GeneratorCard() {
-  const { addItem, notify, language, t } = useApp();
+  const { addItem, notify } = useAppActions();
+  const { language, t } = useAppPreferences();
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
   const requestRef = useRef<AbortController | null>(null);
@@ -132,7 +133,6 @@ export function GeneratorCard() {
   const [confirming, setConfirming] = useState(false);
   const [brief, setBrief] = useState<LearningBrief>({});
 
-  const llmReady = llmStatus?.configured === true;
   const typeName = t(TYPE_META[type].label);
   const loadingSteps = usingLlm
     ? [
@@ -151,7 +151,7 @@ export function GeneratorCard() {
     let retryTimer: number | undefined;
 
     const check = (attempt: number) => {
-      fetchLlmStatus(controller.signal)
+      refreshLlmStatus()
         .then((status) => {
           if (active) setLlmStatus(status);
         })
@@ -172,6 +172,24 @@ export function GeneratorCard() {
       if (retryTimer !== undefined) window.clearTimeout(retryTimer);
     };
   }, []);
+
+  const handleTypeTabKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+    if (!keys.includes(event.key)) return;
+    event.preventDefault();
+    const currentIndex = TYPES.indexOf(type);
+    const nextIndex =
+      event.key === 'ArrowLeft'
+        ? (currentIndex - 1 + TYPES.length) % TYPES.length
+        : event.key === 'ArrowRight'
+          ? (currentIndex + 1) % TYPES.length
+          : event.key === 'Home'
+            ? 0
+            : TYPES.length - 1;
+    const next = TYPES[nextIndex];
+    changeType(next);
+    window.requestAnimationFrame(() => document.getElementById(`generator-tab-${next}`)?.focus());
+  };
 
   // Abort an in-flight request if the page unmounts.
   useEffect(() => {
@@ -369,7 +387,7 @@ export function GeneratorCard() {
     // confirm audience, outcome and time budget before any model call is made.
     let freshStatus: LlmStatus | null = llmStatus;
     try {
-      freshStatus = await fetchLlmStatus(controller.signal);
+      freshStatus = await refreshLlmStatus(true);
       if (controller.signal.aborted) return;
       setLlmStatus(freshStatus);
     } catch {
@@ -444,6 +462,7 @@ export function GeneratorCard() {
           <div
             role="tablist"
             aria-label={t('What to generate')}
+            onKeyDown={handleTypeTabKeyDown}
             className="no-scrollbar grid w-full grid-cols-2 gap-1 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-1 sm:flex sm:w-auto sm:items-center sm:overflow-x-auto"
           >
             {TYPES.map((entry) => {
@@ -453,9 +472,12 @@ export function GeneratorCard() {
               return (
                 <button
                   key={entry}
+                  id={`generator-tab-${entry}`}
                   type="button"
                   role="tab"
                   aria-selected={active}
+                  aria-controls="generator-panel"
+                  tabIndex={active ? 0 : -1}
                   disabled={loading}
                   onClick={() => changeType(entry)}
                   className={cn(
@@ -491,6 +513,11 @@ export function GeneratorCard() {
           ) : null}
         </div>
 
+        <div
+          id="generator-panel"
+          role="tabpanel"
+          aria-labelledby={`generator-tab-${type}`}
+        >
         {confirming ? (
           <div className="mt-5 border-t border-white/[0.08] pt-4">
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-300">
@@ -644,6 +671,7 @@ export function GeneratorCard() {
         )}
           </>
         )}
+        </div>
       </div>
     </form>
   );

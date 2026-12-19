@@ -1,9 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Library as LibraryIcon, Search, Sparkles, X } from 'lucide-react';
+import {
+  ArrowRight,
+  Download,
+  Library as LibraryIcon,
+  Search,
+  Sparkles,
+  Upload,
+  X,
+} from 'lucide-react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { LearningCard } from '../components/LearningCard';
-import { useApp } from '../context/AppContext';
+import { useAppActions, useAppData, useAppPreferences } from '../context/AppContext';
+import { downloadUserDataBackup, parseUserDataBackup } from '../lib/backup';
 import { cn, getCompletedPaths, sortByRecent } from '../lib/utils';
 import type { LearningItem, LearningType } from '../types';
 
@@ -18,10 +27,35 @@ const FILTERS: { value: FilterValue; label: string }[] = [
 ];
 
 export function Library() {
-  const { data, deleteItem, t } = useApp();
+  const { data } = useAppData();
+  const { deleteItem, importData, notify } = useAppActions();
+  const { t } = useAppPreferences();
   const [filter, setFilter] = useState<FilterValue>('all');
   const [query, setQuery] = useState('');
   const [pendingDelete, setPendingDelete] = useState<LearningItem | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleExport = () => {
+    downloadUserDataBackup(data);
+    notify(t('Data exported'));
+  };
+
+  const handleImportFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const incoming = parseUserDataBackup(await file.text());
+      if (incoming.items.length === 0) {
+        notify(t('The backup file contains no learning items.'));
+        return;
+      }
+      importData(incoming);
+      notify(t('Imported {count} paths', { count: incoming.items.length }));
+    } catch {
+      notify(t('Could not import that backup file.'));
+    }
+  };
 
   const counts = useMemo<Record<FilterValue, number>>(
     () => ({
@@ -82,6 +116,38 @@ export function Library() {
         ) : null}
       </div>
 
+      <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+        <button
+          type="button"
+          onClick={handleExport}
+          disabled={!hasAny}
+          className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 font-medium text-slate-300 transition hover:bg-white/[0.06] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <Download className="h-3.5 w-3.5" strokeWidth={1.9} />
+          {t('Export data')}
+        </button>
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 font-medium text-slate-300 transition hover:bg-white/[0.06] hover:text-white"
+        >
+          <Upload className="h-3.5 w-3.5" strokeWidth={1.9} />
+          {t('Import data')}
+        </button>
+        <span className="text-[11px] leading-5 text-slate-500">
+          {t('Progress lives in this browser. Keep a JSON backup before clearing site data.')}
+        </span>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/json,.json"
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(event) => void handleImportFile(event)}
+        />
+      </div>
+
       {!hasAny ? (
         <div className="soft-card mt-8 flex animate-fade-up flex-col items-center rounded-[28px] px-6 py-16 text-center sm:py-20">
           <span className="grid h-16 w-16 place-items-center rounded-2xl border border-brand-400/20 bg-gradient-to-br from-brand-500/20 to-brand-300/10 text-brand-200">
@@ -114,7 +180,7 @@ export function Library() {
         <>
           <div className="mt-6 flex animate-fade-up flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div
-              role="tablist"
+              role="group"
               aria-label={t('Filter library by type')}
               className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl border border-white/[0.07] bg-white/[0.025] p-1"
             >
@@ -124,8 +190,7 @@ export function Library() {
                   <button
                     key={entry.value}
                     type="button"
-                    role="tab"
-                    aria-selected={active}
+                    aria-pressed={active}
                     onClick={() => setFilter(entry.value)}
                     className={cn(
                       'focus-ring flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-[13px] font-medium transition',

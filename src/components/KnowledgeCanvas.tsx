@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Bot,
@@ -16,19 +16,21 @@ import {
   type Edge,
   type ReactFlowInstance,
 } from '@xyflow/react';
-import dagre from 'dagre';
+import '@xyflow/react/dist/style.css';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import {
   KnowledgeNodeCard,
   type KnowledgeFlowNode,
 } from '../components/KnowledgeNodeCard';
-import { useApp } from '../context/AppContext';
+import { useAppActions, useAppPreferences } from '../context/AppContext';
 import {
   askLlmTutor,
-  fetchLlmStatus,
+  describeLlmError,
+  refreshLlmStatus,
   type LlmStatus,
   type TutorMessage,
 } from '../engine/llm';
+import { buildKnowledgeFlow } from '../lib/knowledgeLayout';
 import {
   addKnowledgeNode,
   createKnowledgeNode,
@@ -36,7 +38,6 @@ import {
   deleteKnowledgeSubtree,
   getKnowledgeDescendantIds,
   getKnowledgePath,
-  getVisibleKnowledgeIds,
   setKnowledgeActive,
   setKnowledgeCollapsed,
   setKnowledgeMarker,
@@ -48,107 +49,11 @@ import type {
   CourseItem,
   CourseLesson,
   CourseModule,
-  KnowledgeNode,
   KnowledgeNodeMarker,
   KnowledgeTree,
 } from '../types';
 
-const NODE_WIDTH = 320;
-
 const nodeTypes = { knowledge: KnowledgeNodeCard };
-
-function estimateNodeHeight(node: KnowledgeNode) {
-  const lines = Math.max(1, Math.ceil(node.content.length / 42));
-  const extra = node.sourceAnchor ? 32 : 0;
-  return Math.min(370, 126 + Math.min(9, lines) * 18 + extra);
-}
-
-function buildFlow(
-  tree: KnowledgeTree,
-  courseId: string,
-  activePathIds: Set<string>,
-  handlers: {
-    onActivate: (id: string) => void;
-    onFocusChain: (id: string) => void;
-    onToggleCollapse: (id: string) => void;
-    onMarker: (id: string, marker: KnowledgeNodeMarker | undefined) => void;
-    onContent: (id: string, content: string) => void;
-    onDelete: (id: string) => void;
-    onEditingChange: (id: string, editing: boolean) => void;
-  },
-  focusPath: KnowledgeNode[] | null = null,
-  editRequest: { nodeId: string; nonce: number } | null = null,
-): { nodes: KnowledgeFlowNode[]; edges: Edge[] } {
-  const visible = focusPath
-    ? new Set(focusPath.map((node) => node.id))
-    : getVisibleKnowledgeIds(tree);
-  const visibleNodes = focusPath ?? Object.values(tree.nodes).filter((node) => visible.has(node.id));
-  const heights = new Map(visibleNodes.map((node) => [node.id, estimateNodeHeight(node)]));
-  const graph = new dagre.graphlib.Graph();
-  graph.setDefaultEdgeLabel(() => ({}));
-  graph.setGraph({ rankdir: 'TB', nodesep: 46, ranksep: 76, marginx: 24, marginy: 24 });
-  visibleNodes.forEach((node) => {
-    graph.setNode(node.id, { width: NODE_WIDTH, height: heights.get(node.id) ?? 180 });
-  });
-  visibleNodes.forEach((node) => {
-    if (node.parentId && visible.has(node.parentId)) graph.setEdge(node.parentId, node.id);
-  });
-  try {
-    dagre.layout(graph);
-  } catch {
-    // Fall back to deterministic positions if dagre fails.
-  }
-
-  const nodes: KnowledgeFlowNode[] = visibleNodes.map((node, index) => {
-    const laid = graph.node(node.id) as { x?: number; y?: number } | undefined;
-    const height = heights.get(node.id) ?? 180;
-    const fallbackColumns = Math.max(1, Math.ceil(Math.sqrt(visibleNodes.length)));
-    const x = Number.isFinite(laid?.x)
-      ? (laid!.x as number) - NODE_WIDTH / 2
-      : (index % fallbackColumns) * (NODE_WIDTH + 46);
-    const y = Number.isFinite(laid?.y)
-      ? (laid!.y as number) - height / 2
-      : Math.floor(index / fallbackColumns) * (height + 76);
-    return {
-      id: node.id,
-      type: 'knowledge',
-      position: { x, y },
-      style: { width: NODE_WIDTH, height },
-      data: {
-        node,
-        courseId,
-        active: node.id === tree.activeNodeId,
-        hiddenChildCount:
-          node.collapsed && node.childrenIds.length > 0
-            ? getKnowledgeDescendantIds(tree, node.id).length
-            : 0,
-        editSignal: editRequest?.nodeId === node.id ? editRequest.nonce : undefined,
-        ...handlers,
-      },
-      draggable: false,
-      connectable: false,
-    };
-  });
-
-  const edges: Edge[] = [];
-  visibleNodes.forEach((node) => {
-    if (!node.parentId || !visible.has(node.parentId)) return;
-    const active = activePathIds.has(node.id) && activePathIds.has(node.parentId);
-    edges.push({
-      id: `${node.parentId}->${node.id}`,
-      source: node.parentId,
-      target: node.id,
-      type: 'smoothstep',
-      animated: false,
-      style: {
-        stroke: active ? 'var(--color-brand-400)' : 'var(--color-line)',
-        strokeWidth: active ? 1.8 : 1.2,
-      },
-    });
-  });
-
-  return { nodes, edges };
-}
 
 function findLessonForTree(
   course: CourseItem,
@@ -187,7 +92,7 @@ function branchMessages(tree: KnowledgeTree, nodeId: string): TutorMessage[] {
     });
 }
 
-export function KnowledgeCanvas({
+export const KnowledgeCanvas = memo(function KnowledgeCanvas({
   course,
   pendingAsk,
   readerLessonId,
@@ -199,11 +104,13 @@ export function KnowledgeCanvas({
   readerLessonId?: string;
   className?: string;
 }) {
-  const { updateItem, language, t, notify } = useApp();
+  const { updateItem, notify } = useAppActions();
+  const { language, t } = useAppPreferences();
   const tree = course.knowledgeTree;
   const [status, setStatus] = useState<LlmStatus | null>(null);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState('');
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [focusNodeId, setFocusNodeId] = useState<string | null>(null);
@@ -217,14 +124,28 @@ export function KnowledgeCanvas({
   const unavailable = status !== null && !status.configured;
 
   useEffect(() => {
-    const controller = new AbortController();
-    fetchLlmStatus(controller.signal)
+    // Shares the in-flight status probe with GeneratorCard instead of issuing
+    // a separate request on every mount.
+    refreshLlmStatus()
       .then(setStatus)
       .catch(() => setStatus({ configured: false, engine: 'local', model: null, provider: null }));
-    return () => controller.abort();
   }, []);
 
   useEffect(() => () => requestRef.current?.abort(), []);
+
+  // Show how long the tutor has been thinking on long-running responses.
+  useEffect(() => {
+    if (!loading) {
+      setElapsed(0);
+      return;
+    }
+    const startedAt = Date.now();
+    setElapsed(0);
+    const timer = window.setInterval(() => {
+      setElapsed(Math.floor((Date.now() - startedAt) / 1000));
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [loading]);
 
   useEffect(() => {
     const input = inputRef.current;
@@ -342,7 +263,7 @@ export function KnowledgeCanvas({
         setFocusNodeId((current) => (current ? answer.id : current));
       } catch (cause) {
         if (controller.signal.aborted) return;
-        setError(cause instanceof Error ? cause.message : t('Could not get an answer from the AI.'));
+        setError(describeLlmError(cause, language));
       } finally {
         if (requestRef.current === controller) {
           requestRef.current = null;
@@ -395,11 +316,11 @@ export function KnowledgeCanvas({
   const flow = useMemo(
     () =>
       tree && course
-        ? buildFlow(
+        ? buildKnowledgeFlow({
             tree,
-            course.id,
+            courseId: course.id,
             activePathIds,
-            {
+            handlers: {
               onActivate: handleActivate,
               onFocusChain: handleFocusChain,
               onToggleCollapse: handleToggleCollapse,
@@ -410,7 +331,7 @@ export function KnowledgeCanvas({
             },
             focusPath,
             editRequest,
-          )
+          })
         : { nodes: [] as KnowledgeFlowNode[], edges: [] as Edge[] },
     [
       activePathIds,
@@ -620,9 +541,26 @@ export function KnowledgeCanvas({
           <span className="truncate">
             {t('Replying under: {node}', { node: activeLabel.slice(0, 90) })}
           </span>
-          {loading ? <span className="ml-auto shrink-0">{t('Thinking...')}</span> : null}
+          {loading ? (
+            <span className="ml-auto flex shrink-0 items-center gap-2">
+              <span className="tabular-nums">
+                {t('Thinking...')} {elapsed > 0 ? `${elapsed}s` : ''}
+              </span>
+              <button
+                type="button"
+                onClick={() => requestRef.current?.abort()}
+                className="focus-ring rounded-md px-1.5 py-0.5 text-[10px] font-medium text-slate-400 transition hover:bg-white/5 hover:text-slate-200"
+              >
+                {t('Cancel')}
+              </button>
+            </span>
+          ) : null}
         </div>
-        {error ? <p className="px-1 pt-1 text-[11px] text-rose-300">{error}</p> : null}
+        {error ? (
+          <p className="px-1 pt-1 text-[11px] text-rose-300" role="alert">
+            {error}
+          </p>
+        ) : null}
       </form>
 
       <ConfirmDialog
@@ -644,6 +582,6 @@ export function KnowledgeCanvas({
       />
     </div>
   );
-}
+});
 
 export default KnowledgeCanvas;

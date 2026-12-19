@@ -1,8 +1,8 @@
 import { CheckCircle2 } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import { useAppToastMessage } from '../context/AppContext';
 
 export function Toast() {
-  const { toast } = useApp();
+  const toast = useAppToastMessage();
 
   return (
     <div

@@ -5,7 +5,11 @@ export interface StoredUser extends AuthUser {
   passwordHash: string;
 }
 
+export type StorageWriteFailure = 'unavailable' | 'quota' | 'unknown';
+export type StorageWriteResult = { ok: true } | { ok: false; reason: StorageWriteFailure };
+
 const PREFIX = 'skilltrail.v1';
+export const STORAGE_SCHEMA_VERSION = 2;
 const KEYS = {
   users: `${PREFIX}.users`,
   session: `${PREFIX}.session`,
@@ -30,7 +34,12 @@ function getStorage(): Storage | null {
 function readJson<T>(key: string, fallback: T): T {
   const storage = getStorage();
   if (!storage) return fallback;
-  const raw = storage.getItem(key);
+  let raw: string | null;
+  try {
+    raw = storage.getItem(key);
+  } catch {
+    return fallback;
+  }
   if (!raw) return fallback;
   try {
     return JSON.parse(raw) as T;
@@ -39,13 +48,24 @@ function readJson<T>(key: string, fallback: T): T {
   }
 }
 
-function writeJson(key: string, value: unknown): void {
+function writeJson(key: string, value: unknown): StorageWriteResult {
   const storage = getStorage();
-  if (!storage) return;
+  if (!storage) return { ok: false, reason: 'unavailable' };
   try {
     storage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Quota or privacy-mode errors should not crash the UI.
+    return { ok: true };
+  } catch (error) {
+    const name = typeof error === 'object' && error && 'name' in error ? String((error as { name: unknown }).name) : '';
+    const code = typeof error === 'object' && error && 'code' in error ? Number((error as { code: unknown }).code) : 0;
+    if (
+      name === 'QuotaExceededError' ||
+      name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+      code === 22 ||
+      code === 1014
+    ) {
+      return { ok: false, reason: 'quota' };
+    }
+    return { ok: false, reason: 'unknown' };
   }
 }
 
@@ -53,7 +73,14 @@ function writeJson(key: string, value: unknown): void {
 
 export function loadUsers(): StoredUser[] {
   const value = readJson<unknown>(KEYS.users, []);
-  return Array.isArray(value) ? (value as StoredUser[]) : [];
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (entry): entry is StoredUser =>
+      Boolean(entry) &&
+      typeof entry === 'object' &&
+      typeof (entry as StoredUser).id === 'string' &&
+      typeof (entry as StoredUser).email === 'string',
+  );
 }
 
 export function saveUsers(users: StoredUser[]): void {
@@ -75,33 +102,161 @@ export function getSessionUserId(): string | null {
 export function setSessionUserId(userId: string | null): void {
   const storage = getStorage();
   if (!storage) return;
-  if (userId) writeJson(KEYS.session, userId);
-  else storage.removeItem(KEYS.session);
+  try {
+    if (userId) writeJson(KEYS.session, userId);
+    else storage.removeItem(KEYS.session);
+  } catch {
+    // Session persistence is best-effort; the in-memory session still works.
+  }
 }
 
 /* ---------------------------------- Data ---------------------------------- */
 
-export function loadUserData(userId: string): UserData {
-  const raw = readJson<Partial<UserData> | null>(KEYS.data(userId), null);
-  if (!raw || !Array.isArray(raw.items)) return emptyData();
-  return {
-    items: raw.items as LearningItem[],
-    activity: Array.isArray(raw.activity) ? (raw.activity as ActivityEvent[]) : [],
-  };
+const LEARNING_TYPES = new Set(['course', 'roadmap', 'guide', 'quiz']);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-export function saveUserData(userId: string, data: UserData): void {
-  writeJson(KEYS.data(userId), data);
+function hasStringArray(record: Record<string, unknown>, key: string): boolean {
+  const value = record[key];
+  return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+}
+
+/**
+ * Shared structural validation for persisted and imported workspaces. Items that
+ * no longer match the schema are dropped instead of crashing every page that
+ * tries to read their progress or content arrays.
+ */
+export function normalizeStoredData(raw: unknown): UserData {
+  if (!isRecord(raw)) return emptyData();
+
+  const items = Array.isArray(raw.items)
+    ? (raw.items.filter(isStoredLearningItem) as LearningItem[])
+    : [];
+  const activity = Array.isArray(raw.activity)
+    ? (raw.activity.filter(isStoredActivity) as ActivityEvent[])
+    : [];
+  return { items, activity };
+}
+
+function isStoredLearningItem(value: unknown): value is LearningItem {
+  if (!isRecord(value)) return false;
+  if (typeof value.id !== 'string' || !value.id) return false;
+  if (typeof value.title !== 'string') return false;
+  if (!LEARNING_TYPES.has(String(value.type))) return false;
+  if (!isRecord(value.progress)) return false;
+
+  switch (value.type) {
+    case 'course': {
+      if (!Array.isArray(value.modules)) return false;
+      if (!hasStringArray(value.progress, 'completedLessonIds')) return false;
+      return value.modules.every(
+        (module) =>
+          isRecord(module) &&
+          typeof module.id === 'string' &&
+          typeof module.title === 'string' &&
+          Array.isArray(module.lessons) &&
+          module.lessons.every(
+            (lesson) =>
+              isRecord(lesson) &&
+              typeof lesson.id === 'string' &&
+              typeof lesson.title === 'string' &&
+              Array.isArray(lesson.paragraphs),
+          ),
+      );
+    }
+    case 'roadmap': {
+      if (!Array.isArray(value.stages) || !Array.isArray(value.nodes)) return false;
+      if (!hasStringArray(value.progress, 'completedNodeIds')) return false;
+      return (
+        value.stages.every((stage) => isRecord(stage) && typeof stage.id === 'string') &&
+        value.nodes.every(
+          (node) =>
+            isRecord(node) &&
+            typeof node.id === 'string' &&
+            typeof node.title === 'string' &&
+            Array.isArray(node.resources),
+        )
+      );
+    }
+    case 'guide': {
+      if (!Array.isArray(value.sections) || !Array.isArray(value.outcomes)) return false;
+      if (!hasStringArray(value.progress, 'readSectionIds')) return false;
+      return value.sections.every(
+        (section) =>
+          isRecord(section) &&
+          typeof section.id === 'string' &&
+          typeof section.title === 'string' &&
+          Array.isArray(section.paragraphs) &&
+          Array.isArray(section.bullets),
+      );
+    }
+    case 'quiz': {
+      if (!Array.isArray(value.questions) || typeof value.passScore !== 'number') return false;
+      if (typeof value.progress.attempts !== 'number') return false;
+      return value.questions.every(
+        (question) =>
+          isRecord(question) &&
+          typeof question.id === 'string' &&
+          typeof question.question === 'string' &&
+          Array.isArray(question.options) &&
+          typeof question.answerIndex === 'number',
+      );
+    }
+    default:
+      return false;
+  }
+}
+
+function isStoredActivity(value: unknown): value is ActivityEvent {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.kind === 'string' &&
+    typeof value.label === 'string' &&
+    typeof value.itemId === 'string' &&
+    typeof value.at === 'string'
+  );
+}
+
+/**
+ * Stored format (v2+): `{ version, items, activity }`.
+ * Legacy workspaces stored `{ items, activity }` directly; both are accepted and
+ * normalized on read. Future versions are read best-effort with the same guard.
+ */
+export function loadUserData(userId: string): UserData {
+  const raw = readJson<unknown>(KEYS.data(userId), null);
+  if (!isRecord(raw)) return emptyData();
+  return normalizeStoredData(raw);
+}
+
+export function saveUserData(userId: string, data: UserData): StorageWriteResult {
+  return writeJson(KEYS.data(userId), {
+    version: STORAGE_SCHEMA_VERSION,
+    items: data.items,
+    activity: data.activity,
+  });
 }
 
 export function hasUserData(userId: string): boolean {
   const storage = getStorage();
-  return storage ? storage.getItem(KEYS.data(userId)) !== null : false;
+  if (!storage) return false;
+  try {
+    return storage.getItem(KEYS.data(userId)) !== null;
+  } catch {
+    return false;
+  }
 }
 
 export function clearUserData(userId: string): void {
   const storage = getStorage();
-  if (storage) storage.removeItem(KEYS.data(userId));
+  if (!storage) return;
+  try {
+    storage.removeItem(KEYS.data(userId));
+  } catch {
+    // Nothing else to do when storage is blocked.
+  }
 }
 
 /** Merge guest work into an account without duplicating items or events. */

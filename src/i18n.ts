@@ -494,7 +494,21 @@ const ZH: Record<string, string> = {
   "1–3 months": "1–3 个月",
   "3–6 months": "3–6 个月",
   "1 semester": "1 学期",
-  "Self-paced": "自定进度"
+  "Self-paced": "自定进度",
+  "Browser storage is full. Export your data and remove old items.": "浏览器存储空间已满。请先导出数据，再删除旧条目。",
+  "Browser storage is unavailable. Progress will only last for this tab.": "浏览器存储不可用，学习进度仅在当前标签页内保留。",
+  "Could not save your progress to this browser.": "学习进度保存到浏览器时出错。",
+  "Saving…": "保存中…",
+  "Saved to this browser": "已保存到此浏览器",
+  "Back to lesson": "返回课时",
+  "Selection actions": "选中文本操作",
+  "Data exported": "数据已导出",
+  "The backup file contains no learning items.": "备份文件中没有学习条目。",
+  "Imported {count} paths": "已导入 {count} 条学习路径",
+  "Could not import that backup file.": "导入该备份文件失败。",
+  "Export data": "导出数据",
+  "Import data": "导入数据",
+  "Progress lives in this browser. Keep a JSON backup before clearing site data.": "学习进度只保存在当前浏览器。清除站点数据前请保留一份 JSON 备份。"
 };
 
 export function detectInitialLanguage(): UiLanguage {

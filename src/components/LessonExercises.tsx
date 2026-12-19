@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, ListChecks, Loader2, Plus, RotateCcw, X } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import { useAppPreferences } from '../context/AppContext';
 import { describeLlmError } from '../engine/llm';
 import { cn } from '../lib/utils';
 import type { LessonExercise } from '../types';
@@ -17,7 +17,7 @@ export function LessonExercises({
   exercises: LessonExercise[];
   onGenerateMore?: () => Promise<void>;
 }) {
-  const { language, t } = useApp();
+  const { language, t } = useAppPreferences();
   const [current, setCurrent] = useState(0);
   const [answers, setAnswers] = useState<(number | null)[]>(() => exercises.map(() => null));
   const [submitted, setSubmitted] = useState(false);

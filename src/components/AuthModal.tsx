@@ -12,7 +12,12 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { useApp, type AuthMode } from '../context/AppContext';
+import {
+  useAppActions,
+  useAppData,
+  useAppPreferences,
+  type AuthMode,
+} from '../context/AppContext';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import { DEMO_EMAIL, DEMO_PASSWORD } from '../lib/seed';
 import { cn } from '../lib/utils';
@@ -30,7 +35,9 @@ const PERKS = [
 ];
 
 export function AuthModal() {
-  const { authMode, closeAuth, signIn, signUp, signInDemo, t } = useApp();
+  const { authMode } = useAppData();
+  const { closeAuth, signIn, signUp, signInDemo } = useAppActions();
+  const { t } = useAppPreferences();
   const [mode, setMode] = useState<AuthMode>('signin');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');

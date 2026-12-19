@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { useApp } from '../context/AppContext';
+import { useAppPreferences } from '../context/AppContext';
 import { cn } from '../lib/utils';
 import prunusLogo from '../assets/prunus-logo.png';
 
@@ -18,7 +18,7 @@ export function LogoMark({ className }: { className?: string }) {
 }
 
 export function Logo({ onClick, className }: { onClick?: () => void; className?: string }) {
-  const { t } = useApp();
+  const { t } = useAppPreferences();
   return (
     <Link
       to="/"

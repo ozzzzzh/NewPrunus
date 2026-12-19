@@ -14,7 +14,7 @@ import {
 import { GeneratorCard } from '../components/GeneratorCard';
 import { LearningCard } from '../components/LearningCard';
 import { ProgressRing } from '../components/Progress';
-import { useApp } from '../context/AppContext';
+import { useAppActions, useAppData, useAppPreferences } from '../context/AppContext';
 import { CURATED_PACKS } from '../data/packs';
 import { getPackDisplay } from '../data/packs/zhMeta';
 import {
@@ -59,7 +59,9 @@ const FEATURES = [
 ];
 
 export function Dashboard() {
-  const { user, data, openAuth, language, t } = useApp();
+  const { user, data } = useAppData();
+  const { openAuth } = useAppActions();
+  const { language, t } = useAppPreferences();
   const now = new Date();
   const firstName = user ? user.name.split(' ')[0] : t('explorer');
   const hasData = data.items.length > 0;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -19,8 +19,9 @@ import {
 import { ProgressRing } from '../../components/Progress';
 import { RichText } from '../../components/RichText';
 import { SideDrawer } from '../../components/SideDrawer';
-import { useApp } from '../../context/AppContext';
+import { useAppActions, useAppPreferences } from '../../context/AppContext';
 import { describeLlmError, generateNodeDetail } from '../../engine/llm';
+import { dedupeRequest } from '../../lib/requestRegistry';
 import { cn, formatDuration, isNodeLoaded } from '../../lib/utils';
 import { STAGE_ACCENTS } from '../../lib/visuals';
 import type { RoadmapItem, RoadmapNode } from '../../types';
@@ -47,12 +48,17 @@ interface Edge {
   state: 'done' | 'active' | 'idle';
 }
 
+const mergedNodeDetails = new Set<string>();
+
 export function RoadmapView({ item }: { item: RoadmapItem }) {
-  const { toggleUnit, updateItem, language, t } = useApp();
+  const { toggleUnit, updateItem } = useAppActions();
+  const { language, t } = useAppPreferences();
+  const contentLanguage = item.language ?? language;
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [detailError, setDetailError] = useState<string | null>(null);
+  const [detailError, setDetailError] = useState<{ nodeId: string; message: string } | null>(null);
   const [retryTick, setRetryTick] = useState(0);
+  const itemRef = useRef(item);
+  itemRef.current = item;
 
   const doneSet = new Set(item.progress.completedNodeIds);
   const total = item.nodes.length;
@@ -129,27 +135,29 @@ export function RoadmapView({ item }: { item: RoadmapItem }) {
       ? item.nodes[selectedIndex + 1]
       : undefined;
 
+  const currentDetailError =
+    detailError && detailError.nodeId === selectedNodeId ? detailError.message : null;
+  const detailLoading =
+    Boolean(selectedNode) && canLazyLoad && !selectedLoaded && currentDetailError === null;
+
   // Progressive generation: load a milestone's detail when its drawer is opened.
+  // The request keeps running if the drawer closes, and results are merged by
+  // node id, so switching milestones never wastes a completed generation.
   useEffect(() => {
-    if (!selectedNode || selectedLoaded || !canLazyLoad) {
-      setDetailLoading(false);
-      setDetailError(null);
-      return;
-    }
+    if (!selectedNodeId || selectedLoaded || !canLazyLoad) return;
+    const currentItem = itemRef.current;
+    const key = `node:${currentItem.id}:${selectedNodeId}:${contentLanguage}`;
 
-    const controller = new AbortController();
-    setDetailLoading(true);
-    setDetailError(null);
-
-    generateNodeDetail(item, selectedNode.id, item.language ?? language, controller.signal)
+    dedupeRequest(key, () => generateNodeDetail(currentItem, selectedNodeId, contentLanguage))
       .then((detail) => {
-        if (controller.signal.aborted) return;
-        updateItem(item.id, (current) => {
+        if (mergedNodeDetails.has(key)) return;
+        mergedNodeDetails.add(key);
+        updateItem(currentItem.id, (current) => {
           if (current.type !== 'roadmap') return current;
           return {
             ...current,
             nodes: current.nodes.map((node) =>
-              node.id !== selectedNode.id
+              node.id !== selectedNodeId
                 ? node
                 : {
                     ...node,
@@ -163,17 +171,9 @@ export function RoadmapView({ item }: { item: RoadmapItem }) {
         });
       })
       .catch((caught) => {
-        if (controller.signal.aborted) return;
-        setDetailError(describeLlmError(caught, language));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setDetailLoading(false);
+        setDetailError({ nodeId: selectedNodeId, message: describeLlmError(caught, language) });
       });
-
-    return () => controller.abort();
-    // Only re-run for a newly opened node or an explicit retry.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedNodeId, selectedLoaded, item.id, canLazyLoad, retryTick]);
+  }, [selectedNodeId, selectedLoaded, canLazyLoad, contentLanguage, retryTick, updateItem, language]);
 
   return (
     <>
@@ -486,7 +486,7 @@ export function RoadmapView({ item }: { item: RoadmapItem }) {
                       <AlertTriangle className="h-4 w-4" strokeWidth={1.9} />
                       {t('Could not generate this milestone')}
                     </div>
-                    <p className="mt-2 text-sm leading-6 text-slate-300">{detailError}</p>
+                    <p className="mt-2 text-sm leading-6 text-slate-300">{currentDetailError}</p>
                     <button
                       type="button"
                       onClick={() => setRetryTick((value) => value + 1)}

@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { useAppActions, useAppPreferences } from '../../context/AppContext';
+import { dedupeRequest } from '../../lib/requestRegistry';
+import { scrollElementIntoView } from '../../lib/scroll';
 import {
   AlertTriangle,
   BookOpen,
@@ -15,7 +18,6 @@ import {
 } from 'lucide-react';
 import { ProgressRing } from '../../components/Progress';
 import { RichText } from '../../components/RichText';
-import { useApp } from '../../context/AppContext';
 import {
   describeLlmError,
   generateGuideSectionDetail,
@@ -47,8 +49,14 @@ const CALLOUT_STYLES: Record<
   },
 };
 
+const mergedGuideSections = new Set<string>();
+
 export function GuideView({ item }: { item: GuideItem }) {
-  const { toggleUnit, updateItem, language, t } = useApp();
+  const { toggleUnit, updateItem } = useAppActions();
+  const { language, t } = useAppPreferences();
+  const contentLanguage = item.language ?? language;
+  const itemRef = useRef(item);
+  itemRef.current = item;
   const doneSet = new Set(item.progress.readSectionIds);
   const total = item.sections.length;
   const readCount = item.sections.filter((section) => doneSet.has(section.id)).length;
@@ -60,7 +68,6 @@ export function GuideView({ item }: { item: GuideItem }) {
   const [activeSection, setActiveSection] = useState(item.sections[0]?.id ?? '');
   const [loadingIds, setLoadingIds] = useState<Set<string>>(new Set());
   const [sectionErrors, setSectionErrors] = useState<Record<string, string>>({});
-  const controllersRef = useRef<Map<string, AbortController>>(new Map());
 
   useEffect(() => {
     setActiveSection(item.sections[0]?.id ?? '');
@@ -83,27 +90,19 @@ export function GuideView({ item }: { item: GuideItem }) {
     return () => observer.disconnect();
   }, [item.id, item.sections.length]);
 
-  useEffect(() => {
-    const controllers = controllersRef.current;
-    return () => {
-      controllers.forEach((controller) => controller.abort());
-      controllers.clear();
-    };
-  }, []);
-
   const scrollToSection = (sectionId: string) => {
     window.setTimeout(() => {
-      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      scrollElementIntoView(document.getElementById(sectionId), 'start');
     }, 80);
   };
 
   const loadSection = (sectionId: string) => {
-    const section = item.sections.find((entry) => entry.id === sectionId);
+    const currentItem = itemRef.current;
+    const section = currentItem.sections.find((entry) => entry.id === sectionId);
     if (!section || !canLazyLoad || isSectionLoaded(section)) return;
-    if (controllersRef.current.has(sectionId)) return;
+    if (loadingIds.has(sectionId)) return;
 
-    const controller = new AbortController();
-    controllersRef.current.set(sectionId, controller);
+    const key = `guide-section:${currentItem.id}:${sectionId}:${contentLanguage}`;
     setLoadingIds((previous) => new Set(previous).add(sectionId));
     setSectionErrors((previous) => {
       const next = { ...previous };
@@ -111,10 +110,11 @@ export function GuideView({ item }: { item: GuideItem }) {
       return next;
     });
 
-    generateGuideSectionDetail(item, sectionId, item.language ?? language, controller.signal)
+    dedupeRequest(key, () => generateGuideSectionDetail(currentItem, sectionId, contentLanguage))
       .then((detail) => {
-        if (controller.signal.aborted) return;
-        updateItem(item.id, (current) => {
+        if (mergedGuideSections.has(key)) return;
+        mergedGuideSections.add(key);
+        updateItem(currentItem.id, (current) => {
           if (current.type !== 'guide') return current;
           return {
             ...current,
@@ -134,15 +134,12 @@ export function GuideView({ item }: { item: GuideItem }) {
         });
       })
       .catch((caught) => {
-        if (controller.signal.aborted) return;
         setSectionErrors((previous) => ({
           ...previous,
           [sectionId]: describeLlmError(caught, language),
         }));
       })
       .finally(() => {
-        if (controller.signal.aborted) return;
-        controllersRef.current.delete(sectionId);
         setLoadingIds((previous) => {
           const next = new Set(previous);
           next.delete(sectionId);

@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import { useAppPreferences } from '../context/AppContext';
 import { cn } from '../lib/utils';
 import type { CourseItem } from '../types';
 
@@ -14,7 +14,7 @@ export function CourseOutline({
   selectedLessonId: string | null;
   onSelect: (lessonId: string) => void;
 }) {
-  const { t } = useApp();
+  const { t } = useAppPreferences();
   const allLessons = item.modules.flatMap((module) => module.lessons);
 
   return (

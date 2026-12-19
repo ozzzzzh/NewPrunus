@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, Clock, Trash2 } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import { useAppPreferences } from '../context/AppContext';
 import type { Translator } from '../i18n';
 import type { LearningItem } from '../types';
 import {
@@ -35,7 +35,7 @@ export function LearningCard({
   item: LearningItem;
   onDelete?: (item: LearningItem) => void;
 }) {
-  const { t, language } = useApp();
+  const { t, language } = useAppPreferences();
   const progress = getItemProgress(item);
   const complete = isItemComplete(item);
   const cta = complete ? t('Review') : progress > 0 ? t('Continue') : t('Start');

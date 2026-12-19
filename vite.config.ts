@@ -1,11 +1,10 @@
-// The LLM proxy (status / generate / outline / detail) with per-call time
-// budgets and tolerant detail repair is served by llmApiPlugin.
-// Keep this plugin in sync with server/llm-api.mjs, server/llm.mjs and the
-// outline / exercise / tutor prompts, including token-budget growth on truncated responses
-// structured lesson sections, wide reading, paginated exercises, monochrome day/night themes,
-// full-screen navigation, and cached online research for official/custom learning scopes.
-// The collapsed header is intentionally transparent and minimal; brand purple
-// returns to the chrome while the reading column stays neutral.
+// The LLM proxy (status / generate / outline / detail / exercises / chat) with
+// per-call time budgets, cached research and tolerant output repair is served by
+// llmApiPlugin. Its implementation is split across server/llm-api.mjs,
+// server/llm-config.mjs, server/llm-prompts.mjs, server/llm-normalize.mjs,
+// server/llm-client.mjs and server/llm-service.mjs (llm.mjs is the public facade).
+// The web client lazy-loads routes and heavy widgets (React Flow, KaTeX) so the
+// first paint only ships the shell and the active page.
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';

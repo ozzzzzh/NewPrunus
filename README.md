@@ -26,6 +26,8 @@
 - **Library**：全部生成内容，按类型筛选、关键词搜索、删除。
 - **登录 / 注册**：本地账号体系，PBKDF2-SHA-256 加盐哈希密码、会话保持、演示账号、访客作品在登录/注册时自动迁移到账号。
 - **本地进度**：课时、里程碑、章节、测验成绩、已生成的详情与活动记录都按用户保存在浏览器中，刷新后继续。
+- **本地数据备份与保存状态**：Library 提供学习数据的 JSON 导出/导入（导入按 id 去重合并，不覆盖现有内容）；存储写入做了 350ms 防抖并在页面隐藏/关闭时 flush，页脚显示保存状态，配额不足或隐私模式导致写入失败会给出提示。
+- **后台生成**：切换课时、里程碑、章节或题目时，正在进行的模型请求会继续完成并按条目 id 写回，重复请求按 key 去重；同一课时的正文与习题并行请求，已有结果不会重复生成。
 - **中文适配**：完整中文界面（首页、学习视图、弹窗、错误提示、Toast、图表、无障碍标签）；中文模式下的本地引擎也会生成完整中文大纲与中文测验，而不是套用英文内容。
 - **白天 / 夜间模式（Prunus 桃叶绿主题）**：首次访问默认白天模式；顶栏「月亮 / 太阳」按钮一键切换并写入 `localStorage`（`skilltrail.v1.theme`），刷新后保持选择。白天模式使用 Prunus 的暖白画布、米色层级和更柔和低饱和的桃叶绿；夜间模式使用带橄榄绿调的深色面板（`#1b1c18` 画布、`#24261f` 面板），而不是纯黑或紫色。正文阅读列内的品牌色和语义色会局部降为黑白灰。白天/夜间选中文本使用叶绿色阶；知识树画布背景贴近页面纸色，只通过细边框和节点卡片建立必要对比。
 - **Dashboard 的模块边界**：统计条保持无卡片；下方改成左右两栏——左侧是「继续上次的学习」卡片，行内 CTA 改成实心按钮；右侧是「本周节奏」与「最近活动」两张独立卡片。这样学习记录和当天的继续学习在同一屏内，同时用卡片边界明确区分模块。Library 继续使用紧凑行列表。
@@ -102,6 +104,9 @@ Dashboard 输入目标 → 选择类型 → 点击 Generate
 - 生成前会重新确认 LLM 状态，并进行有限重试，避免开发服务器短暂重启或状态接口偶发失败把整页会话错误地锁到本地引擎。
 - 详情生成有 90 秒总时间预算（最多两次修复尝试）；模型输出缺少 `practice` 时会先尝试 `exercise/task` 等别名，再给出可执行的最小练习兜底，避免整块内容丢失。
 - 推理型模型可能把 `max_tokens` 全部花在隐藏推理上（`finish_reason: "length"`、最终 `content` 为空）。请求层会识别 `llm_truncated`，自动以更大的 token 预算重试一次（上限 8000），而不是把空响应当成失败；正文、习题和导师对话都走这条重试路径。
+- 生产构建按路由和重组件懒加载：Dashboard / Explore / Library / Learn 以及四个学习视图独立成 chunk，React Flow + dagre（`KnowledgeCanvas`）与 KaTeX/mhchem 只在进入学习页或遇到公式时下载；主包由约 1.30 MB 降到约 504 KB（gzip 约 174 KB），KaTeX 样式随公式按需加载。
+- 全局状态按“数据 / 偏好 / 动作 / Toast / 保存状态”拆分并提供细粒度 hooks；写操作与 useCallback 稳定，知识树 dagre 布局按结构签名缓存，`RichText`、知识节点卡片按 memo 渲染。
+- Logo 压缩为 128px（约 20 KB，原 512px PNG 约 222 KB）并与 favicon 共用同一资源。
 
 ## 外部 LLM 接口
 
@@ -285,7 +290,13 @@ mock 服务支持 `/api/llm/outline`（含 `keyPoints`）、`/api/llm/detail`、
 skilltrail/
 ├─ server/
 │  ├─ index.mjs            # npm start：Express 静态站点 + /api/llm/*
-│  ├─ llm.mjs              # 环境配置、提示词（完整/outline/detail/exercises/chat）、上游请求、归一化
+│  ├─ llm.mjs              # 兼容门面：转发 llm-* 各模块的公开导出
+│  ├─ llm-config.mjs       # 环境变量、配置与脱敏状态、错误类型
+│  ├─ llm-language.mjs     # 语言归一化与目标语言推断
+│  ├─ llm-prompts.mjs      # 提示词、JSON schema、请求校验
+│  ├─ llm-normalize.mjs    # 模型输出归一化、JSON 提取
+│  ├─ llm-client.mjs       # 上游请求、超时、token 预算增长、修复重试
+│  ├─ llm-service.mjs      # 完整/大纲/详情/题集/导师服务流程
 │  ├─ llm-api.mjs          # /api/llm/status|generate|outline|detail|exercises|chat 中间件与 Vite 插件
 │  ├─ research.mjs         # 学习范围判断、维基/OpenAlex/Crossref 检索、来源缓存与提示词格式化
 │  ├─ llm.test.mjs         # 配置/提示词/归一化/完整/outline/detail/exercises/chat 测试（33）
@@ -304,10 +315,17 @@ skilltrail/
 │  │  ├─ generate.ts       # 英文本地生成器
 │  │  ├─ generateZh.ts     # 中文本地生成器
 │  │  ├─ local.ts          # 按语言分发本地生成
-│  │  ├─ llm.ts            # /api/llm/* 客户端、结构守卫、outline/detail/exercises/chat 调用
+│  │  ├─ llm.ts            # /api/llm/* 客户端、结构守卫、共享状态探测、outline/detail/exercises/chat 调用
+│  │  ├─ llmContract.test.ts # 服务端归一化 → 客户端解析契约测试（3）
 │  │  └─ generate.test.ts  # 英文 + 中文本地生成测试（18）
-│  ├─ hooks/               # 弹窗/抽屉滚动锁定
+│  ├─ hooks/               # 弹窗/抽屉滚动锁定、课时按需加载与后台请求、正文选区跟踪
 │  ├─ lib/                 # 存储、认证哈希、演示种子、格式化与进度计算、视觉元数据
+│  │  ├─ backup.ts         # 学习数据 JSON 导出/解析（导入走同一结构校验）
+│  │  ├─ requestRegistry.ts # 同 key 后台生成请求去重（切换视图不取消）
+│  │  ├─ knowledgeLayout.ts # 知识树可见性、dagre 布局缓存与 React Flow 节点构造
+│  │  ├─ knowledgeLayout.test.ts # 布局/折叠/缓存测试（3）
+│  │  ├─ storage.test.ts   # 存储结构校验与备份往返测试（6）
+│  │  ├─ requestRegistry.test.ts # 请求去重与清理测试（3）
 │  │  ├─ contentUpgrade.ts # 旧版通用 ESP32 条目自动升级（保留进度）
 │  │  ├─ contentUpgrade.test.ts # 升级迁移测试（2）
 │  │  ├─ knowledgeTree.ts  # 课程知识树：扁平节点、路径、折叠、标记与子树删除
@@ -315,7 +333,7 @@ skilltrail/
 │  │  ├─ tutorContext.ts   # 课程/课时上下文拼装，供知识树 AI 分支复用
 │  │  ├─ keyPoints.ts      # 从本地段落/摘要生成 outline keyPoints
 │  │  └─ theme.ts          # 白天/夜间主题检测、切换与 localStorage 持久化
-│  ├─ pages/               # Dashboard、Explore、Library、Learn、KnowledgeTree
+│  ├─ pages/               # Dashboard、Explore、Library、Learn（路由级懒加载）
 │  │  └─ learn/            # CourseView、RoadmapView、GuideView、QuizView（均支持按需加载）
 │  ├─ i18n.ts              # 中英文翻译表、语言检测/保存/插值
 │  ├─ App.tsx              # 路由、Shell、Footer、404
@@ -324,6 +342,8 @@ skilltrail/
 ├─ tests/app.spec.ts       # 17 条 E2E 测试
 ├─ scripts/capture.mjs     # 截图脚本
 ├─ scripts/mock-llm.mjs    # 本地 OpenAI 兼容 mock 服务（支持 outline/detail/exercises/chat）
+├─ scripts/check-i18n.mjs  # 检查 t('…') 字面量是否都有中文词典条目
+├─ .github/workflows/ci.yml # CI：build / lint / i18n / 单元测试
 ├─ .env.example
 └─ screenshots/            # 实际运行截图
 ```
@@ -364,17 +384,21 @@ npm start          # 读取 .env，HOST/PORT 可覆盖，默认 http://127.0.0.1
 | --- | --- |
 | `skilltrail.v1.users` | 本地用户（`id / name / email / salt / passwordHash / createdAt`） |
 | `skilltrail.v1.session` | 当前登录用户 id；无则为访客 |
-| `skilltrail.v1.data.<userId>` | 该用户的内容（含已按需生成的详情）与活动记录；访客为 `skilltrail.v1.data.guest` |
+| `skilltrail.v1.data.<userId>` | 该用户的内容（含已按需生成的详情）与活动记录，格式为 `{ version, items, activity }`；访客为 `skilltrail.v1.data.guest` |
 | `skilltrail.v1.language` | 界面语言偏好：`zh` 或 `en` |
 | `skilltrail.v1.theme` | 主题偏好：`light` 或 `dark`；未设置时默认 `light` |
+| `skilltrail.v1.canvas-width` | 课程页知识树画布宽度（360–640） |
 
-密码使用 Web Crypto 的 PBKDF2-SHA-256（100,000 次迭代、随机盐）派生，存储值不包含明文密码。数据写入对 `localStorage` 不可用或配额异常做了静默降级；账号、会话和进度均只存在于当前浏览器。
+密码使用 Web Crypto 的 PBKDF2-SHA-256（100,000 次迭代、随机盐）派生，存储值不包含明文密码。工作区数据以版本 2 的信封保存，读取与导入时会校验并丢弃结构损坏的条目；写入失败（配额不足、隐私模式）会通过 Toast 和页脚状态提示，并在页面隐藏/关闭前 flush 防抖中的写入。Library 支持把当前工作区导出为 JSON 备份，导入时按 id 去重合并。账号、会话和进度均只存在于当前浏览器。
 
-## 测试
+## 测试与检查
 
 ```powershell
-npm test             # 69 条：LLM 服务/归一化 33 + API 中间件 7 + 本地生成 18 + 内容迁移 2 + 在线研究 5 + 知识树 4
+npm test             # 84 条：服务端 45 + 本地生成 18 + 内容迁移 2 + 知识树 4 + 存储 6 + 布局 3 + 请求去重 3 + 契约 3
 npm run test:e2e     # 17 条端到端测试（自动启动独立 dev server）
+npm run lint         # oxlint 静态检查（typescript-eslint 暂不支持项目使用的 TS 7）
+npm run check:i18n   # 检查 t('…') 字面量是否都有中文词条
+npm run verify       # typecheck + lint + i18n + 单元测试
 ```
 
 - 服务端测试覆盖：环境配置与状态脱敏、完整/大纲/详情/题集/导师提示词与语言规则、学习范围判断与自适应大纲规模、多来源资料检索与网络失败降级、研究缓存/提示格式、大纲 `keyPoints` 校验、JSON 提取、四类结构归一化与非法结构拒绝、outline shell 与 quiz 题目计数、详情目标校验与四类 detail 归一化（含 `sections`、`steps`、`keyTerms`、`callout`、`table`、`quote`、`figure`）、题集归一化与 `count` / `previousQuestions` 更多题请求、导师上下文校验、上游参数降级、无效输出修正重试、推理模型截断时的 token 预算增长重试、鉴权/限流/不可用映射，以及中间件到本地 mock provider 的真实 HTTP 往返（`/generate`、`/outline`、`/detail`、`/exercises`、`/chat`）。

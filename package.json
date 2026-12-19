@@ -11,6 +11,10 @@
     "start": "node server/index.mjs",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint src server scripts",
+    "check:i18n": "node scripts/check-i18n.mjs",
+    "verify": "npm run typecheck && npm run lint && npm run check:i18n && npm test",
     "mock:llm": "node scripts/mock-llm.mjs",
     "capture": "node scripts/capture.mjs"
   },
@@ -33,6 +37,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "oxlint": "^1.98.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
     "vite": "^8.4.4",

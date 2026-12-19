@@ -1,19 +1,35 @@
-import { Fragment, createContext, useContext } from 'react';
-import katex from 'katex';
-import 'katex/dist/contrib/mhchem.mjs';
+import { Fragment, createContext, memo, useContext, useEffect, useState } from 'react';
 
-export const ReadingHighlightContext = createContext<readonly string[]>([]);
+export const EMPTY_HIGHLIGHTS: readonly string[] = [];
+export const ReadingHighlightContext = createContext<readonly string[]>(EMPTY_HIGHLIGHTS);
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function renderWithMarks(text: string, highlights: readonly string[], keyPrefix: number) {
+const HIGHLIGHT_CACHE_LIMIT = 64;
+const highlightCache = new Map<string, { phrases: string[]; pattern: RegExp }>();
+
+function highlightMatcher(highlights: readonly string[]) {
   const phrases = highlights.filter((entry) => entry.length >= 2).sort((a, b) => b.length - a.length);
-  if (phrases.length === 0 || !text) return text;
-  const pattern = new RegExp(`(${phrases.map(escapeRegExp).join('|')})`, 'g');
-  return text.split(pattern).map((piece, index) =>
-    phrases.includes(piece) ? (
+  if (phrases.length === 0) return null;
+  const key = phrases.join('\u0000');
+  const cached = highlightCache.get(key);
+  if (cached) return cached;
+  const entry = { phrases, pattern: new RegExp(`(${phrases.map(escapeRegExp).join('|')})`, 'g') };
+  if (highlightCache.size >= HIGHLIGHT_CACHE_LIMIT) {
+    const oldest = highlightCache.keys().next().value;
+    if (oldest !== undefined) highlightCache.delete(oldest);
+  }
+  highlightCache.set(key, entry);
+  return entry;
+}
+
+function renderWithMarks(text: string, highlights: readonly string[], keyPrefix: number) {
+  const matcher = highlightMatcher(highlights);
+  if (!matcher || !text) return text;
+  return text.split(matcher.pattern).map((piece, index) =>
+    matcher.phrases.includes(piece) ? (
       <mark key={`${keyPrefix}-${index}`} className="reader-mark">
         {piece}
       </mark>
@@ -39,29 +55,97 @@ function parseMath(part: string): { expression: string; displayMode: boolean } |
   return null;
 }
 
-function renderMath(expression: string, displayMode: boolean): string | null {
-  try {
-    return katex.renderToString(expression, {
-      displayMode,
-      throwOnError: false,
-      strict: 'ignore',
-      trust: false,
-    });
-  } catch {
-    return null;
+type KatexModule = typeof import('katex');
+
+let katexLoader: Promise<KatexModule> | null = null;
+
+/**
+ * KaTeX, its stylesheet and the mhchem extension are only downloaded when the
+ * learner actually encounters a formula, keeping them out of the initial bundle.
+ */
+function loadKatex(): Promise<KatexModule> {
+  if (!katexLoader) {
+    katexLoader = Promise.all([
+      import('katex'),
+      import('katex/dist/contrib/mhchem.mjs'),
+      import('katex/dist/katex.min.css'),
+    ])
+      .then(([module]) => module)
+      .catch((error) => {
+        katexLoader = null;
+        throw error;
+      });
   }
+  return katexLoader;
 }
+
+const MATH_CACHE_LIMIT = 400;
+const mathCache = new Map<string, string | null>();
+
+function rememberMath(key: string, html: string | null) {
+  if (mathCache.size >= MATH_CACHE_LIMIT) {
+    const oldest = mathCache.keys().next().value;
+    if (oldest !== undefined) mathCache.delete(oldest);
+  }
+  mathCache.set(key, html);
+}
+
+function MathSpan({ expression, displayMode }: { expression: string; displayMode: boolean }) {
+  const key = `${displayMode ? 'D' : 'I'}:${expression}`;
+  const [html, setHtml] = useState<string | null | undefined>(() => mathCache.get(key));
+
+  useEffect(() => {
+    if (mathCache.has(key)) {
+      setHtml(mathCache.get(key));
+      return;
+    }
+    let active = true;
+    loadKatex()
+      .then((katex) => {
+        let rendered: string | null = null;
+        try {
+          rendered = katex.renderToString(expression, {
+            displayMode,
+            throwOnError: false,
+            strict: 'ignore',
+            trust: false,
+          });
+        } catch {
+          rendered = null;
+        }
+        rememberMath(key, rendered);
+        if (active) setHtml(rendered);
+      })
+      .catch(() => {
+        if (active) setHtml(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [key, expression, displayMode]);
+
+  const className = displayMode ? 'reading-math-block' : 'reading-math-inline';
+  if (html) {
+    return <span className={className} dangerouslySetInnerHTML={{ __html: html }} />;
+  }
+  return (
+    <span className={className} aria-label={expression}>
+      {expression}
+    </span>
+  );
+}
+
+const TOKEN_PATTERN =
+  /(`[^`\n]+`|\*\*[^*\n]+\*\*|==[^=\n]+==|\+\+\+[^+\n]+(?:\+\+\+)|\+\+[^+\n]+(?:\+\+)|\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\])/g;
 
 /**
  * Minimal inline formatter for generated prose: renders `inline code`,
  * **bold**, ==highlight==, ++underline++ and KaTeX math (including \ce chemistry),
  * without dangerously setting raw HTML outside KaTeX's sanitized renderer.
  */
-export function RichText({ text }: { text: string }) {
+export const RichText = memo(function RichText({ text }: { text: string }) {
   const userHighlights = useContext(ReadingHighlightContext);
-  const parts = text.split(
-    /(`[^`\n]+`|\*\*[^*\n]+\*\*|==[^=\n]+==|\+\+\+[^+\n]+(?:\+\+\+)|\+\+[^+\n]+(?:\+\+)|\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\])/g,
-  );
+  const parts = text.split(TOKEN_PATTERN);
 
   return (
     <>
@@ -106,16 +190,7 @@ export function RichText({ text }: { text: string }) {
         }
         const math = parseMath(part);
         if (math) {
-          const html = renderMath(math.expression, math.displayMode);
-          if (html) {
-            return (
-              <span
-                key={index}
-                className={math.displayMode ? 'reading-math-block' : 'reading-math-inline'}
-                dangerouslySetInnerHTML={{ __html: html }}
-              />
-            );
-          }
+          return <MathSpan key={index} expression={math.expression} displayMode={math.displayMode} />;
         }
         return (
           <Fragment key={index}>{renderWithMarks(part, userHighlights, index)}</Fragment>
@@ -123,4 +198,4 @@ export function RichText({ text }: { text: string }) {
       })}
     </>
   );
-}
+});

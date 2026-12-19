@@ -1,15 +1,30 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthModal } from './components/AuthModal';
 import { Header } from './components/Header';
 import { LogoMark } from './components/Logo';
 import { Toast } from './components/Toast';
-import { AppProvider, useApp } from './context/AppContext';
+import {
+  AppProvider,
+  useAppPreferences,
+  useAppReady,
+  useAppStorage,
+} from './context/AppContext';
 import type { Translator } from './i18n';
-import { Dashboard } from './pages/Dashboard';
-import { Explore } from './pages/Explore';
-import { Learn } from './pages/Learn';
-import { Library } from './pages/Library';
+import { cn } from './lib/utils';
+
+// Route-level code splitting keeps the heavy learning views (React Flow, KaTeX,
+// content packs) out of the initial bundle for Dashboard/Explore/Library.
+const Dashboard = lazy(() =>
+  import('./pages/Dashboard').then((module) => ({ default: module.Dashboard })),
+);
+const Explore = lazy(() =>
+  import('./pages/Explore').then((module) => ({ default: module.Explore })),
+);
+const Library = lazy(() =>
+  import('./pages/Library').then((module) => ({ default: module.Library })),
+);
+const Learn = lazy(() => import('./pages/Learn').then((module) => ({ default: module.Learn })));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -21,7 +36,7 @@ function ScrollToTop() {
 }
 
 function NotFound() {
-  const { t } = useApp();
+  const { t } = useAppPreferences();
   return (
     <div className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center px-4 text-center">
       <p className="font-display text-6xl font-bold tracking-tight text-brand-300/80">404</p>
@@ -52,20 +67,62 @@ function BootScreen({ t }: { t: Translator }) {
   );
 }
 
+function RouteFallback({ t }: { t: Translator }) {
+  return (
+    <div
+      className="flex min-h-[60vh] flex-col items-center justify-center gap-3"
+      role="status"
+      aria-live="polite"
+    >
+      <div className="animate-float">
+        <LogoMark className="h-10 w-10 rounded-xl" />
+      </div>
+      <p className="text-xs text-slate-500">{t('Preparing your learning space...')}</p>
+    </div>
+  );
+}
+
 function Footer() {
-  const { t } = useApp();
+  const { t } = useAppPreferences();
+  const { saveStatus, storageError } = useAppStorage();
+  const statusLabel =
+    storageError ?? (saveStatus === 'saving' ? t('Saving…') : t('Saved to this browser'));
   return (
     <footer className="mt-auto border-t border-white/[0.05]">
       <div className="mx-auto flex max-w-7xl flex-col gap-1.5 px-4 py-7 text-xs leading-5 text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
         <p>{t('Skilltrail — turn any goal into a learning path.')}</p>
-        <p>{t('Built with React + Tailwind CSS. Progress stays in this browser.')}</p>
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span>{t('Built with React + Tailwind CSS. Progress stays in this browser.')}</span>
+          <span
+            role="status"
+            aria-live="polite"
+            className={cn(
+              'inline-flex items-center gap-1.5',
+              storageError ? 'text-rose-300' : 'text-slate-500',
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                'h-1.5 w-1.5 rounded-full',
+                storageError
+                  ? 'bg-rose-400'
+                  : saveStatus === 'saving'
+                    ? 'bg-amber-300'
+                    : 'bg-emerald-400/70',
+              )}
+            />
+            {statusLabel}
+          </span>
+        </p>
       </div>
     </footer>
   );
 }
 
 function AppShell() {
-  const { ready, t } = useApp();
+  const ready = useAppReady();
+  const { t } = useAppPreferences();
 
   if (!ready) return <BootScreen t={t} />;
 
@@ -73,13 +130,15 @@ function AppShell() {
     <>
       <Header />
       <main className="min-h-[calc(100vh-4rem)]">
-        <Routes>
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/explore" element={<Explore />} />
-          <Route path="/library" element={<Library />} />
-          <Route path="/learn/:id" element={<Learn />} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
+        <Suspense fallback={<RouteFallback t={t} />}>
+          <Routes>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/explore" element={<Explore />} />
+            <Route path="/library" element={<Library />} />
+            <Route path="/learn/:id" element={<Learn />} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </Suspense>
       </main>
       <Footer />
       <AuthModal />

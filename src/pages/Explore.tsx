@@ -10,7 +10,7 @@ import {
   Waypoints,
   X,
 } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import { useAppActions, useAppPreferences } from '../context/AppContext';
 import { CURATED_PACKS } from '../data/packs';
 import { PACK_ZH_META } from '../data/packs/zhMeta';
 import { generateLocalLearningItem } from '../engine/local';
@@ -50,7 +50,8 @@ function packDisplay(pack: TopicPack, language: 'en' | 'zh') {
 }
 
 export function Explore() {
-  const { addItem, notify, language, t } = useApp();
+  const { addItem, notify } = useAppActions();
+  const { language, t } = useAppPreferences();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState<string | null>(null);

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -11,15 +11,36 @@ import {
 } from 'lucide-react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { TypeBadge } from '../components/TypeBadge';
-import { useApp } from '../context/AppContext';
+import { useAppActions, useAppData, useAppPreferences } from '../context/AppContext';
 import { formatDate, formatDuration, getLessonCount, getQuizQuestionTotal } from '../lib/utils';
 import { TYPE_META } from '../lib/visuals';
 import type { Translator } from '../i18n';
 import type { LearningItem } from '../types';
-import { CourseView } from './learn/CourseView';
-import { GuideView } from './learn/GuideView';
-import { QuizView } from './learn/QuizView';
-import { RoadmapView } from './learn/RoadmapView';
+
+const CourseView = lazy(() =>
+  import('./learn/CourseView').then((module) => ({ default: module.CourseView })),
+);
+const GuideView = lazy(() =>
+  import('./learn/GuideView').then((module) => ({ default: module.GuideView })),
+);
+const QuizView = lazy(() =>
+  import('./learn/QuizView').then((module) => ({ default: module.QuizView })),
+);
+const RoadmapView = lazy(() =>
+  import('./learn/RoadmapView').then((module) => ({ default: module.RoadmapView })),
+);
+
+function ViewFallback({ t }: { t: Translator }) {
+  return (
+    <div
+      className="soft-card rounded-3xl p-8 text-center text-sm text-slate-400"
+      role="status"
+      aria-live="polite"
+    >
+      {t('Preparing your learning space...')}
+    </div>
+  );
+}
 
 function unitSummary(item: LearningItem, t: Translator): string {
   switch (item.type) {
@@ -49,7 +70,9 @@ function unitSummary(item: LearningItem, t: Translator): string {
 export function Learn() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { data, touchItem, resetItemProgress, deleteItem, language, t } = useApp();
+  const { data } = useAppData();
+  const { touchItem, resetItemProgress, deleteItem } = useAppActions();
+  const { language, t } = useAppPreferences();
   const [dialog, setDialog] = useState<'reset' | 'delete' | null>(null);
   const [viewVersion, setViewVersion] = useState(0);
   const [actionsOpen, setActionsOpen] = useState(false);
@@ -217,15 +240,17 @@ export function Learn() {
       </header>
 
       <div className="mt-6">
-        {item.type === 'course' ? (
-          <CourseView key={`${item.id}-${viewVersion}`} item={item} />
-        ) : item.type === 'roadmap' ? (
-          <RoadmapView key={`${item.id}-${viewVersion}`} item={item} />
-        ) : item.type === 'guide' ? (
-          <GuideView key={`${item.id}-${viewVersion}`} item={item} />
-        ) : (
-          <QuizView key={`${item.id}-${viewVersion}`} item={item} />
-        )}
+        <Suspense fallback={<ViewFallback t={t} />}>
+          {item.type === 'course' ? (
+            <CourseView key={`${item.id}-${viewVersion}`} item={item} />
+          ) : item.type === 'roadmap' ? (
+            <RoadmapView key={`${item.id}-${viewVersion}`} item={item} />
+          ) : item.type === 'guide' ? (
+            <GuideView key={`${item.id}-${viewVersion}`} item={item} />
+          ) : (
+            <QuizView key={`${item.id}-${viewVersion}`} item={item} />
+          )}
+        </Suspense>
       </div>
 
       <ConfirmDialog

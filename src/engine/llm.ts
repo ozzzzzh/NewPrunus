@@ -16,7 +16,6 @@ import type {
   LessonTable,
   Level,
   QuizItem,
-  QuizQuestion,
   Resource,
   RoadmapItem,
   UiLanguage,
@@ -268,6 +267,37 @@ export async function fetchLlmStatus(signal?: AbortSignal): Promise<LlmStatus> {
     model: configured && typeof data.model === 'string' ? data.model : null,
     provider: configured && typeof data.provider === 'string' ? data.provider : null,
   };
+}
+
+/* ------------------------------ Shared status ------------------------------ */
+
+let cachedLlmStatus: LlmStatus | null = null;
+let pendingLlmStatus: Promise<LlmStatus> | null = null;
+
+/**
+ * Every component that needs the engine pill shares one request instead of
+ * each mounting its own status probe. Pass force=true when the answer must be
+ * fresh (e.g. right before generating).
+ */
+export function getCachedLlmStatus(): LlmStatus | null {
+  return cachedLlmStatus;
+}
+
+export function refreshLlmStatus(force = false): Promise<LlmStatus> {
+  if (!force) {
+    if (cachedLlmStatus) return Promise.resolve(cachedLlmStatus);
+    if (pendingLlmStatus) return pendingLlmStatus;
+  }
+  const request = fetchLlmStatus()
+    .then((status) => {
+      cachedLlmStatus = status;
+      return status;
+    })
+    .finally(() => {
+      if (pendingLlmStatus === request) pendingLlmStatus = null;
+    });
+  if (!force) pendingLlmStatus = request;
+  return request;
 }
 
 /** Ask the app server to generate one LearningItem with the external LLM. */
@@ -529,7 +559,7 @@ function parseLessonSection(value: unknown): LessonSection {
   return section;
 }
 
-function parseLessonDetail(value: unknown): LessonDetail {
+export function parseLessonDetail(value: unknown): LessonDetail {
   if (!isRecord(value) || typeof value.practice !== 'string' || !value.practice) {
     throw invalidDetail();
   }
@@ -570,7 +600,7 @@ function parseLessonDetail(value: unknown): LessonDetail {
   };
 }
 
-function parseNodeDetail(value: unknown): NodeDetail {
+export function parseNodeDetail(value: unknown): NodeDetail {
   if (
     !isRecord(value) ||
     typeof value.why !== 'string' ||
@@ -645,7 +675,7 @@ function parseQuestionDetail(value: unknown): Omit<QuizQuestionDetail, 'id'> {
   };
 }
 
-function parseExerciseSet(value: unknown): LessonExerciseSet {
+export function parseExerciseSet(value: unknown): LessonExerciseSet {
   if (!isRecord(value) || !Array.isArray(value.exercises) || value.exercises.length === 0) {
     throw invalidDetail();
   }

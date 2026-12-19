@@ -88,6 +88,9 @@
   --knowledge-border: rgb(192 212 185 / 0.12);
 }
 
+/* Light theme remaps Tailwind palette variables so existing utility classes
+   keep working. When adding a new colour scale to a component, add its light
+   counterpart here too (or use the semantic --surface-* variables). */
 html[data-theme="light"] {
   color-scheme: light;
   --color-canvas: #f8f6f1;

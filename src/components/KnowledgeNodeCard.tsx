@@ -1,4 +1,5 @@
 import {
+  memo,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -7,7 +8,7 @@ import {
   type SyntheticEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   Bold,
   BookOpen,
@@ -33,7 +34,7 @@ import {
   type Node,
   type NodeProps,
 } from '@xyflow/react';
-import { useApp } from '../context/AppContext';
+import { useAppPreferences } from '../context/AppContext';
 import type { KnowledgeNodeMarker, KnowledgeNodeRole } from '../types';
 import { MarkdownLite } from './MarkdownLite';
 
@@ -118,9 +119,10 @@ function clearPendingActivation() {
   pendingActivationNode = null;
 }
 
-export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
-  const { t } = useApp();
-  const navigate = useNavigate();
+export const KnowledgeNodeCard = memo(function KnowledgeNodeCard({
+  data,
+}: NodeProps<KnowledgeFlowNode>) {
+  const { t } = useAppPreferences();
   const { node, courseId, active, hiddenChildCount } = data;
   const Icon = ROLE_ICON[node.role];
   const [editing, setEditing] = useState(false);
@@ -538,7 +540,7 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
                 aria-label={t('Bold')}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => wrapSelection('**')}
-                className="focus-ring grid h-7 w-7 place-items-center rounded-md text-slate-400 transition hover:bg-brand-500/10 hover:text-slate-100"
+                className="focus-ring grid h-9 w-9 place-items-center rounded-md text-slate-400 transition hover:bg-brand-500/10 hover:text-slate-100"
               >
                 <Bold className="h-3.5 w-3.5" />
               </button>
@@ -548,7 +550,7 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
                 aria-label={t('Italic')}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => wrapSelection('*')}
-                className="focus-ring grid h-7 w-7 place-items-center rounded-md text-slate-400 transition hover:bg-brand-500/10 hover:text-slate-100"
+                className="focus-ring grid h-9 w-9 place-items-center rounded-md text-slate-400 transition hover:bg-brand-500/10 hover:text-slate-100"
               >
                 <Italic className="h-3.5 w-3.5" />
               </button>
@@ -558,7 +560,7 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
                 aria-label={t('Underline')}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => wrapSelection('++')}
-                className="focus-ring grid h-7 w-7 place-items-center rounded-md text-slate-400 transition hover:bg-brand-500/10 hover:text-slate-100"
+                className="focus-ring grid h-9 w-9 place-items-center rounded-md text-slate-400 transition hover:bg-brand-500/10 hover:text-slate-100"
               >
                 <Underline className="h-3.5 w-3.5" />
               </button>
@@ -568,7 +570,7 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
                 aria-label={t('Highlight text')}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => wrapSelection('==')}
-                className="focus-ring grid h-7 w-7 place-items-center rounded-md text-slate-400 transition hover:bg-brand-500/10 hover:text-slate-100"
+                className="focus-ring grid h-9 w-9 place-items-center rounded-md text-slate-400 transition hover:bg-brand-500/10 hover:text-slate-100"
               >
                 <Highlighter className="h-3.5 w-3.5" />
               </button>
@@ -597,6 +599,6 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
       ) : null}
     </div>
   );
-}
+});
 
 export default KnowledgeNodeCard;
