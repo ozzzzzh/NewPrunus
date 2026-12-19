@@ -508,7 +508,25 @@ const ZH: Record<string, string> = {
   "Could not import that backup file.": "导入该备份文件失败。",
   "Export data": "导出数据",
   "Import data": "导入数据",
-  "Progress lives in this browser. Keep a JSON backup before clearing site data.": "学习进度只保存在当前浏览器。清除站点数据前请保留一份 JSON 备份。"
+  "Progress lives in this browser. Keep a JSON backup before clearing site data.": "学习进度只保存在当前浏览器。清除站点数据前请保留一份 JSON 备份。",
+  "{seconds}s elapsed": "已用时 {seconds} 秒",
+  "Sending the request to the model...": "正在向模型发送请求...",
+  "The model is drafting the content...": "模型正在起草内容...",
+  "Still generating; longer content can take a little longer...": "仍在生成中，内容较长时需要多等一会儿...",
+  "Still generating — longer content can take a little longer. Thanks for your patience.": "仍在生成中——内容较长时需要多等一会儿，感谢耐心等待。",
+  "Still generating — longer content can take a minute or more. The result is saved automatically when ready.": "仍在生成中——较长内容可能需要一分钟以上，完成后会自动保存。",
+  "Reading the lesson outline": "读取课时大纲",
+  "Writing the lesson body": "撰写课时正文",
+  "Adding sources and practice": "补充参考来源与练习",
+  "Writing questions and explanations": "撰写题目与解析",
+  "Reading the milestone outline": "读取里程碑大纲",
+  "Writing rationale and practice": "撰写重要性与练习",
+  "Adding resources": "补充学习资源",
+  "Reading the section outline": "读取章节大纲",
+  "Writing the explanation": "撰写讲解内容",
+  "Adding a callout and example": "补充提示与示例",
+  "Writing the question and options": "撰写题干与选项",
+  "Explaining the answer": "撰写答案解析"
 };
 
 export function detectInitialLanguage(): UiLanguage {

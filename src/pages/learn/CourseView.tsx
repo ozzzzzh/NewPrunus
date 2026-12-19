@@ -25,6 +25,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { CourseOutline } from '../../components/CourseOutline';
+import { GenerationProgress } from '../../components/GenerationProgress';
 import { LessonContent } from '../../components/LessonContent';
 import { LessonExercises } from '../../components/LessonExercises';
 import { LessonSelectionToolbar } from '../../components/LessonSelectionToolbar';
@@ -533,38 +534,19 @@ export function CourseView({ item }: { item: CourseItem }) {
 
             {!selectedLoaded && canLazyLoad ? (
               detailLoading ? (
-                <div
-                  className="mt-6 rounded-2xl border border-brand-400/20 bg-brand-500/[0.06] p-5 sm:p-6"
-                  role="status"
-                  aria-live="polite"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-brand-400/20 bg-brand-500/10 text-brand-200">
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    </span>
-                    <div>
-                      <p className="text-sm font-semibold text-white">
-                        {t('Writing this lesson...')}
-                      </p>
-                      <p className="mt-0.5 text-xs leading-5 text-slate-400">
-                        {t(
-                          'The model is writing the full lesson article from the outline, including explanations, examples and a practice task.',
-                        )}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
-                    <div className="relative h-full w-full overflow-hidden">
-                      <div className="animate-progress-slide absolute inset-y-0 left-0 w-1/3 rounded-full bg-gradient-to-r from-brand-400 via-fuchsia-400 to-accent-400" />
-                    </div>
-                  </div>
-                  <div className="mt-5 space-y-2.5" aria-hidden="true">
-                    <div className="h-3 w-full animate-pulse rounded-full bg-white/[0.06]" />
-                    <div className="h-3 w-11/12 animate-pulse rounded-full bg-white/[0.05]" />
-                    <div className="h-3 w-4/5 animate-pulse rounded-full bg-white/[0.04]" />
-                    <div className="h-3 w-10/12 animate-pulse rounded-full bg-white/[0.035]" />
-                  </div>
-                </div>
+                <GenerationProgress
+                  className="mt-6"
+                  title={t('Writing this lesson...')}
+                  description={t(
+                    'The model is writing the full lesson article from the outline, including explanations, examples and a practice task.',
+                  )}
+                  tone="brand"
+                  steps={[
+                    t('Reading the lesson outline'),
+                    t('Writing the lesson body'),
+                    t('Adding sources and practice'),
+                  ]}
+                />
               ) : detailError ? (
                 <div className="mt-6 rounded-2xl border border-amber-400/20 bg-amber-500/[0.06] p-5">
                   <div className="flex items-center gap-2 text-sm font-semibold text-amber-100">
@@ -593,24 +575,17 @@ export function CourseView({ item }: { item: CourseItem }) {
                       onGenerateMore={generateMoreExercises}
                     />
                   ) : exercisesLoading ? (
-                    <div
-                      className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4"
-                      role="status"
-                      aria-live="polite"
-                    >
-                      <div className="flex items-center gap-2.5 text-sm font-medium text-slate-200">
-                        <Loader2 className="h-4 w-4 animate-spin text-amber-300" />
-                        {t('Writing post-lesson exercises...')}
-                      </div>
-                      <p className="mt-1.5 text-xs leading-5 text-slate-500">
-                        {t("The model is generating a question set from this lesson's outline.")}
-                      </p>
-                      <div className="mt-4 space-y-2" aria-hidden="true">
-                        <div className="h-3 w-4/5 animate-pulse rounded-full bg-white/[0.05]" />
-                        <div className="h-9 w-full animate-pulse rounded-xl bg-white/[0.035]" />
-                        <div className="h-9 w-full animate-pulse rounded-xl bg-white/[0.03]" />
-                      </div>
-                    </div>
+                    <GenerationProgress
+                      title={t('Writing post-lesson exercises...')}
+                      description={t(
+                        "The model is generating a question set from this lesson's outline.",
+                      )}
+                      tone="amber"
+                      steps={[
+                        t('Reading the lesson outline'),
+                        t('Writing questions and explanations'),
+                      ]}
+                    />
                   ) : exercisesError ? (
                     <div className="rounded-2xl border border-amber-400/20 bg-amber-500/[0.06] p-4">
                       <div className="flex items-center gap-2 text-sm font-semibold text-amber-100">

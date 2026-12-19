@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertCircle, Check, Loader2, Sparkles } from 'lucide-react';
+import { AlertCircle, Loader2, Sparkles } from 'lucide-react';
 import { useAppActions, useAppPreferences } from '../context/AppContext';
 import { generateLocalLearningItem } from '../engine/local';
+import { GenerationProgress } from './GenerationProgress';
 import {
   describeLlmError,
   generateOutlineWithLlm,
@@ -128,8 +129,6 @@ export function GeneratorCard() {
   const [usingLlm, setUsingLlm] = useState(false);
   const [phase, setPhase] = useState(0);
   const [llmStatus, setLlmStatus] = useState<LlmStatus | null>(null);
-  const [startedAt, setStartedAt] = useState<number | null>(null);
-  const [elapsed, setElapsed] = useState(0);
   const [confirming, setConfirming] = useState(false);
   const [brief, setBrief] = useState<LearningBrief>({});
 
@@ -198,16 +197,6 @@ export function GeneratorCard() {
     };
   }, []);
 
-  // Elapsed timer makes long-running outline requests visibly alive.
-  useEffect(() => {
-    if (!loading || startedAt === null) return;
-    setElapsed(Math.floor((Date.now() - startedAt) / 1000));
-    const timer = window.setInterval(() => {
-      setElapsed(Math.floor((Date.now() - startedAt) / 1000));
-    }, 500);
-    return () => window.clearInterval(timer);
-  }, [loading, startedAt]);
-
   const clearConfirmation = () => {
     if (loading) return;
     setConfirming(false);
@@ -247,8 +236,6 @@ export function GeneratorCard() {
     setConfirming(false);
     setError(null);
     setPhase(0);
-    setElapsed(0);
-    setStartedAt(Date.now());
     setUsingLlm(status?.configured === true);
     setLoading(true);
 
@@ -608,50 +595,20 @@ export function GeneratorCard() {
         ) : (
           <>
         {loading ? (
-          <div
-            className="mt-3 animate-fade-in rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3.5 sm:p-4"
-            role="status"
-            aria-live="polite"
-          >
-            <div className="flex items-center justify-between gap-3 text-xs">
-              <span className="font-medium text-slate-200">{loadingSteps[phase]}…</span>
-              <span className="tabular-nums text-slate-500">{elapsed}s</span>
-            </div>
-            <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
-              <div className="relative h-full w-full overflow-hidden">
-                <div className="animate-progress-slide absolute inset-y-0 left-0 w-1/3 rounded-full bg-gradient-to-r from-brand-400 via-brand-300 to-accent-400" />
-              </div>
-            </div>
-            <div className="mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
-              {loadingSteps.map((step, index) => (
-                <div
-                  key={step}
-                  className={cn(
-                    'flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] leading-tight transition duration-300',
-                    index < phase
-                      ? 'border-emerald-400/15 bg-emerald-500/[0.06] text-emerald-200/90'
-                      : index === phase
-                        ? 'border-brand-400/30 bg-brand-500/10 text-white'
-                        : 'border-white/[0.05] bg-white/[0.015] text-slate-500',
-                  )}
-                >
-                  {index < phase ? (
-                    <Check className="h-3 w-3 shrink-0" strokeWidth={2.6} />
-                  ) : index === phase ? (
-                    <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
-                  ) : (
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-slate-600" />
-                  )}
-                  <span className="truncate">{step}</span>
-                </div>
-              ))}
-            </div>
-            {usingLlm ? (
-              <p className="mt-2.5 text-[11px] leading-5 text-slate-500">
-                {t('Only the outline is generated first. Each lesson, section or question is written when you open it.')}
-              </p>
-            ) : null}
-          </div>
+          <GenerationProgress
+            className="mt-3"
+            title={`${loadingSteps[phase]}…`}
+            description={
+              usingLlm
+                ? t(
+                    'Only the outline is generated first. Each lesson, section or question is written when you open it.',
+                  )
+                : undefined
+            }
+            steps={loadingSteps}
+            activeStep={phase}
+            tone="brand"
+          />
         ) : (
           <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
             <span className="mr-1 text-slate-500">{t('Try a topic')}</span>

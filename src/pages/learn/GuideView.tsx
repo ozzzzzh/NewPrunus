@@ -16,6 +16,7 @@ import {
   Trophy,
   type LucideIcon,
 } from 'lucide-react';
+import { GenerationProgress } from '../../components/GenerationProgress';
 import { ProgressRing } from '../../components/Progress';
 import { RichText } from '../../components/RichText';
 import {
@@ -336,35 +337,19 @@ export function GuideView({ item }: { item: GuideItem }) {
                       ) : null}
 
                       {loading ? (
-                        <div
-                          className="mt-6 rounded-2xl border border-emerald-400/20 bg-emerald-500/[0.05] p-5"
-                          role="status"
-                          aria-live="polite"
-                        >
-                          <div className="flex items-center gap-3">
-                            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-emerald-400/20 bg-emerald-500/10 text-emerald-200">
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            </span>
-                            <div>
-                              <p className="text-sm font-semibold text-white">
-                                {t('Writing this section...')}
-                              </p>
-                              <p className="mt-0.5 text-xs leading-5 text-slate-400">
-                                {t('The model is generating only this section, with explanations and a callout.')}
-                              </p>
-                            </div>
-                          </div>
-                          <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
-                            <div className="relative h-full w-full overflow-hidden">
-                              <div className="animate-progress-slide absolute inset-y-0 left-0 w-1/3 rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-sky-400" />
-                            </div>
-                          </div>
-                          <div className="mt-5 space-y-2.5" aria-hidden="true">
-                            <div className="h-3 w-full animate-pulse rounded-full bg-white/[0.06]" />
-                            <div className="h-3 w-11/12 animate-pulse rounded-full bg-white/[0.05]" />
-                            <div className="h-3 w-4/5 animate-pulse rounded-full bg-white/[0.04]" />
-                          </div>
-                        </div>
+                        <GenerationProgress
+                          className="mt-6"
+                          title={t('Writing this section...')}
+                          description={t(
+                            'The model is generating only this section, with explanations and a callout.',
+                          )}
+                          tone="emerald"
+                          steps={[
+                            t('Reading the section outline'),
+                            t('Writing the explanation'),
+                            t('Adding a callout and example'),
+                          ]}
+                        />
                       ) : error ? (
                         <div className="mt-5 rounded-2xl border border-amber-400/20 bg-amber-500/[0.06] p-5">
                           <div className="flex items-center gap-2 text-sm font-semibold text-amber-100">

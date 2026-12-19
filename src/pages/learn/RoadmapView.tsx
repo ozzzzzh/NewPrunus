@@ -8,7 +8,6 @@ import {
   Clock,
   ExternalLink,
   Lightbulb,
-  Loader2,
   Play,
   RefreshCw,
   Target,
@@ -16,6 +15,7 @@ import {
   Waypoints,
   X,
 } from 'lucide-react';
+import { GenerationProgress } from '../../components/GenerationProgress';
 import { ProgressRing } from '../../components/Progress';
 import { RichText } from '../../components/RichText';
 import { SideDrawer } from '../../components/SideDrawer';
@@ -451,36 +451,20 @@ export function RoadmapView({ item }: { item: RoadmapItem }) {
 
               {!selectedLoaded && canLazyLoad ? (
                 detailLoading ? (
-                  <div
-                    className="mt-6 rounded-2xl border border-sky-400/20 bg-sky-500/[0.06] p-5 sm:p-6"
-                    role="status"
-                    aria-live="polite"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-sky-400/20 bg-sky-500/10 text-sky-200">
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      </span>
-                      <div>
-                        <p className="text-sm font-semibold text-white">
-                          {t('Writing this milestone...')}
-                        </p>
-                        <p className="mt-0.5 text-xs leading-5 text-slate-400">
-                          {t('The model is generating only this milestone\'s rationale, practice task and resources.')}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
-                      <div className="relative h-full w-full overflow-hidden">
-                        <div className="animate-progress-slide absolute inset-y-0 left-0 w-1/3 rounded-full bg-gradient-to-r from-sky-400 via-cyan-400 to-brand-400" />
-                      </div>
-                    </div>
-                    <div className="mt-5 space-y-2.5" aria-hidden="true">
-                      <div className="h-3 w-full animate-pulse rounded-full bg-white/[0.06]" />
-                      <div className="h-3 w-11/12 animate-pulse rounded-full bg-white/[0.05]" />
-                      <div className="h-3 w-4/5 animate-pulse rounded-full bg-white/[0.04]" />
-                    </div>
-                  </div>
-                ) : detailError ? (
+                  <GenerationProgress
+                    className="mt-6"
+                    title={t('Writing this milestone...')}
+                    description={t(
+                      "The model is generating only this milestone's rationale, practice task and resources.",
+                    )}
+                    tone="sky"
+                    steps={[
+                      t('Reading the milestone outline'),
+                      t('Writing rationale and practice'),
+                      t('Adding resources'),
+                    ]}
+                  />
+                ) : currentDetailError ? (
                   <div className="mt-6 rounded-2xl border border-amber-400/20 bg-amber-500/[0.06] p-5">
                     <div className="flex items-center gap-2 text-sm font-semibold text-amber-100">
                       <AlertTriangle className="h-4 w-4" strokeWidth={1.9} />
