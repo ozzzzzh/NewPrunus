@@ -29,7 +29,7 @@ const INPUT_CLASS =
   'h-12 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-input)] pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10';
 
 const PERKS = [
-  'Courses, roadmaps, guides and quizzes from one goal',
+  'Courses and quizzes from one goal',
   'Progress saved automatically to your account',
   'Guest work moves with you when you sign in',
 ];
@@ -174,7 +174,7 @@ export function AuthModal() {
                 {t('A clear path beats a long list of tabs.')}
               </h2>
               <p className="mt-4 text-sm leading-6 text-slate-400">
-                {t('Turn any goal into a course, roadmap, guide or quiz — then keep your momentum in one calm place.')}
+                {t('Turn any goal into a course or quiz — then keep your momentum in one calm place.')}
               </p>
               <ul className="mt-7 space-y-3.5">
                 {PERKS.map((perk) => (

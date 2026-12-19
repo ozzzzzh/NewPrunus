@@ -547,7 +547,21 @@ const ZH: Record<string, string> = {
   "Incorrect": "回答错误",
   "Explanation": "解析",
   "The correct answer is marked above.": "正确答案已在上方标出。",
-  "Previous lesson": "上一课"
+  "Previous lesson": "上一课",
+  "{count} hand-built topics, each ready to become a practical course in one click. For a quiz, type the topic in the generator.": "{count} 个精选主题，一键即可生成实用课程。如需测验，请在生成器中输入主题。",
+  "Start course": "开始课程",
+  "Two ways to learn": "两种学习方式",
+  "Courses for depth, quizzes for proof.": "课程帮你深入，测验帮你验证。",
+  "Every lesson and quiz score saves automatically.": "每节课与每次测验成绩都会自动保存。",
+  "Turn a goal into a course or quiz — and keep every next step on track.": "把一个目标变成课程或测验，并跟好每一步。",
+  "Pick a proven path and turn it into a course from Explore.": "选一条精选路径，在「发现」页一键生成课程。",
+  "Courses and quizzes from one goal": "从一个目标生成课程与测验",
+  "Turn any goal into a course or quiz — then keep your momentum in one calm place.": "把任意目标变成课程或测验，在一个安静的地方保持学习节奏。",
+  "Every course and quiz you generate lives here — with its progress attached.": "你生成的每一门课程和测验都会保存在这里，并附带学习进度。",
+  "Start with a goal like “React” or “System Design” — Skilltrail will turn it into a structured path in seconds.": "试试「React」或「系统设计」这样的目标——Skilltrail 会在几秒内把它变成结构化学习路径。",
+  "This learning format is no longer available": "这种学习形式已下线",
+  "Roadmaps and guides have been removed from Skilltrail. Your other paths are still in the library.": "学习路线图和指南已从 Skilltrail 移除。你的其他学习路径仍保留在资料库中。",
+  "Completed lessons and quiz attempts for “{title}” will be cleared. The outline itself stays in your library.": "「{title}」的已完成课时和测验记录都会被清除，大纲本身仍保留在学习库中。"
 };
 
 export function detectInitialLanguage(): UiLanguage {

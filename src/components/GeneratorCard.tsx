@@ -14,7 +14,7 @@ import { cn } from '../lib/utils';
 import { TYPE_META } from '../lib/visuals';
 import type { LearningBrief, LearningItem, LearningType, UiLanguage } from '../types';
 
-const TYPES: LearningType[] = ['course', 'roadmap', 'guide', 'quiz'];
+const TYPES: LearningType[] = ['course', 'quiz'];
 
 const BRIEF_OPTIONS = {
   audience: ['General learners', 'Complete beginners', 'Students', 'Working professionals', 'Teachers'],

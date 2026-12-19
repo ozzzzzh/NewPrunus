@@ -25,6 +25,7 @@ import {
   getRecentDaysActivity,
   getStepsCompleted,
   getStreak,
+  getSupportedData,
   getTodaySteps,
   greetingFor,
   isItemComplete,
@@ -43,13 +44,13 @@ const STARTERS = STARTER_IDS.map((id) => CURATED_PACKS.find((pack) => pack.id ==
 const FEATURES = [
   {
     Icon: BookOpen,
-    title: 'Four ways to learn',
-    text: 'Courses for depth, roadmaps for direction, guides for clarity, quizzes for proof.',
+    title: 'Two ways to learn',
+    text: 'Courses for depth, quizzes for proof.',
   },
   {
     Icon: Target,
     title: 'Progress that sticks',
-    text: 'Every lesson, milestone, read section and quiz score saves automatically.',
+    text: 'Every lesson and quiz score saves automatically.',
   },
   {
     Icon: Sparkles,
@@ -64,25 +65,26 @@ export function Dashboard() {
   const { language, t } = useAppPreferences();
   const now = new Date();
   const firstName = user ? user.name.split(' ')[0] : t('explorer');
-  const hasData = data.items.length > 0;
+  const supportedData = getSupportedData(data);
+  const hasData = supportedData.items.length > 0;
   const locale = language === 'zh' ? 'zh-CN' : 'en-US';
 
-  const sorted = sortByRecent(data.items);
+  const sorted = sortByRecent(supportedData.items);
   const inProgress = sorted.filter((item) => !isItemComplete(item));
   const continueItems = (inProgress.length > 0 ? inProgress : sorted).slice(0, 3);
 
-  const minutesInvested = getMinutesInvested(data);
+  const minutesInvested = getMinutesInvested(supportedData);
   const hoursInvested = (minutesInvested / 60).toFixed(1).replace(/\.0$/, '');
-  const stepsCompleted = getStepsCompleted(data);
-  const activePaths = getActivePaths(data);
-  const streak = getStreak(data.activity, now);
+  const stepsCompleted = getStepsCompleted(supportedData);
+  const activePaths = getActivePaths(supportedData);
+  const streak = getStreak(supportedData.activity, now);
 
-  const days = getRecentDaysActivity(data.activity, 7, now, locale);
+  const days = getRecentDaysActivity(supportedData.activity, 7, now, locale);
   const weekTotal = days.reduce((sum, day) => sum + day.count, 0);
   const maxCount = Math.max(1, ...days.map((day) => day.count));
-  const todaySteps = getTodaySteps(data.activity, now);
+  const todaySteps = getTodaySteps(supportedData.activity, now);
   const dailyGoal = Math.min(100, Math.round((todaySteps / 3) * 100));
-  const recentActivity = sortActivity(data.activity).slice(0, 5);
+  const recentActivity = sortActivity(supportedData.activity).slice(0, 5);
   const greeting = t(greetingFor(now));
 
   const statItems = [
@@ -123,7 +125,7 @@ export function Dashboard() {
             {t('{greeting}, {name}', { greeting, name: firstName })}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400 sm:text-[15px]">
-            {t('Turn a goal into a course, roadmap, guide or quiz — and keep every next step on track.')}
+            {t('Turn a goal into a course or quiz — and keep every next step on track.')}
           </p>
         </div>
 
@@ -368,7 +370,7 @@ export function Dashboard() {
                   {t('Not sure where to start?')}
                 </h2>
                 <p className="mt-1.5 text-sm text-slate-400">
-                  {t('Pick a proven path — turn it into a roadmap or a course from Explore.')}
+                  {t('Pick a proven path and turn it into a course from Explore.')}
                 </p>
               </div>
               <Link
@@ -385,7 +387,6 @@ export function Dashboard() {
                 const meta = CATEGORY_META[pack.category];
                 const Icon = meta.Icon;
                 const display = getPackDisplay(pack, language);
-                const concepts = pack.stages.reduce((sum, stage) => sum + stage.concepts.length, 0);
                 return (
                   <Link key={pack.id} to="/explore" className="group block">
                     <div className="flex items-center justify-between gap-3">
@@ -413,7 +414,7 @@ export function Dashboard() {
                     </p>
                     <div className="mt-3 flex items-center gap-4 text-xs text-slate-500">
                       <span>{t('{count} stages', { count: pack.stages.length })}</span>
-                      <span>{t('{count} milestones', { count: concepts })}</span>
+                      <span>{t('{count}-question quiz', { count: pack.quiz.length })}</span>
                     </div>
                   </Link>
                 );

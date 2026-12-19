@@ -15,6 +15,25 @@ export function cn(...values: Array<string | false | null | undefined>): string 
   return values.filter(Boolean).join(' ');
 }
 
+/** Learning formats currently surfaced in the app. */
+export function isSupportedLearningType(type: LearningType): type is 'course' | 'quiz' {
+  return type === 'course' || type === 'quiz';
+}
+
+/**
+ * Hide legacy roadmap/guide items and their activity while keeping the stored
+ * data intact, so hidden content can be restored later without a migration.
+ */
+export function getSupportedData(data: UserData): UserData {
+  const items = data.items.filter((item) => isSupportedLearningType(item.type));
+  if (items.length === data.items.length) return data;
+  const ids = new Set(items.map((item) => item.id));
+  return {
+    items,
+    activity: data.activity.filter((event) => ids.has(event.itemId)),
+  };
+}
+
 export function clamp(value: number, min = 0, max = 100): number {
   return Math.min(max, Math.max(min, value));
 }

@@ -13,16 +13,14 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { LearningCard } from '../components/LearningCard';
 import { useAppActions, useAppData, useAppPreferences } from '../context/AppContext';
 import { downloadUserDataBackup, parseUserDataBackup } from '../lib/backup';
-import { cn, getCompletedPaths, sortByRecent } from '../lib/utils';
-import type { LearningItem, LearningType } from '../types';
+import { cn, getCompletedPaths, getSupportedData, sortByRecent } from '../lib/utils';
+import type { LearningItem } from '../types';
 
-type FilterValue = 'all' | LearningType;
+type FilterValue = 'all' | 'course' | 'quiz';
 
 const FILTERS: { value: FilterValue; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'course', label: 'Courses' },
-  { value: 'roadmap', label: 'Roadmaps' },
-  { value: 'guide', label: 'Guides' },
   { value: 'quiz', label: 'Quizzes' },
 ];
 
@@ -34,9 +32,10 @@ export function Library() {
   const [query, setQuery] = useState('');
   const [pendingDelete, setPendingDelete] = useState<LearningItem | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const supportedData = useMemo(() => getSupportedData(data), [data]);
 
   const handleExport = () => {
-    downloadUserDataBackup(data);
+    downloadUserDataBackup(supportedData);
     notify(t('Data exported'));
   };
 
@@ -45,7 +44,7 @@ export function Library() {
     event.target.value = '';
     if (!file) return;
     try {
-      const incoming = parseUserDataBackup(await file.text());
+      const incoming = getSupportedData(parseUserDataBackup(await file.text()));
       if (incoming.items.length === 0) {
         notify(t('The backup file contains no learning items.'));
         return;
@@ -59,18 +58,16 @@ export function Library() {
 
   const counts = useMemo<Record<FilterValue, number>>(
     () => ({
-      all: data.items.length,
-      course: data.items.filter((item) => item.type === 'course').length,
-      roadmap: data.items.filter((item) => item.type === 'roadmap').length,
-      guide: data.items.filter((item) => item.type === 'guide').length,
-      quiz: data.items.filter((item) => item.type === 'quiz').length,
+      all: supportedData.items.length,
+      course: supportedData.items.filter((item) => item.type === 'course').length,
+      quiz: supportedData.items.filter((item) => item.type === 'quiz').length,
     }),
-    [data.items],
+    [supportedData.items],
   );
 
   const normalized = query.trim().toLowerCase();
   const filtered = useMemo(() => {
-    const items = data.items.filter((item) => {
+    const items = supportedData.items.filter((item) => {
       if (filter !== 'all' && item.type !== filter) return false;
       if (!normalized) return true;
       return [item.title, item.topic, item.description, item.tags.join(' ')]
@@ -79,10 +76,10 @@ export function Library() {
         .includes(normalized);
     });
     return sortByRecent(items);
-  }, [data.items, filter, normalized]);
+  }, [supportedData.items, filter, normalized]);
 
-  const hasAny = data.items.length > 0;
-  const completed = getCompletedPaths(data);
+  const hasAny = supportedData.items.length > 0;
+  const completed = getCompletedPaths(supportedData);
   const filtersActive = filter !== 'all' || normalized.length > 0;
 
   const clearFilters = () => {
@@ -101,13 +98,13 @@ export function Library() {
             {t("Everything you're learning")}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400 sm:text-[15px]">
-            {t('Every course, roadmap, guide and quiz you generate lives here — with its progress attached.')}
+            {t('Every course and quiz you generate lives here — with its progress attached.')}
           </p>
         </div>
 
         {hasAny ? (
           <div className="flex w-fit items-center gap-2 rounded-2xl border border-[var(--line)] bg-[var(--surface-faint)] px-3.5 py-2.5 text-xs text-slate-400">
-            <span className="font-semibold text-white">{data.items.length}</span>
+            <span className="font-semibold text-white">{supportedData.items.length}</span>
             {t('paths')}
             <span className="font-semibold text-emerald-300">{completed}</span>
             {t('completed')}
@@ -156,7 +153,7 @@ export function Library() {
             {t('Your library is waiting')}
           </h2>
           <p className="mt-2 max-w-md text-sm leading-6 text-slate-400">
-            {t('Start with a goal like “React”, “System Design” or “What is GEO” — Skilltrail will turn it into a structured path in seconds.')}
+            {t('Start with a goal like “React” or “System Design” — Skilltrail will turn it into a structured path in seconds.')}
           </p>
           <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
             <Link

@@ -20,14 +20,8 @@ import type { LearningItem } from '../types';
 const CourseView = lazy(() =>
   import('./learn/CourseView').then((module) => ({ default: module.CourseView })),
 );
-const GuideView = lazy(() =>
-  import('./learn/GuideView').then((module) => ({ default: module.GuideView })),
-);
 const QuizView = lazy(() =>
   import('./learn/QuizView').then((module) => ({ default: module.QuizView })),
-);
-const RoadmapView = lazy(() =>
-  import('./learn/RoadmapView').then((module) => ({ default: module.RoadmapView })),
 );
 
 function ViewFallback({ t }: { t: Translator }) {
@@ -130,6 +124,29 @@ export function Learn() {
             {t('Generate a new path')}
           </Link>
         </div>
+      </div>
+    );
+  }
+
+  if (item.type !== 'course' && item.type !== 'quiz') {
+    return (
+      <div className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center px-4 text-center">
+        <span className="grid h-16 w-16 place-items-center rounded-2xl border border-rose-400/20 bg-rose-500/10 text-rose-300">
+          <AlertTriangle className="h-7 w-7" strokeWidth={1.7} />
+        </span>
+        <h1 className="mt-5 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
+          {t('This learning format is no longer available')}
+        </h1>
+        <p className="mt-2 max-w-md text-sm leading-6 text-slate-400">
+          {t('Roadmaps and guides have been removed from Skilltrail. Your other paths are still in the library.')}
+        </p>
+        <Link
+          to="/library"
+          className="focus-ring mt-6 inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-5 text-sm font-medium text-slate-200 transition hover:bg-[var(--surface-hover)]"
+        >
+          <ArrowLeft className="h-4 w-4" strokeWidth={2} />
+          {t('Back to library')}
+        </Link>
       </div>
     );
   }
@@ -250,10 +267,6 @@ export function Learn() {
         <Suspense fallback={<ViewFallback t={t} />}>
           {item.type === 'course' ? (
             <CourseView key={`${item.id}-${viewVersion}`} item={item} />
-          ) : item.type === 'roadmap' ? (
-            <RoadmapView key={`${item.id}-${viewVersion}`} item={item} />
-          ) : item.type === 'guide' ? (
-            <GuideView key={`${item.id}-${viewVersion}`} item={item} />
           ) : (
             <QuizView key={`${item.id}-${viewVersion}`} item={item} />
           )}
@@ -263,7 +276,7 @@ export function Learn() {
       <ConfirmDialog
         open={dialog === 'reset'}
         title={t('Reset all progress?')}
-        description={t('Completed lessons, milestones, read sections and quiz attempts for “{title}” will be cleared. The outline itself stays in your library.', {
+        description={t('Completed lessons and quiz attempts for “{title}” will be cleared. The outline itself stays in your library.', {
           title: item.title,
         })}
         confirmLabel={t('Reset progress')}

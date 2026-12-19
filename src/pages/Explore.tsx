@@ -2,12 +2,10 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   BookOpen,
-  CheckCircle2,
   Clock,
   Layers,
   Loader2,
   Search,
-  Waypoints,
   X,
 } from 'lucide-react';
 import { useAppActions, useAppPreferences } from '../context/AppContext';
@@ -16,7 +14,7 @@ import { PACK_ZH_META } from '../data/packs/zhMeta';
 import { generateLocalLearningItem } from '../engine/local';
 import { CATEGORY_META, TYPE_META } from '../lib/visuals';
 import { cn } from '../lib/utils';
-import type { LearningType, TopicPack } from '../types';
+import type { TopicPack } from '../types';
 
 const TOPIC_QUERIES: Record<string, string> = {
   frontend: 'Frontend Development',
@@ -77,18 +75,18 @@ export function Explore() {
       .includes(normalized);
   });
 
-  const start = async (pack: TopicPack, type: LearningType) => {
-    const key = `${pack.id}:${type}`;
+  const start = async (pack: TopicPack) => {
+    const key = `${pack.id}:course`;
     if (busy) return;
     setBusy(key);
     try {
       await wait(650);
       const topic = TOPIC_QUERIES[pack.id] ?? pack.title;
-      const item = generateLocalLearningItem(topic, type, language);
+      const item = generateLocalLearningItem(topic, 'course', language);
       addItem(item);
       notify(
         t('{type} added to your library', {
-          type: t(TYPE_META[type].label),
+          type: t(TYPE_META.course.label),
         }),
       );
       navigate(`/learn/${item.id}`);
@@ -109,7 +107,7 @@ export function Explore() {
             {t('Start from a proven path')}
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400 sm:text-[15px]">
-            {t('{count} hand-built topics, each ready to become a visual roadmap or a practical course in one click. For a guide or quiz, type the topic in the generator.', {
+            {t('{count} hand-built topics, each ready to become a practical course in one click. For a quiz, type the topic in the generator.', {
               count: CURATED_PACKS.length,
             })}
           </p>
@@ -157,10 +155,7 @@ export function Explore() {
             const meta = CATEGORY_META[pack.category];
             const Icon = meta.Icon;
             const display = packDisplay(pack, language);
-            const concepts = pack.stages.reduce((sum, stage) => sum + stage.concepts.length, 0);
-            const roadmapKey = `${pack.id}:roadmap`;
             const courseKey = `${pack.id}:course`;
-            const anyBusy = Boolean(busy);
 
             return (
               <article
@@ -220,41 +215,24 @@ export function Explore() {
                     {t('{count} stages', { count: pack.stages.length })}
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.8} />
-                    {t('{count} milestones', { count: concepts })}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
                     <Clock className="h-3.5 w-3.5" strokeWidth={1.8} />
                     {t('{count}-question quiz', { count: pack.quiz.length })}
                   </span>
                 </div>
 
-                <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+                <div className="mt-5">
                   <button
                     type="button"
-                    onClick={() => start(pack, 'roadmap')}
-                    disabled={anyBusy}
-                    className="btn-primary focus-ring flex h-11 flex-1 items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white disabled:cursor-wait disabled:opacity-70"
-                  >
-                    {busy === roadmapKey ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Waypoints className="h-4 w-4" strokeWidth={1.9} />
-                    )}
-                    {busy === roadmapKey ? t('Building...') : t('Start roadmap')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => start(pack, 'course')}
-                    disabled={anyBusy}
-                    className="btn-secondary focus-ring flex h-11 flex-1 items-center justify-center gap-2 rounded-xl text-sm font-medium disabled:cursor-wait disabled:opacity-60"
+                    onClick={() => void start(pack)}
+                    disabled={Boolean(busy)}
+                    className="btn-primary focus-ring flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white disabled:cursor-wait disabled:opacity-70"
                   >
                     {busy === courseKey ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
                       <BookOpen className="h-4 w-4" strokeWidth={1.9} />
                     )}
-                    {busy === courseKey ? t('Building...') : t('As a course')}
+                    {busy === courseKey ? t('Building...') : t('Start course')}
                   </button>
                 </div>
               </article>
