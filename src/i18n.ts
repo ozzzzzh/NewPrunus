@@ -527,7 +527,11 @@ const ZH: Record<string, string> = {
   "Adding a callout and example": "补充提示与示例",
   "Writing the question and options": "撰写题干与选项",
   "Explaining the answer": "撰写答案解析",
-  "The model returned content in an unexpected format after retrying. Please try again, or switch to a different model.": "模型重试后返回的内容格式仍不符合要求。请再试一次；若反复出现，可更换模型。"
+  "The model returned content in an unexpected format after retrying. Please try again, or switch to a different model.": "模型重试后返回的内容格式仍不符合要求。请再试一次；若反复出现，可更换模型。",
+  "Hide outline": "收起大纲",
+  "Show outline": "展开大纲",
+  "Hide knowledge tree": "收起知识树",
+  "Show knowledge tree": "展开知识树"
 };
 
 export function detectInitialLanguage(): UiLanguage {

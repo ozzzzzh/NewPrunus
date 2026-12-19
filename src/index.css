@@ -175,8 +175,24 @@ html[data-theme="light"] {
 }
 
 @media (min-width: 1280px) {
-  .course-workspace {
+  .course-workspace[data-sidebar="open"][data-canvas="open"] {
     grid-template-columns: 220px minmax(0, 1fr) var(--canvas-width, 520px);
+  }
+  .course-workspace[data-sidebar="closed"][data-canvas="open"] {
+    grid-template-columns: minmax(0, 1fr) var(--canvas-width, 520px);
+  }
+  .course-workspace[data-sidebar="open"][data-canvas="closed"] {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+  .course-workspace[data-sidebar="closed"][data-canvas="closed"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* The canvas stretches into the page's right padding and loses its right
+     border/radius so it reads as a flush side panel in compact mode. */
+  .knowledge-canvas-flush {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+    border-right-width: 0;
   }
 }
 

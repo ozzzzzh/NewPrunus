@@ -388,6 +388,8 @@ npm start          # 读取 .env，HOST/PORT 可覆盖，默认 http://127.0.0.1
 | `skilltrail.v1.language` | 界面语言偏好：`zh` 或 `en` |
 | `skilltrail.v1.theme` | 主题偏好：`light` 或 `dark`；未设置时默认 `light` |
 | `skilltrail.v1.canvas-width` | 课程页知识树画布宽度（360–640） |
+| `skilltrail.v1.outline-collapsed` | 课程页左侧大纲是否收起（`1` / `0`） |
+| `skilltrail.v1.canvas-collapsed` | 课程页右侧知识树是否收起（`1` / `0`） |
 
 密码使用 Web Crypto 的 PBKDF2-SHA-256（100,000 次迭代、随机盐）派生，存储值不包含明文密码。工作区数据以版本 2 的信封保存，读取与导入时会校验并丢弃结构损坏的条目；写入失败（配额不足、隐私模式）会通过 Toast 和页脚状态提示，并在页面隐藏/关闭前 flush 防抖中的写入。Library 支持把当前工作区导出为 JSON 备份，导入时按 id 去重合并。账号、会话和进度均只存在于当前浏览器。
 

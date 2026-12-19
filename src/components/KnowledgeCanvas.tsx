@@ -5,6 +5,7 @@ import {
   Loader2,
   Map as MapIcon,
   Maximize2,
+  PanelRightClose,
   Plus,
   Send,
 } from 'lucide-react';
@@ -96,12 +97,15 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
   course,
   pendingAsk,
   readerLessonId,
+  onCollapse,
   className = '',
 }: {
   course: CourseItem;
   pendingAsk?: { nodeId: string; nonce: number } | null;
   /** Currently open lesson in the reader; fallback context when a branch has no source anchor. */
   readerLessonId?: string;
+  /** Collapses the right-hand canvas so the reader can use the full width. */
+  onCollapse?: () => void;
   className?: string;
 }) {
   const { updateItem, notify } = useAppActions();
@@ -389,7 +393,7 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
 
   return (
     <div
-      className={`relative flex h-full min-h-[480px] flex-col overflow-hidden rounded-2xl border border-[var(--knowledge-border)] bg-[var(--knowledge-canvas-bg)] ${className}`}
+      className={`knowledge-canvas-flush relative flex h-full min-h-[480px] flex-col overflow-hidden rounded-2xl border border-[var(--knowledge-border)] bg-[var(--knowledge-canvas-bg)] ${className}`}
     >
       <div className="flex shrink-0 items-center gap-2 border-b border-[var(--knowledge-border)] bg-[var(--surface-popover)] px-3 py-2 text-[11px] text-slate-500">
         <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-slate-400">
@@ -428,6 +432,17 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
               {t('Focused chain')}
             </button>
           )}
+          {onCollapse ? (
+            <button
+              type="button"
+              onClick={onCollapse}
+              aria-label={t('Hide knowledge tree')}
+              title={t('Hide knowledge tree')}
+              className="focus-ring grid h-7 w-7 place-items-center rounded-md text-slate-500 transition hover:bg-white/5 hover:text-slate-200"
+            >
+              <PanelRightClose className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => setShowMinimap((visible) => !visible)}

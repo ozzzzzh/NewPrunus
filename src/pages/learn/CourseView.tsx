@@ -20,6 +20,9 @@ import {
   Clock,
   ListChecks,
   Loader2,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightOpen,
   RefreshCw,
   Sprout,
   Trophy,
@@ -51,9 +54,27 @@ const KnowledgeCanvas = lazy(() =>
 );
 
 const CANVAS_WIDTH_KEY = 'skilltrail.v1.canvas-width';
+const OUTLINE_COLLAPSED_KEY = 'skilltrail.v1.outline-collapsed';
+const CANVAS_COLLAPSED_KEY = 'skilltrail.v1.canvas-collapsed';
 const CANVAS_MIN_WIDTH = 360;
 const CANVAS_MAX_WIDTH = 640;
 const CANVAS_DEFAULT_WIDTH = 520;
+
+function readFlag(key: string): boolean {
+  try {
+    return window.localStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeFlag(key: string, value: boolean): void {
+  try {
+    window.localStorage.setItem(key, value ? '1' : '0');
+  } catch {
+    // Layout preferences are best-effort; ignore blocked storage.
+  }
+}
 
 function clampCanvasWidth(value: number): number {
   return Math.min(CANVAS_MAX_WIDTH, Math.max(CANVAS_MIN_WIDTH, Math.round(value)));
@@ -136,6 +157,15 @@ export function CourseView({ item }: { item: CourseItem }) {
   const setCanvasWidth = useCallback((next: number) => {
     setCanvasWidthState(clampCanvasWidth(next));
   }, []);
+  const [outlineCollapsed, setOutlineCollapsed] = useState(() =>
+    readFlag(OUTLINE_COLLAPSED_KEY),
+  );
+  const [canvasCollapsed, setCanvasCollapsed] = useState(() =>
+    readFlag(CANVAS_COLLAPSED_KEY),
+  );
+  const collapseCanvas = useCallback(() => setCanvasCollapsed(true), []);
+  const restoreOutline = useCallback(() => setOutlineCollapsed(false), []);
+  const restoreCanvas = useCallback(() => setCanvasCollapsed(false), []);
   const [pendingAsk, setPendingAsk] = useState<{ nodeId: string; nonce: number } | null>(null);
   const [canvasInView, setCanvasInView] = useState(false);
 
@@ -176,6 +206,14 @@ export function CourseView({ item }: { item: CourseItem }) {
       // The canvas width is a preference; ignore blocked storage.
     }
   }, [canvasWidth]);
+
+  useEffect(() => {
+    writeFlag(OUTLINE_COLLAPSED_KEY, outlineCollapsed);
+  }, [outlineCollapsed]);
+
+  useEffect(() => {
+    writeFlag(CANVAS_COLLAPSED_KEY, canvasCollapsed);
+  }, [canvasCollapsed]);
 
   const startCanvasResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     resizingCanvasRef.current = true;
@@ -274,6 +312,10 @@ export function CourseView({ item }: { item: CourseItem }) {
   // On narrow layouts the knowledge tree sits below the article; observe it so
   // the floating shortcut can switch between "Knowledge tree" and "Back to lesson".
   useEffect(() => {
+    if (canvasCollapsed) {
+      setCanvasInView(false);
+      return;
+    }
     const node = canvasRef.current;
     if (!node || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
@@ -285,7 +327,7 @@ export function CourseView({ item }: { item: CourseItem }) {
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [selectedLessonId]);
+  }, [selectedLessonId, canvasCollapsed]);
 
   const generateMoreExercises = async () => {
     if (
@@ -429,32 +471,45 @@ export function CourseView({ item }: { item: CourseItem }) {
     <>
       <div
         ref={gridRef}
-        className="course-workspace grid grid-cols-1 gap-4 xl:gap-6"
+        data-sidebar={outlineCollapsed ? 'closed' : 'open'}
+        data-canvas={canvasCollapsed ? 'closed' : 'open'}
+        className="course-workspace grid grid-cols-1 gap-4 xl:gap-4"
         style={{ '--canvas-width': `${canvasWidth}px` } as CSSProperties}
       >
         {/* Left: the full course outline, flush with the page edge and not boxed. */}
-        <aside className="hidden min-h-0 flex-col overflow-hidden xl:sticky xl:top-20 xl:flex xl:h-[calc(100vh-5rem)]">
-          <div className="flex items-center gap-3">
-            <ProgressRing
-              value={progress}
-              size={64}
-              stroke={6}
-              label={t('{progress}% of course complete', { progress })}
-            />
-            <div className="min-w-0">
-              <p className="text-xs font-semibold text-white">
-                {progress === 100 ? t('Course complete') : t('Course progress')}
-              </p>
-              <p className="mt-1 text-[11px] text-slate-400">
-                {t('{done} of {total} lessons', { done, total })}
-              </p>
+        {!outlineCollapsed ? (
+          <aside className="hidden min-h-0 flex-col overflow-hidden xl:sticky xl:top-20 xl:flex xl:h-[calc(100vh-5rem)]">
+            <div className="flex items-center gap-3">
+              <ProgressRing
+                value={progress}
+                size={64}
+                stroke={6}
+                label={t('{progress}% of course complete', { progress })}
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-white">
+                  {progress === 100 ? t('Course complete') : t('Course progress')}
+                </p>
+                <p className="mt-1 text-[11px] text-slate-400">
+                  {t('{done} of {total} lessons', { done, total })}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOutlineCollapsed(true)}
+                aria-label={t('Hide outline')}
+                title={t('Hide outline')}
+                className="focus-ring grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-white/[0.05] hover:text-white"
+              >
+                <PanelLeftClose className="h-4 w-4" strokeWidth={1.8} />
+              </button>
             </div>
-          </div>
 
-          <div className="custom-scroll mt-5 min-h-0 flex-1 overflow-y-auto border-t border-white/[0.06] pt-4 pr-1">
-            {renderOutline}
-          </div>
-        </aside>
+            <div className="custom-scroll mt-5 min-h-0 flex-1 overflow-y-auto border-t border-white/[0.06] pt-4 pr-1">
+              {renderOutline}
+            </div>
+          </aside>
+        ) : null}
 
         {/* Mobile/tablet outline. */}
         <details
@@ -481,6 +536,30 @@ export function CourseView({ item }: { item: CourseItem }) {
             ref={articleRef}
             className="reading-surface min-w-0 w-full max-w-[980px] scroll-mt-20 justify-self-center px-1 py-1 sm:px-3 lg:px-8"
           >
+            {outlineCollapsed || canvasCollapsed ? (
+              <div className="mb-4 flex select-none flex-wrap items-center gap-2">
+                {outlineCollapsed ? (
+                  <button
+                    type="button"
+                    onClick={restoreOutline}
+                    className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-[11px] font-medium text-slate-300 transition hover:bg-white/[0.06] hover:text-white"
+                  >
+                    <PanelLeftOpen className="h-3.5 w-3.5" strokeWidth={1.9} />
+                    {t('Show outline')}
+                  </button>
+                ) : null}
+                {canvasCollapsed ? (
+                  <button
+                    type="button"
+                    onClick={restoreCanvas}
+                    className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-[11px] font-medium text-slate-300 transition hover:bg-white/[0.06] hover:text-white"
+                  >
+                    <PanelRightOpen className="h-3.5 w-3.5" strokeWidth={1.9} />
+                    {t('Show knowledge tree')}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
             {progress === 100 ? (
               <div className="mb-5 flex items-center gap-3 rounded-2xl border border-emerald-400/20 bg-gradient-to-r from-emerald-500/[0.13] to-teal-500/[0.04] p-4">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-300">
@@ -654,56 +733,61 @@ export function CourseView({ item }: { item: CourseItem }) {
         </ReadingHighlightContext.Provider>
 
         {/* Right: a persistent knowledge canvas; the tree is part of the course. */}
-        <div
-          ref={canvasRef}
-          className="relative min-h-[560px] scroll-mt-20 xl:sticky xl:top-20 xl:h-[calc(100vh-5rem)]"
-        >
+        {!canvasCollapsed ? (
           <div
-            role="separator"
-            aria-orientation="vertical"
-            aria-label={t('Resize knowledge canvas')}
-            aria-valuemin={CANVAS_MIN_WIDTH}
-            aria-valuemax={CANVAS_MAX_WIDTH}
-            aria-valuenow={canvasWidth}
-            tabIndex={0}
-            title={t('Resize knowledge canvas')}
-            onKeyDown={handleCanvasResizeKeyDown}
-            onPointerDown={startCanvasResize}
-            onPointerMove={resizeCanvas}
-            onPointerUp={stopCanvasResize}
-            onPointerCancel={stopCanvasResize}
-            className="focus-ring group absolute -left-3 top-0 z-20 hidden h-full w-6 cursor-col-resize touch-none select-none items-center justify-center rounded-xl xl:flex"
+            ref={canvasRef}
+            className="relative min-h-[560px] scroll-mt-20 xl:sticky xl:top-20 xl:h-[calc(100vh-5rem)] xl:-mr-8"
           >
-            <span className="h-10 w-1 rounded-full bg-white/10 transition group-hover:bg-brand-400/50" />
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label={t('Resize knowledge canvas')}
+              aria-valuemin={CANVAS_MIN_WIDTH}
+              aria-valuemax={CANVAS_MAX_WIDTH}
+              aria-valuenow={canvasWidth}
+              tabIndex={0}
+              title={t('Resize knowledge canvas')}
+              onKeyDown={handleCanvasResizeKeyDown}
+              onPointerDown={startCanvasResize}
+              onPointerMove={resizeCanvas}
+              onPointerUp={stopCanvasResize}
+              onPointerCancel={stopCanvasResize}
+              className="focus-ring group absolute -left-3 top-0 z-20 hidden h-full w-6 cursor-col-resize touch-none select-none items-center justify-center rounded-xl xl:flex"
+            >
+              <span className="h-10 w-1 rounded-full bg-white/10 transition group-hover:bg-brand-400/50" />
+            </div>
+            <Suspense fallback={<CanvasFallback label={t('Preparing your learning space...')} />}>
+              <KnowledgeCanvas
+                course={item}
+                pendingAsk={pendingAsk}
+                readerLessonId={selectedLesson?.id}
+                onCollapse={collapseCanvas}
+              />
+            </Suspense>
           </div>
-          <Suspense fallback={<CanvasFallback label={t('Preparing your learning space...')} />}>
-            <KnowledgeCanvas
-              course={item}
-              pendingAsk={pendingAsk}
-              readerLessonId={selectedLesson?.id}
-            />
-          </Suspense>
-        </div>
+        ) : null}
       </div>
 
-      <button
-        type="button"
-        onClick={() =>
-          canvasInView
-            ? scrollElementIntoView(articleRef.current, 'start')
-            : scrollElementIntoView(canvasRef.current, 'start')
-        }
-        aria-label={canvasInView ? t('Back to lesson') : t('Jump to knowledge tree')}
-        title={canvasInView ? t('Back to lesson') : t('Jump to knowledge tree')}
-        className="focus-ring fixed bottom-5 right-5 z-30 inline-flex h-11 items-center gap-2 rounded-full border border-white/10 bg-[var(--surface-popover)] px-4 text-xs font-medium text-slate-200 shadow-[0_14px_36px_-18px_rgb(0_0_0/0.55)] transition hover:border-brand-400/30 hover:text-white xl:hidden"
-      >
-        {canvasInView ? (
-          <BookOpen className="h-4 w-4" strokeWidth={1.9} />
-        ) : (
-          <Sprout className="h-4 w-4" strokeWidth={1.9} />
-        )}
-        {canvasInView ? t('Back to lesson') : t('Knowledge tree')}
-      </button>
+      {!canvasCollapsed ? (
+        <button
+          type="button"
+          onClick={() =>
+            canvasInView
+              ? scrollElementIntoView(articleRef.current, 'start')
+              : scrollElementIntoView(canvasRef.current, 'start')
+          }
+          aria-label={canvasInView ? t('Back to lesson') : t('Jump to knowledge tree')}
+          title={canvasInView ? t('Back to lesson') : t('Jump to knowledge tree')}
+          className="focus-ring fixed bottom-5 right-5 z-30 inline-flex h-11 items-center gap-2 rounded-full border border-white/10 bg-[var(--surface-popover)] px-4 text-xs font-medium text-slate-200 shadow-[0_14px_36px_-18px_rgb(0_0_0/0.55)] transition hover:border-brand-400/30 hover:text-white xl:hidden"
+        >
+          {canvasInView ? (
+            <BookOpen className="h-4 w-4" strokeWidth={1.9} />
+          ) : (
+            <Sprout className="h-4 w-4" strokeWidth={1.9} />
+          )}
+          {canvasInView ? t('Back to lesson') : t('Knowledge tree')}
+        </button>
+      ) : null}
 
       {selectionAction ? (
         <LessonSelectionToolbar
