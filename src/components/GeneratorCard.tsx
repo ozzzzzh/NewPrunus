@@ -82,7 +82,7 @@ function EnginePill({ status, className }: { status: LlmStatus | null; className
   const label = !status
     ? t('Checking engine')
     : configured
-      ? `LLM · ${status.model ?? t('connected')}`
+      ? `LLM ${status.model ?? t('connected')}`
       : t('Local engine');
   const title = !status
     ? t('Checking whether an external LLM is configured...')

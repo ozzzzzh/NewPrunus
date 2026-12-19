@@ -64,12 +64,6 @@ const CANVAS_COLLAPSED_KEY = 'skilltrail.v1.canvas-collapsed';
 const CANVAS_MIN_WIDTH = 360;
 const CANVAS_MAX_WIDTH = 640;
 const CANVAS_DEFAULT_WIDTH = 520;
-// At xl the learning page uses lg:px-8 (32px) and the sidebar column is 220px.
-const PAGE_GUTTER_XL = 32;
-const OUTLINE_WIDTH = 220;
-// The canvas wrapper cancels the page gutter with a negative right margin, so
-// its left edge sits (canvasWidth + gutter) from the viewport's right edge.
-const CANVAS_GUTTER_OFFSET = PAGE_GUTTER_XL;
 
 function readFlag(key: string): boolean {
   try {
@@ -555,7 +549,7 @@ export function CourseView({ item }: { item: CourseItem }) {
       >
         {/* Left: the full course outline, flush with the page edge and not boxed. */}
         {!outlineCollapsed ? (
-          <aside className="hidden min-h-0 flex-col overflow-hidden xl:sticky xl:top-20 xl:flex xl:h-[calc(100vh-5rem)]">
+          <aside className="hidden min-h-0 flex-col xl:sticky xl:top-20 xl:flex xl:h-[calc(100vh-5rem)]">
             <div className="flex items-center gap-3">
               <ProgressRing
                 value={progress}
@@ -576,6 +570,20 @@ export function CourseView({ item }: { item: CourseItem }) {
             <div className="custom-scroll mt-5 min-h-0 flex-1 overflow-y-auto border-t border-[var(--line-subtle)] pt-4 pr-1">
               {renderOutline}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setOutlineCollapsed(true)}
+              aria-label={t('Hide outline')}
+              aria-expanded
+              title={t('Hide outline')}
+              className="focus-ring group absolute left-full top-1/2 z-30 hidden h-16 w-7 -translate-y-1/2 select-none items-center justify-center rounded-r-xl border border-l-0 border-[var(--line)] bg-[var(--surface-popover)] text-slate-400 shadow-[var(--elev-2)] transition hover:text-white xl:flex"
+            >
+              <ListTree
+                className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5"
+                strokeWidth={1.9}
+              />
+            </button>
           </aside>
         ) : null}
 
@@ -806,6 +814,19 @@ export function CourseView({ item }: { item: CourseItem }) {
             ref={canvasRef}
             className="relative min-h-[560px] scroll-mt-20 xl:sticky xl:top-20 xl:h-[calc(100vh-5rem)] xl:-mr-8"
           >
+            <button
+              type="button"
+              onClick={() => setCanvasCollapsed(true)}
+              aria-label={t('Hide knowledge tree')}
+              aria-expanded
+              title={t('Hide knowledge tree')}
+              className="focus-ring group absolute right-full top-1/2 z-30 hidden h-16 w-7 -translate-y-1/2 select-none items-center justify-center rounded-l-xl border border-r-0 border-[var(--line)] bg-[var(--surface-popover)] text-slate-400 shadow-[var(--elev-2)] transition hover:text-white xl:flex"
+            >
+              <Network
+                className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                strokeWidth={1.9}
+              />
+            </button>
             <div
               role="separator"
               aria-orientation="vertical"
@@ -835,46 +856,38 @@ export function CourseView({ item }: { item: CourseItem }) {
         ) : null}
       </div>
 
-      {/* Edge handles stay at the middle of the viewport while scrolling, so
-          collapsing/expanding either panel never requires scrolling back up. */}
-      <button
-        type="button"
-        onClick={() => setOutlineCollapsed((collapsed) => !collapsed)}
-        aria-label={outlineCollapsed ? t('Show outline') : t('Hide outline')}
-        aria-expanded={!outlineCollapsed}
-        title={outlineCollapsed ? t('Show outline') : t('Hide outline')}
-        style={{ left: outlineCollapsed ? 0 : PAGE_GUTTER_XL + OUTLINE_WIDTH }}
-        className={cn(
-          'focus-ring group fixed top-1/2 z-40 hidden h-16 w-7 -translate-y-1/2 select-none items-center justify-center rounded-r-xl border border-l-0 border-[var(--line)] bg-[var(--surface-popover)] shadow-[var(--elev-2)] transition xl:flex',
-          outlineCollapsed
-            ? 'text-brand-300 hover:text-brand-200'
-            : 'text-slate-400 hover:text-white',
-        )}
-      >
-        <ListTree
-          className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5"
-          strokeWidth={1.9}
-        />
-      </button>
-      <button
-        type="button"
-        onClick={() => setCanvasCollapsed((collapsed) => !collapsed)}
-        aria-label={canvasCollapsed ? t('Show knowledge tree') : t('Hide knowledge tree')}
-        aria-expanded={!canvasCollapsed}
-        title={canvasCollapsed ? t('Show knowledge tree') : t('Hide knowledge tree')}
-        style={{ right: canvasCollapsed ? 0 : canvasWidth + CANVAS_GUTTER_OFFSET }}
-        className={cn(
-          'focus-ring group fixed top-1/2 z-40 hidden h-16 w-7 -translate-y-1/2 select-none items-center justify-center rounded-l-xl border border-r-0 border-[var(--line)] bg-[var(--surface-popover)] shadow-[var(--elev-2)] transition xl:flex',
-          canvasCollapsed
-            ? 'text-brand-300 hover:text-brand-200'
-            : 'text-slate-400 hover:text-white',
-        )}
-      >
-        <Network
-          className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5"
-          strokeWidth={1.9}
-        />
-      </button>
+      {/* When a panel is collapsed its handle moves to the browser edge so it
+          can restore the panel; while expanded the handle lives on the panel. */}
+      {outlineCollapsed ? (
+        <button
+          type="button"
+          onClick={() => setOutlineCollapsed(false)}
+          aria-label={t('Show outline')}
+          aria-expanded={false}
+          title={t('Show outline')}
+          className="focus-ring group fixed left-0 top-1/2 z-40 hidden h-16 w-7 -translate-y-1/2 select-none items-center justify-center rounded-r-xl border border-l-0 border-[var(--line)] bg-[var(--surface-popover)] text-brand-300 shadow-[var(--elev-2)] transition hover:text-brand-200 xl:flex"
+        >
+          <ListTree
+            className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5"
+            strokeWidth={1.9}
+          />
+        </button>
+      ) : null}
+      {canvasCollapsed ? (
+        <button
+          type="button"
+          onClick={() => setCanvasCollapsed(false)}
+          aria-label={t('Show knowledge tree')}
+          aria-expanded={false}
+          title={t('Show knowledge tree')}
+          className="focus-ring group fixed right-0 top-1/2 z-40 hidden h-16 w-7 -translate-y-1/2 select-none items-center justify-center rounded-l-xl border border-r-0 border-[var(--line)] bg-[var(--surface-popover)] text-brand-300 shadow-[var(--elev-2)] transition hover:text-brand-200 xl:flex"
+        >
+          <Network
+            className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5"
+            strokeWidth={1.9}
+          />
+        </button>
+      ) : null}
 
       {!canvasCollapsed ? (
         <button

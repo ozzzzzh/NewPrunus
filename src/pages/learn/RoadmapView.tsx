@@ -439,7 +439,8 @@ export function RoadmapView({ item }: { item: RoadmapItem }) {
                   className="text-[11px] font-semibold uppercase tracking-[0.2em]"
                   style={{ color: selectedAccent }}
                 >
-                  {t('Stage {number}', { number: selectedStageIndex + 1 })} · {selectedStage.title}
+                  {t('Stage {number}', { number: selectedStageIndex + 1 })}
+                  <span className="ml-1.5">{selectedStage.title}</span>
                 </p>
               ) : null}
               <h2 className="mt-2 font-display text-2xl font-bold leading-tight tracking-tight text-white sm:text-[28px]">

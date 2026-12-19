@@ -383,7 +383,7 @@ export function AuthModal() {
               {t('Explore the demo workspace')}
             </button>
             <p className="mt-2.5 text-center text-xs leading-5 text-slate-500">
-              {t('Demo login:')} {DEMO_EMAIL} · {DEMO_PASSWORD}
+              {t('Demo login:')} {DEMO_EMAIL} / {DEMO_PASSWORD}
             </p>
           </div>
         </div>

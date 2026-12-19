@@ -55,12 +55,12 @@ function unitSummary(item: LearningItem, t: Translator): string {
         stages: item.stages.length,
       });
     case 'guide':
-      return t('{sections} sections · {outcomes} outcomes', {
+      return t('{sections} sections, {outcomes} outcomes', {
         sections: item.sections.length,
         outcomes: item.outcomes.length,
       });
     case 'quiz':
-      return t('{count} questions · {score}% to pass', {
+      return t('{count} questions, {score}% to pass', {
         count: getQuizQuestionTotal(item),
         score: item.passScore,
       });
@@ -232,8 +232,15 @@ export function Learn() {
             {unitSummary(item, t)}
           </span>
           {item.tags.length > 0 ? (
-            <span className="hidden items-center gap-1.5 sm:inline-flex">
-              {item.tags.join(' · ')}
+            <span className="hidden flex-wrap items-center gap-1.5 sm:flex">
+              {item.tags.map((tag) => (
+                <span
+                  key={tag}
+                  className="rounded-full border border-[var(--line-subtle)] bg-[var(--surface-faint)] px-2 py-0.5 text-[11px] leading-4 text-slate-500"
+                >
+                  {tag}
+                </span>
+              ))}
             </span>
           ) : null}
         </div>

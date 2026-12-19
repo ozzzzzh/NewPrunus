@@ -4,7 +4,6 @@ import {
   Bot,
   Loader2,
   Map as MapIcon,
-  Maximize2,
   Plus,
   Send,
 } from 'lucide-react';
@@ -18,6 +17,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { KnowledgeChainView } from '../components/KnowledgeChainView';
 import {
   KnowledgeNodeCard,
   type KnowledgeFlowNode,
@@ -314,17 +314,6 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
         : null,
     [focusNodeId, tree],
   );
-  const focusPathLabel = useMemo(() => {
-    if (!focusPath || !course) return '';
-    return focusPath
-      .map((node) => {
-        const label = node.role === 'root' ? course.title : node.content;
-        const compact = label.replace(/\s+/g, ' ').trim();
-        return compact.length > 24 ? `${compact.slice(0, 24)}…` : compact;
-      })
-      .join(' → ');
-  }, [course, focusPath]);
-  const nodeCount = tree ? Object.keys(tree.nodes).length : 0;
   const flow = useMemo(
     () =>
       tree && course
@@ -341,7 +330,7 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
               onDelete: handleDelete,
               onEditingChange: handleEditingChange,
             },
-            focusPath,
+            focusPath: null,
             editRequest,
           })
         : { nodes: [] as KnowledgeFlowNode[], edges: [] as Edge[] },
@@ -349,7 +338,6 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
       activePathIds,
       course,
       editRequest,
-      focusPath,
       handleActivate,
       handleContent,
       handleDelete,
@@ -370,12 +358,6 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
     return () => window.cancelAnimationFrame(frame);
   }, [flow.nodes.length]);
 
-  const activeNode = tree?.nodes[tree.activeNodeId];
-  const activeLabel = activeNode
-    ? activeNode.role === 'root'
-      ? course?.title ?? ''
-      : activeNode.content
-    : course?.title ?? '';
   const pendingNode = pendingDelete && tree ? tree.nodes[pendingDelete] : null;
   const pendingDeleteCount = pendingDelete && tree
     ? 1 + getKnowledgeDescendantIds(tree, pendingDelete).length
@@ -406,105 +388,86 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
     <div
       className={`knowledge-canvas-flush relative flex h-full min-h-[480px] flex-col overflow-hidden rounded-2xl border border-[var(--knowledge-border)] bg-[var(--knowledge-canvas-bg)] ${className}`}
     >
-      <div className="flex shrink-0 items-center gap-2 border-b border-[var(--knowledge-border)] bg-[var(--surface-popover)] px-3 py-2 text-[11px] text-slate-500">
-        <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-slate-400">
-          <Maximize2 className="h-3.5 w-3.5" />
-          {t('Knowledge tree')}
-          <span className="rounded-full border border-[var(--knowledge-border)] px-1.5 py-0.5 text-[10px] font-normal text-slate-500">
-            {nodeCount}
-          </span>
-        </span>
-        {focusPath ? (
-          <span className="min-w-0 flex-1 truncate text-slate-500" title={focusPathLabel}>
-            {focusPathLabel}
-          </span>
-        ) : (
-          <span className="min-w-0 flex-1" />
-        )}
-        <div className="ml-auto flex shrink-0 items-center gap-0.5">
-          {focusPath ? (
-            <button
-              type="button"
-              onClick={() => setFocusNodeId(null)}
-              className="focus-ring inline-flex items-center gap-1 rounded-md px-2 py-1 text-slate-400 transition hover:bg-[var(--surface-subtle)] hover:text-slate-100"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              {t('Back to full tree')}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => tree && setFocusNodeId(tree.activeNodeId)}
-              aria-label={t('Focused chain')}
-              title={t('Focused chain')}
-              className="focus-ring inline-flex items-center gap-1 rounded-md px-2 py-1 text-slate-400 transition hover:bg-[var(--surface-subtle)] hover:text-slate-100"
-            >
-              <Maximize2 className="h-3.5 w-3.5" />
-              {t('Focused chain')}
-            </button>
-          )}
+      {focusPath ? (
+        <div className="flex shrink-0 items-center gap-2 border-b border-[var(--knowledge-border)] bg-[var(--surface-popover)] px-3 py-1.5 text-[11px] text-slate-500">
           <button
             type="button"
-            onClick={() => setShowMinimap((visible) => !visible)}
-            aria-label={t('Minimap')}
-            aria-pressed={showMinimap}
-            title={t('Minimap')}
-            className={cn(
-              'focus-ring grid h-7 w-7 place-items-center rounded-md transition',
-              showMinimap
-                ? 'bg-brand-500/15 text-brand-200'
-                : 'text-slate-500 hover:bg-[var(--surface-subtle)] hover:text-slate-200',
-            )}
+            onClick={() => setFocusNodeId(null)}
+            className="focus-ring inline-flex items-center gap-1 rounded-md px-2 py-1 text-slate-400 transition hover:bg-[var(--surface-subtle)] hover:text-slate-100"
           >
-            <MapIcon className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-3.5 w-3.5" />
+            {t('Back to full tree')}
           </button>
         </div>
-      </div>
+      ) : null}
 
       <div className="relative min-h-0 flex-1">
-        <ReactFlow
-          nodes={flow.nodes}
-          edges={flow.edges}
-          nodeTypes={nodeTypes}
-          fitView
-          fitViewOptions={{ padding: 0.18, maxZoom: 1 }}
-          zoomOnDoubleClick={false}
-          zoomOnScroll={!editingNodeId}
-          zoomOnPinch={!editingNodeId}
-          panOnDrag={!editingNodeId}
-          onInit={(instance) => {
-            flowRef.current = instance;
-          }}
-          minZoom={0.2}
-          maxZoom={1.8}
-          proOptions={{ hideAttribution: true }}
-          nodesDraggable={false}
-          nodesConnectable={false}
-          nodesFocusable
-          edgesFocusable={false}
-        >
-          <Background color="var(--knowledge-grid)" gap={26} size={1} />
-          <Controls showInteractive={false} />
-          {showMinimap ? (
-            <MiniMap
-              position="top-right"
-              pannable={!editingNodeId}
-              zoomable={!editingNodeId}
-              style={{ width: 140, height: 96 }}
-              nodeColor={() => 'var(--color-brand-500)'}
-              maskColor="rgba(0,0,0,0.16)"
-            />
-          ) : null}
-        </ReactFlow>
-        <button
-          type="button"
-          title={t('New node')}
-          aria-label={t('New node')}
-          onClick={handleAddNode}
-          className="focus-ring absolute bottom-4 right-4 z-20 grid h-11 w-11 place-items-center rounded-full border border-[var(--knowledge-border)] bg-[var(--knowledge-card)] text-slate-500 shadow-[var(--elev-2)] transition hover:border-brand-400/40 hover:text-brand-600 hover:shadow-[var(--elev-2)]"
-        >
-          <Plus className="h-5 w-5" />
-        </button>
+        {focusPath ? (
+          <div className="absolute inset-0 flex flex-col">
+            <KnowledgeChainView nodes={focusPath} />
+          </div>
+        ) : (
+          <>
+            <ReactFlow
+              nodes={flow.nodes}
+              edges={flow.edges}
+              nodeTypes={nodeTypes}
+              fitView
+              fitViewOptions={{ padding: 0.18, maxZoom: 1 }}
+              zoomOnDoubleClick={false}
+              zoomOnScroll={!editingNodeId}
+              zoomOnPinch={!editingNodeId}
+              panOnDrag={!editingNodeId}
+              onInit={(instance) => {
+                flowRef.current = instance;
+              }}
+              minZoom={0.2}
+              maxZoom={1.8}
+              proOptions={{ hideAttribution: true }}
+              nodesDraggable={false}
+              nodesConnectable={false}
+              nodesFocusable
+              edgesFocusable={false}
+            >
+              <Background color="var(--knowledge-grid)" gap={26} size={1} />
+              <Controls showInteractive={false} />
+              {showMinimap ? (
+                <MiniMap
+                  position="top-right"
+                  pannable={!editingNodeId}
+                  zoomable={!editingNodeId}
+                  style={{ width: 140, height: 96 }}
+                  nodeColor={() => 'var(--color-brand-500)'}
+                  maskColor="rgba(0,0,0,0.16)"
+                />
+              ) : null}
+            </ReactFlow>
+            <button
+              type="button"
+              onClick={() => setShowMinimap((visible) => !visible)}
+              aria-label={t('Minimap')}
+              aria-pressed={showMinimap}
+              title={t('Minimap')}
+              className={cn(
+                'focus-ring absolute top-3 z-10 grid h-8 w-8 place-items-center rounded-lg border border-[var(--line)] bg-[var(--surface-popover)] shadow-[var(--elev-1)] transition',
+                showMinimap
+                  ? 'right-[168px] bg-brand-500/15 text-brand-200'
+                  : 'right-3 text-slate-500 hover:bg-[var(--surface-hover)] hover:text-slate-200',
+              )}
+            >
+              <MapIcon className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              title={t('New node')}
+              aria-label={t('New node')}
+              onClick={handleAddNode}
+              className="focus-ring absolute bottom-4 right-4 z-20 grid h-11 w-11 place-items-center rounded-full border border-[var(--knowledge-border)] bg-[var(--knowledge-card)] text-slate-500 shadow-[var(--elev-2)] transition hover:border-brand-400/40 hover:text-brand-600 hover:shadow-[var(--elev-2)]"
+            >
+              <Plus className="h-5 w-5" />
+            </button>
+          </>
+        )}
       </div>
 
       <form
@@ -544,12 +507,9 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           </button>
         </div>
-        <div className="flex items-center gap-1.5 px-1 pt-1.5 text-[10px] text-slate-500">
-          <Bot className="h-3 w-3 shrink-0" />
-          <span className="truncate">
-            {t('Replying under: {node}', { node: activeLabel.slice(0, 90) })}
-          </span>
-          {loading ? (
+        {loading ? (
+          <div className="flex items-center gap-1.5 px-1 pt-1.5 text-[10px] text-slate-500">
+            <Bot className="h-3 w-3 shrink-0" />
             <span className="ml-auto flex shrink-0 items-center gap-2">
               <span className="tabular-nums">
                 {t('Thinking...')} {elapsed > 0 ? `${elapsed}s` : ''}
@@ -562,8 +522,8 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
                 {t('Cancel')}
               </button>
             </span>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
         {error ? (
           <p className="px-1 pt-1 text-[11px] text-rose-300" role="alert">
             {error}

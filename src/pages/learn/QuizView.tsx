@@ -161,7 +161,6 @@ export function QuizView({ item }: { item: QuizItem }) {
                 <strong className="font-semibold">{best}%</strong>
                 <span className="text-slate-400">
                   {' '}
-                  ·{' '}
                   {t(item.progress.attempts === 1 ? '1 attempt' : '{count} attempts', {
                     count: item.progress.attempts,
                   })}

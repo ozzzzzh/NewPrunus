@@ -178,7 +178,8 @@ export function GuideView({ item }: { item: GuideItem }) {
               </p>
               <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-slate-500">
                 <Clock className="h-3.5 w-3.5" strokeWidth={1.8} />~
-                {t('{minutes} min read', { minutes: item.estimatedMinutes })} · {t(item.level)}
+                <span>{t('{minutes} min read', { minutes: item.estimatedMinutes })}</span>
+                <span className="text-slate-600">{t(item.level)}</span>
               </p>
             </div>
           </div>

@@ -341,7 +341,7 @@ export const KnowledgeNodeCard = memo(function KnowledgeNodeCard({
 
         {editing ? (
           <span
-            title={t('Esc cancels · Ctrl/Cmd+Enter saves')}
+            title={t('Esc cancels, Ctrl/Cmd+Enter saves')}
             className="inline-flex items-center gap-1.5 rounded-full border border-brand-400/25 bg-brand-500/10 px-2.5 py-1 text-[10px] font-medium text-brand-200"
           >
             <Pencil className="h-3 w-3" />
@@ -592,8 +592,8 @@ export const KnowledgeNodeCard = memo(function KnowledgeNodeCard({
           <Quote className="h-3 w-3 shrink-0" />
           <span className="truncate">
             {anchor.lessonTitle ?? anchor.lessonId}
-            {anchor.sectionIndex !== undefined ? ` · §${anchor.sectionIndex + 1}` : ''}
-            {anchor.blockKind ? ` · ${t(BLOCK_LABEL[anchor.blockKind] ?? anchor.blockKind)}` : ''}
+            {anchor.sectionIndex !== undefined ? `, §${anchor.sectionIndex + 1}` : ''}
+            {anchor.blockKind ? `, ${t(BLOCK_LABEL[anchor.blockKind] ?? anchor.blockKind)}` : ''}
           </span>
         </Link>
       ) : null}

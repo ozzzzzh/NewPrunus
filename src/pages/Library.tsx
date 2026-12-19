@@ -109,7 +109,6 @@ export function Library() {
           <div className="flex w-fit items-center gap-2 rounded-2xl border border-[var(--line)] bg-[var(--surface-faint)] px-3.5 py-2.5 text-xs text-slate-400">
             <span className="font-semibold text-white">{data.items.length}</span>
             {t('paths')}
-            <span className="text-slate-600">·</span>
             <span className="font-semibold text-emerald-300">{completed}</span>
             {t('completed')}
           </div>

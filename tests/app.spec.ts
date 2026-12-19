@@ -540,7 +540,7 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
   });
 
   await page.goto('/');
-  await expect(page.getByText('LLM · mock-tutor')).toBeVisible();
+  await expect(page.getByText('LLM mock-tutor')).toBeVisible();
 
   await page.getByLabel('Learning goal').fill('Rust ownership');
   await page.getByRole('button', { name: /^Generate course$/ }).click();
@@ -709,6 +709,9 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
   await expect(sourceCard).toContainText('Every value has one owner. (edited)');
   await sourceCard.getByRole('button', { name: 'Expand chain' }).click();
   await expect(page.getByRole('button', { name: 'Back to full tree' })).toBeVisible();
+  const branchLog = page.getByRole('log', { name: 'Branch conversation' });
+  await expect(branchLog).toBeVisible();
+  await expect(branchLog).toContainText('Every value has one owner. (edited)');
   await expect(flowNode('Explain this excerpt')).toHaveCount(0);
   await page.getByRole('button', { name: 'Back to full tree' }).click();
   await expect(flowNode('Explain this excerpt')).toHaveCount(1);
@@ -933,7 +936,7 @@ test('falls back to local generation when the external LLM request fails', async
   );
 
   await page.goto('/');
-  await expect(page.getByText('LLM · broken-model')).toBeVisible();
+  await expect(page.getByText('LLM broken-model')).toBeVisible();
 
   await page.getByLabel('Learning goal').fill('Rust ownership');
   await page.getByRole('button', { name: /^Generate course$/ }).click();

@@ -16,7 +16,7 @@ import { TypeBadge } from './TypeBadge';
 function progressCaption(item: LearningItem, t: Translator): string {
   if (item.type === 'quiz') {
     if (item.progress.bestScore === null) return t('Not attempted yet');
-    return t('Best {score}% · {count} attempts', {
+    return t('Best {score}%, {count} attempts', {
       score: item.progress.bestScore,
       count: item.progress.attempts,
     });

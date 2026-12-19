@@ -135,7 +135,7 @@ export function Dashboard() {
           >
             <span className="h-1.5 w-1.5 rounded-full bg-brand-400" aria-hidden="true" />
             {t('Guest mode')}
-            {hasData ? ` · ${t('paths saved on this device')}` : ''}
+            {hasData ? <span>{t('paths saved on this device')}</span> : null}
             <span className="font-medium text-brand-200 group-hover:text-white">
               {t('Save my work')}
             </span>
@@ -337,9 +337,9 @@ export function Dashboard() {
                             <span className="block truncate text-sm text-slate-200">
                               {event.label}
                             </span>
-                            <span className="mt-0.5 block text-[11px] text-slate-500">
-                              {t(meta.label)} ·{' '}
-                              {formatRelativeTime(event.at, now, language)}
+                            <span className="mt-0.5 flex items-center gap-2 text-[11px] text-slate-500">
+                              <span>{t(meta.label)}</span>
+                              <span>{formatRelativeTime(event.at, now, language)}</span>
                             </span>
                           </span>
                         </Link>
@@ -403,7 +403,6 @@ export function Dashboard() {
                     </div>
                     <div className="mt-4 flex items-center gap-2 text-[11px] text-slate-500">
                       <span>{t(pack.category)}</span>
-                      <span>·</span>
                       <span>{t(pack.level)}</span>
                     </div>
                     <h3 className="mt-1.5 font-display text-lg font-bold tracking-tight text-white">
