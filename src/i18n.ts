@@ -543,7 +543,11 @@ const ZH: Record<string, string> = {
   "Best {score}%, {count} attempts": "最佳 {score}%，{count} 次作答",
   "Esc cancels, Ctrl/Cmd+Enter saves": "Esc 取消，Ctrl/Cmd+Enter 保存",
   "Branch conversation": "链路对话",
-  "No messages in this branch yet.": "这条链路里还没有消息。"
+  "No messages in this branch yet.": "这条链路里还没有消息。",
+  "Incorrect": "回答错误",
+  "Explanation": "解析",
+  "The correct answer is marked above.": "正确答案已在上方标出。",
+  "Previous lesson": "上一课"
 };
 
 export function detectInitialLanguage(): UiLanguage {

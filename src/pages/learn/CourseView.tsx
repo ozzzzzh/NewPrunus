@@ -13,6 +13,7 @@ import {
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   BookOpen,
   Check,
@@ -157,6 +158,8 @@ export function CourseView({ item }: { item: CourseItem }) {
     selectedIndex >= 0 && selectedIndex < allLessons.length - 1
       ? allLessons[selectedIndex + 1]
       : undefined;
+  const previousBeforeSelected =
+    selectedIndex > 0 ? allLessons[selectedIndex - 1] : undefined;
 
   const [canvasWidth, setCanvasWidthState] = useState(readCanvasWidth);
   const setCanvasWidth = useCallback((next: number) => {
@@ -770,6 +773,16 @@ export function CourseView({ item }: { item: CourseItem }) {
                 </div>
 
                 <div className="mt-7 flex flex-col gap-2.5 border-t border-[var(--line-subtle)] pt-5 sm:flex-row">
+                  {previousBeforeSelected ? (
+                    <button
+                      type="button"
+                      onClick={() => selectLesson(previousBeforeSelected.id)}
+                      className="btn-secondary focus-ring inline-flex h-12 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium sm:px-5"
+                    >
+                      <ArrowLeft className="h-4 w-4" strokeWidth={2} />
+                      {t('Previous lesson')}
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => toggleUnit(item.id, selectedLesson.id)}

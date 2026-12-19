@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   Clock,
+  Lightbulb,
   ListChecks,
   RefreshCw,
   RotateCcw,
@@ -333,7 +334,7 @@ export function QuizView({ item }: { item: QuizItem }) {
                         className={cn(
                           'grid h-7 w-7 shrink-0 place-items-center rounded-lg border text-xs font-semibold transition',
                           active
-                            ? 'theme-inverse border-transparent bg-gradient-to-br from-brand-500 to-fuchsia-500 text-white'
+                            ? 'theme-inverse border-transparent bg-gradient-to-br from-brand-600 to-brand-400 text-white'
                             : 'border-[var(--line)] bg-[var(--surface-faint)] text-slate-400 group-hover:text-slate-200',
                         )}
                       >
@@ -396,6 +397,7 @@ export function QuizView({ item }: { item: QuizItem }) {
   if (!result) return null;
 
   const passed = result.score >= item.passScore;
+  const incorrect = total - result.correct;
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -451,6 +453,17 @@ export function QuizView({ item }: { item: QuizItem }) {
                 : ''}
             </p>
 
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-500/10 px-3 py-1 font-medium text-emerald-200">
+                <Check className="h-3.5 w-3.5" strokeWidth={2.4} />
+                {t('Correct')} {result.correct}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/20 bg-rose-500/10 px-3 py-1 font-medium text-rose-200">
+                <X className="h-3.5 w-3.5" strokeWidth={2.4} />
+                {t('Incorrect')} {incorrect}
+              </span>
+            </div>
+
             <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
               <button
                 type="button"
@@ -489,34 +502,63 @@ export function QuizView({ item }: { item: QuizItem }) {
                 : `${String.fromCharCode(65 + yourAnswer)}. ${question.options[yourAnswer]}`;
 
             return (
-              <article key={question.id} className="soft-card rounded-2xl p-5">
-                <div className="flex items-start gap-3">
+              <article
+                key={question.id}
+                className="soft-card relative overflow-hidden rounded-2xl p-5"
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'absolute inset-y-0 left-0 w-1',
+                    isCorrect ? 'bg-emerald-400/70' : 'bg-rose-400/70',
+                  )}
+                />
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span
+                      className={cn(
+                        'grid h-7 w-7 shrink-0 place-items-center rounded-full border',
+                        isCorrect
+                          ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-300'
+                          : 'border-rose-400/25 bg-rose-500/10 text-rose-300',
+                      )}
+                    >
+                      {isCorrect ? (
+                        <Check className="h-3.5 w-3.5" strokeWidth={2.6} />
+                      ) : (
+                        <X className="h-3.5 w-3.5" strokeWidth={2.4} />
+                      )}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                        {t('Question {number}', { number: index + 1 })}
+                      </p>
+                      <p className="mt-1 text-sm font-medium leading-6 text-slate-100">
+                        <RichText text={question.question} />
+                      </p>
+                    </div>
+                  </div>
                   <span
                     className={cn(
-                      'grid h-7 w-7 shrink-0 place-items-center rounded-full border',
+                      'inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold',
                       isCorrect
-                        ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-300'
-                        : 'border-rose-400/25 bg-rose-500/10 text-rose-300',
+                        ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-200'
+                        : 'border-rose-400/25 bg-rose-500/10 text-rose-200',
                     )}
                   >
-                    {isCorrect ? (
-                      <Check className="h-3.5 w-3.5" strokeWidth={2.6} />
-                    ) : (
-                      <X className="h-3.5 w-3.5" strokeWidth={2.4} />
-                    )}
+                    {isCorrect ? t('Correct') : t('Incorrect')}
                   </span>
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
-                      {t('Question {number}', { number: index + 1 })}
-                    </p>
-                    <p className="mt-1 text-sm font-medium leading-6 text-slate-100">
-                      <RichText text={question.question} />
-                    </p>
-                  </div>
                 </div>
 
-                <div className="mt-4 space-y-3 pl-10 text-sm leading-6">
-                  <div>
+                <div className="mt-4 space-y-2.5 pl-10 text-sm leading-6">
+                  <div
+                    className={cn(
+                      'rounded-xl border px-3.5 py-2.5',
+                      isCorrect
+                        ? 'border-emerald-400/20 bg-emerald-500/[0.05]'
+                        : 'border-rose-400/20 bg-rose-500/[0.05]',
+                    )}
+                  >
                     <span
                       className={cn(
                         'block text-[10px] font-semibold uppercase tracking-[0.16em]',
@@ -528,14 +570,14 @@ export function QuizView({ item }: { item: QuizItem }) {
                     <span
                       className={cn(
                         'mt-0.5 block',
-                        isCorrect ? 'text-emerald-100' : 'text-rose-200',
+                        isCorrect ? 'text-emerald-100' : 'text-rose-100',
                       )}
                     >
                       <RichText text={yourText} />
                     </span>
                   </div>
                   {!isCorrect ? (
-                    <div>
+                    <div className="rounded-xl border border-emerald-400/20 bg-emerald-500/[0.05] px-3.5 py-2.5">
                       <span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-300/80">
                         {t('Correct answer')}
                       </span>
@@ -547,10 +589,22 @@ export function QuizView({ item }: { item: QuizItem }) {
                   ) : null}
                 </div>
 
-                <p className="mt-3 pl-10 text-sm leading-6 text-slate-400">
-                  <span className="font-medium text-slate-300">{t('Why:')}</span>{' '}
-                  <RichText text={question.explanation} />
-                </p>
+                <div
+                  className={cn(
+                    'mt-4 rounded-xl border px-3.5 py-3',
+                    isCorrect
+                      ? 'border-[var(--line-subtle)] bg-[var(--surface-faint)]'
+                      : 'border-amber-400/20 bg-amber-500/[0.05]',
+                  )}
+                >
+                  <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                    <Lightbulb className="h-3.5 w-3.5 text-amber-300" strokeWidth={1.9} />
+                    {t('Explanation')}
+                  </div>
+                  <p className="mt-1.5 text-sm leading-6 text-slate-300">
+                    <RichText text={question.explanation} />
+                  </p>
+                </div>
               </article>
             );
           })}

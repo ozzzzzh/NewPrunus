@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, ListChecks, Loader2, Plus, RotateCcw, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Lightbulb, ListChecks, Loader2, Plus, RotateCcw, X } from 'lucide-react';
 import { useAppPreferences } from '../context/AppContext';
 import { describeLlmError } from '../engine/llm';
 import { cn } from '../lib/utils';
@@ -98,7 +98,14 @@ export function LessonExercises({
 
         <div className="flex flex-wrap items-center gap-2">
           {submitted ? (
-            <span className="rounded-full border border-[var(--line)] bg-[var(--surface-faint)] px-2.5 py-1 text-[11px] font-medium text-slate-300">
+            <span
+              className={cn(
+                'rounded-full border px-2.5 py-1 text-[11px] font-medium',
+                correct === total
+                  ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-200'
+                  : 'border-amber-400/20 bg-amber-500/10 text-amber-200',
+              )}
+            >
               {t('{correct} of {total} correct', { correct, total })}
             </span>
           ) : null}
@@ -145,7 +152,17 @@ export function LessonExercises({
         </p>
       ) : null}
 
-      <div key={`${lessonId}-exercise-${current}`} className="mt-4 rounded-2xl border border-[var(--line-subtle)] bg-[var(--surface-exercise)] p-4 sm:p-5">
+      <div
+        key={`${lessonId}-exercise-${current}`}
+        className={cn(
+          'mt-4 rounded-2xl border p-4 sm:p-5',
+          submitted
+            ? isCorrect
+              ? 'border-emerald-400/25 bg-emerald-500/[0.04]'
+              : 'border-rose-400/25 bg-rose-500/[0.04]'
+            : 'border-[var(--line-subtle)] bg-[var(--surface-exercise)]',
+        )}
+      >
         <div className="flex items-start gap-3">
           <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg border border-[var(--line)] bg-[var(--surface-faint)] text-[11px] font-semibold text-slate-400">
             {current + 1}
@@ -186,9 +203,15 @@ export function LessonExercises({
                   <RichText text={option} />
                 </span>
                 {correctOption ? (
-                  <Check className="mt-1 h-3.5 w-3.5 shrink-0 text-emerald-300" strokeWidth={2.4} />
+                  <span className="ml-auto flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
+                    {t('Correct answer')}
+                    <Check className="h-3 w-3" strokeWidth={2.4} />
+                  </span>
                 ) : wrongOption ? (
-                  <X className="mt-1 h-3.5 w-3.5 shrink-0 text-rose-300" strokeWidth={2.4} />
+                  <span className="ml-auto flex shrink-0 items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-200">
+                    {t('Your answer')}
+                    <X className="h-3 w-3" strokeWidth={2.4} />
+                  </span>
                 ) : null}
               </button>
             );
@@ -196,13 +219,45 @@ export function LessonExercises({
         </div>
 
         {submitted ? (
-          <div className="mt-4 rounded-xl border border-[var(--line-subtle)] bg-[var(--surface-faint)] px-3.5 py-3 text-sm leading-6 text-slate-400">
-            <span className={isCorrect ? 'font-medium text-emerald-300' : 'font-medium text-rose-300'}>
-              {isCorrect
-                ? t('Correct')
-                : t('Not quite — the correct answer is marked above.')}
-            </span>{' '}
-            <RichText text={question.explanation} />
+          <div
+            className={cn(
+              'mt-4 rounded-xl border px-3.5 py-3',
+              isCorrect
+                ? 'border-emerald-400/20 bg-emerald-500/[0.05]'
+                : 'border-amber-400/20 bg-amber-500/[0.05]',
+            )}
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold',
+                  isCorrect
+                    ? 'bg-emerald-500/15 text-emerald-200'
+                    : 'bg-rose-500/15 text-rose-200',
+                )}
+              >
+                {isCorrect ? (
+                  <Check className="h-3.5 w-3.5" strokeWidth={2.4} />
+                ) : (
+                  <X className="h-3.5 w-3.5" strokeWidth={2.4} />
+                )}
+                {isCorrect ? t('Correct') : t('Incorrect')}
+              </span>
+              {!isCorrect ? (
+                <span className="text-[11px] text-slate-500">
+                  {t('The correct answer is marked above.')}
+                </span>
+              ) : null}
+            </div>
+            <div className="mt-3 border-t border-[var(--line-subtle)] pt-3">
+              <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                <Lightbulb className="h-3.5 w-3.5 text-amber-300" strokeWidth={1.9} />
+                {t('Explanation')}
+              </p>
+              <p className="mt-1.5 text-sm leading-6 text-slate-300">
+                <RichText text={question.explanation} />
+              </p>
+            </div>
           </div>
         ) : null}
       </div>
