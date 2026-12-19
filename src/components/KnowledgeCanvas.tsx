@@ -164,15 +164,19 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
   }, [course, updateItem]);
 
   const updateTree = useCallback(
-    (updater: (current: KnowledgeTree) => KnowledgeTree) => {
+    (updater: (current: KnowledgeTree) => KnowledgeTree, recordHistory = false) => {
       if (!course) return;
-      updateItem(course.id, (current) => {
-        if (current.type !== 'course') return current;
-        return {
-          ...current,
-          knowledgeTree: updater(current.knowledgeTree ?? createKnowledgeTree(current.title)),
-        };
-      });
+      updateItem(
+        course.id,
+        (current) => {
+          if (current.type !== 'course') return current;
+          return {
+            ...current,
+            knowledgeTree: updater(current.knowledgeTree ?? createKnowledgeTree(current.title)),
+          };
+        },
+        { recordHistory },
+      );
     },
     [course, updateItem],
   );
@@ -206,8 +210,11 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
       parentId,
     });
     const { tree: nextTree, node } = addKnowledgeNode(tree, parentId, note);
-    updateItem(course.id, (current) =>
-      current.type === 'course' ? { ...current, knowledgeTree: nextTree } : current,
+    updateItem(
+      course.id,
+      (current) =>
+        current.type === 'course' ? { ...current, knowledgeTree: nextTree } : current,
+      { recordHistory: true },
     );
     setEditRequest((current) => ({ nodeId: node.id, nonce: (current?.nonce ?? 0) + 1 }));
     setFocusNodeId((current) => (current ? node.id : current));
@@ -221,11 +228,12 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
   );
   const handleMarker = useCallback(
     (nodeId: string, marker: KnowledgeNodeMarker | undefined) =>
-      updateTree((current) => setKnowledgeMarker(current, nodeId, marker)),
+      updateTree((current) => setKnowledgeMarker(current, nodeId, marker), true),
     [updateTree],
   );
   const handleContent = useCallback(
-    (nodeId: string, content: string) => updateTree((current) => updateKnowledgeNode(current, nodeId, { content })),
+    (nodeId: string, content: string) =>
+      updateTree((current) => updateKnowledgeNode(current, nodeId, { content }), true),
     [updateTree],
   );
   const handleDelete = useCallback((nodeId: string) => setPendingDelete(nodeId), []);
@@ -253,13 +261,17 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
           controller.signal,
         );
         const answer = createKnowledgeNode({ role: 'answer', content: result.reply, parentId: nodeId });
-        updateItem(course.id, (current) => {
-          if (current.type !== 'course') return current;
-          const latest = current.knowledgeTree ?? treeSnapshot;
-          if (!latest.nodes[nodeId]) return current;
-          const { tree: nextTree } = addKnowledgeNode(latest, nodeId, answer);
-          return { ...current, knowledgeTree: nextTree };
-        });
+        updateItem(
+          course.id,
+          (current) => {
+            if (current.type !== 'course') return current;
+            const latest = current.knowledgeTree ?? treeSnapshot;
+            if (!latest.nodes[nodeId]) return current;
+            const { tree: nextTree } = addKnowledgeNode(latest, nodeId, answer);
+            return { ...current, knowledgeTree: nextTree };
+          },
+          { recordHistory: true },
+        );
         setFocusNodeId((current) => (current ? answer.id : current));
       } catch (cause) {
         if (controller.signal.aborted) return;
@@ -379,8 +391,11 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
       parentId: baseTree.activeNodeId,
     });
     const { tree: nextTree, node } = addKnowledgeNode(baseTree, baseTree.activeNodeId, question);
-    updateItem(course.id, (current) =>
-      current.type === 'course' ? { ...current, knowledgeTree: nextTree } : current,
+    updateItem(
+      course.id,
+      (current) =>
+        current.type === 'course' ? { ...current, knowledgeTree: nextTree } : current,
+      { recordHistory: true },
     );
     setInput('');
     if (focusNodeId) setFocusNodeId(node.id);
@@ -481,13 +496,6 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
             />
           ) : null}
         </ReactFlow>
-        {!focusPath && nodeCount <= 1 ? (
-          <div className="pointer-events-none absolute inset-x-0 top-6 z-10 flex justify-center px-6 text-center">
-            <p className="max-w-xs rounded-full border border-[var(--knowledge-border)] bg-[var(--surface-popover)]/80 px-3 py-1.5 text-[11px] leading-5 text-slate-500 backdrop-blur-sm">
-              {t('Attach a lesson excerpt to the root, or click + at the bottom right to add a note.')}
-            </p>
-          </div>
-        ) : null}
         <button
           type="button"
           title={t('New node')}
@@ -575,7 +583,8 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
         icon="trash"
         onCancel={() => setPendingDelete(null)}
         onConfirm={() => {
-          if (pendingDelete) updateTree((current) => deleteKnowledgeSubtree(current, pendingDelete));
+          if (pendingDelete)
+            updateTree((current) => deleteKnowledgeSubtree(current, pendingDelete), true);
           setPendingDelete(null);
           notify(t('Subtree deleted'));
         }}

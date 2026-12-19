@@ -19,11 +19,9 @@ import {
   CheckCircle2,
   Clock,
   ListChecks,
+  ListTree,
   Loader2,
-  PanelLeftClose,
-  PanelLeftOpen,
-  PanelRightClose,
-  PanelRightOpen,
+  Network,
   RefreshCw,
   Sprout,
   Trophy,
@@ -60,6 +58,12 @@ const CANVAS_COLLAPSED_KEY = 'skilltrail.v1.canvas-collapsed';
 const CANVAS_MIN_WIDTH = 360;
 const CANVAS_MAX_WIDTH = 640;
 const CANVAS_DEFAULT_WIDTH = 520;
+// At xl the learning page uses lg:px-8 (32px) and the sidebar column is 220px.
+const PAGE_GUTTER_XL = 32;
+const OUTLINE_WIDTH = 220;
+// The canvas wrapper cancels the page gutter with a negative right margin, so
+// its left edge sits (canvasWidth + gutter) from the viewport's right edge.
+const CANVAS_GUTTER_OFFSET = PAGE_GUTTER_XL;
 
 function readFlag(key: string): boolean {
   try {
@@ -105,7 +109,7 @@ function CanvasFallback({ label }: { label: string }) {
 }
 
 export function CourseView({ item }: { item: CourseItem }) {
-  const { toggleUnit, updateItem, notify } = useAppActions();
+  const { toggleUnit, updateItem, notify, undoItemEdit, canUndoItemEdit } = useAppActions();
   const { language, t } = useAppPreferences();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -329,6 +333,33 @@ export function CourseView({ item }: { item: CourseItem }) {
     return () => observer.disconnect();
   }, [selectedLessonId, canvasCollapsed]);
 
+  // Ctrl+Z / Cmd+Z undoes the last manual edit to the knowledge tree or lesson
+  // highlights. Native undo inside inputs and contentEditable stays untouched.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
+      if (event.key.toLowerCase() !== 'z') return;
+      const target = event.target as HTMLElement | null;
+      if (target) {
+        const tag = target.tagName;
+        if (
+          target.isContentEditable ||
+          tag === 'INPUT' ||
+          tag === 'TEXTAREA' ||
+          tag === 'SELECT'
+        ) {
+          return;
+        }
+      }
+      if (!canUndoItemEdit(item.id)) return;
+      event.preventDefault();
+      undoItemEdit(item.id);
+      clearSelection();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [canUndoItemEdit, clearSelection, item.id, undoItemEdit]);
+
   const generateMoreExercises = async () => {
     if (
       !selectedLesson ||
@@ -408,8 +439,11 @@ export function CourseView({ item }: { item: CourseItem }) {
       sourceAnchor: selectionAction.anchor,
     });
     const { tree: nextTree } = addKnowledgeNode(baseTree, parentId, source);
-    updateItem(item.id, (current) =>
-      current.type === 'course' ? { ...current, knowledgeTree: nextTree } : current,
+    updateItem(
+      item.id,
+      (current) =>
+        current.type === 'course' ? { ...current, knowledgeTree: nextTree } : current,
+      { recordHistory: true },
     );
     clearSelection();
     notify(t('Added to knowledge tree'));
@@ -432,8 +466,11 @@ export function CourseView({ item }: { item: CourseItem }) {
       parentId: first.node.id,
     });
     const second = addKnowledgeNode(first.tree, first.node.id, question);
-    updateItem(item.id, (current) =>
-      current.type === 'course' ? { ...current, knowledgeTree: second.tree } : current,
+    updateItem(
+      item.id,
+      (current) =>
+        current.type === 'course' ? { ...current, knowledgeTree: second.tree } : current,
+      { recordHistory: true },
     );
     setPendingAsk((current) => ({ nodeId: second.node.id, nonce: (current?.nonce ?? 0) + 1 }));
     clearSelection();
@@ -443,25 +480,29 @@ export function CourseView({ item }: { item: CourseItem }) {
     if (!selectionAction || !selectedLesson) return;
     const text = selectionAction.text;
     const lessonId = selectedLesson.id;
-    updateItem(item.id, (current) => {
-      if (current.type !== 'course') return current;
-      return {
-        ...current,
-        modules: current.modules.map((module) => ({
-          ...module,
-          lessons: module.lessons.map((lesson) => {
-            if (lesson.id !== lessonId) return lesson;
-            const highlights = lesson.highlights ?? [];
-            return {
-              ...lesson,
-              highlights: highlights.includes(text)
-                ? highlights.filter((entry) => entry !== text)
-                : [...highlights, text],
-            };
-          }),
-        })),
-      };
-    });
+    updateItem(
+      item.id,
+      (current) => {
+        if (current.type !== 'course') return current;
+        return {
+          ...current,
+          modules: current.modules.map((module) => ({
+            ...module,
+            lessons: module.lessons.map((lesson) => {
+              if (lesson.id !== lessonId) return lesson;
+              const highlights = lesson.highlights ?? [];
+              return {
+                ...lesson,
+                highlights: highlights.includes(text)
+                  ? highlights.filter((entry) => entry !== text)
+                  : [...highlights, text],
+              };
+            }),
+          })),
+        };
+      },
+      { recordHistory: true },
+    );
     clearSelection();
   };
 
@@ -535,7 +576,7 @@ export function CourseView({ item }: { item: CourseItem }) {
                     onClick={restoreOutline}
                     className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-[11px] font-medium text-slate-300 transition hover:bg-white/[0.06] hover:text-white"
                   >
-                    <PanelLeftOpen className="h-3.5 w-3.5" strokeWidth={1.9} />
+                    <ListTree className="h-3.5 w-3.5" strokeWidth={1.9} />
                     {t('Show outline')}
                   </button>
                 ) : null}
@@ -545,7 +586,7 @@ export function CourseView({ item }: { item: CourseItem }) {
                     onClick={restoreCanvas}
                     className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-[11px] font-medium text-slate-300 transition hover:bg-white/[0.06] hover:text-white"
                   >
-                    <PanelRightOpen className="h-3.5 w-3.5" strokeWidth={1.9} />
+                    <Network className="h-3.5 w-3.5" strokeWidth={1.9} />
                     {t('Show knowledge tree')}
                   </button>
                 ) : null}
@@ -766,13 +807,15 @@ export function CourseView({ item }: { item: CourseItem }) {
         aria-label={outlineCollapsed ? t('Show outline') : t('Hide outline')}
         aria-expanded={!outlineCollapsed}
         title={outlineCollapsed ? t('Show outline') : t('Hide outline')}
-        className="focus-ring fixed left-0 top-1/2 z-40 hidden h-14 w-7 -translate-y-1/2 select-none items-center justify-center rounded-r-xl border border-l-0 border-white/10 bg-[var(--surface-popover)] text-slate-500 shadow-[0_10px_24px_-14px_rgb(0_0_0/0.45)] transition hover:text-white xl:flex"
-      >
-        {outlineCollapsed ? (
-          <PanelLeftOpen className="h-4 w-4" strokeWidth={1.9} />
-        ) : (
-          <PanelLeftClose className="h-4 w-4" strokeWidth={1.9} />
+        style={{ left: outlineCollapsed ? 0 : PAGE_GUTTER_XL + OUTLINE_WIDTH }}
+        className={cn(
+          'focus-ring fixed top-1/2 z-40 hidden h-16 w-7 -translate-y-1/2 select-none items-center justify-center rounded-r-xl border border-l-0 border-white/10 bg-[var(--surface-popover)] shadow-[0_10px_24px_-14px_rgb(0_0_0/0.45)] transition xl:flex',
+          outlineCollapsed
+            ? 'text-brand-300 hover:text-brand-200'
+            : 'text-slate-400 hover:text-white',
         )}
+      >
+        <ListTree className="h-4 w-4" strokeWidth={1.9} />
       </button>
       <button
         type="button"
@@ -780,13 +823,15 @@ export function CourseView({ item }: { item: CourseItem }) {
         aria-label={canvasCollapsed ? t('Show knowledge tree') : t('Hide knowledge tree')}
         aria-expanded={!canvasCollapsed}
         title={canvasCollapsed ? t('Show knowledge tree') : t('Hide knowledge tree')}
-        className="focus-ring fixed right-0 top-1/2 z-40 hidden h-14 w-7 -translate-y-1/2 select-none items-center justify-center rounded-l-xl border border-r-0 border-white/10 bg-[var(--surface-popover)] text-slate-500 shadow-[0_10px_24px_-14px_rgb(0_0_0/0.45)] transition hover:text-white xl:flex"
-      >
-        {canvasCollapsed ? (
-          <PanelRightOpen className="h-4 w-4" strokeWidth={1.9} />
-        ) : (
-          <PanelRightClose className="h-4 w-4" strokeWidth={1.9} />
+        style={{ right: canvasCollapsed ? 0 : canvasWidth + CANVAS_GUTTER_OFFSET }}
+        className={cn(
+          'focus-ring fixed top-1/2 z-40 hidden h-16 w-7 -translate-y-1/2 select-none items-center justify-center rounded-l-xl border border-r-0 border-white/10 bg-[var(--surface-popover)] shadow-[0_10px_24px_-14px_rgb(0_0_0/0.45)] transition xl:flex',
+          canvasCollapsed
+            ? 'text-brand-300 hover:text-brand-200'
+            : 'text-slate-400 hover:text-white',
         )}
+      >
+        <Network className="h-4 w-4" strokeWidth={1.9} />
       </button>
 
       {!canvasCollapsed ? (

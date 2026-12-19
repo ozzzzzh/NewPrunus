@@ -27,6 +27,11 @@ import {
   type StoredUser,
 } from '../lib/storage';
 import { upgradeCuratedChineseItems } from '../lib/contentUpgrade';
+import {
+  captureCourseEdit,
+  restoreCourseEdit,
+  type CourseEditSnapshot,
+} from '../lib/courseHistory';
 import { isItemComplete, uid } from '../lib/utils';
 import { applyTheme, detectInitialTheme, saveTheme, type Theme } from '../lib/theme';
 import {
@@ -87,7 +92,14 @@ export interface AppActionsValue {
   signInDemo: () => Promise<void>;
   signOut: () => void;
   addItem: (item: LearningItem) => void;
-  updateItem: (itemId: string, updater: (item: LearningItem) => LearningItem) => void;
+  updateItem: (
+    itemId: string,
+    updater: (item: LearningItem) => LearningItem,
+    options?: { recordHistory?: boolean },
+  ) => void;
+  /** Undo the last manual edit to a course's knowledge tree or lesson highlights. */
+  undoItemEdit: (itemId: string) => boolean;
+  canUndoItemEdit: (itemId: string) => boolean;
   deleteItem: (itemId: string) => void;
   resetItemProgress: (itemId: string) => void;
   toggleUnit: (itemId: string, unitId: string) => void;
@@ -193,6 +205,7 @@ function toggleUnitInItem(
 
 const SAVE_DEBOUNCE_MS = 350;
 const STORAGE_NOTICE_COOLDOWN_MS = 5000;
+const MAX_UNDO_STEPS = 60;
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -220,6 +233,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   tRef.current = t;
 
   const toastTimer = useRef<number | null>(null);
+  const courseHistoryRef = useRef(new Map<string, CourseEditSnapshot[]>());
   const saveTimerRef = useRef<number | null>(null);
   const pendingSaveRef = useRef<{ userId: string; data: UserData } | null>(null);
   const lastStorageNoticeRef = useRef(0);
@@ -399,6 +413,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
 
       cancelPendingSave();
+      courseHistoryRef.current.clear();
       if (!existingUser) {
         // Guest work now belongs to the account.
         saveUserData(GUEST_ID, emptyData());
@@ -444,6 +459,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(() => {
     flushPendingSave();
     cancelPendingSave();
+    courseHistoryRef.current.clear();
     setSessionUserId(null);
     setUser(null);
     setData(upgradeCuratedChineseItems(loadUserData(GUEST_ID)));
@@ -459,8 +475,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const updateItem = useCallback(
-    (itemId: string, updater: (item: LearningItem) => LearningItem) => {
+    (
+      itemId: string,
+      updater: (item: LearningItem) => LearningItem,
+      options?: { recordHistory?: boolean },
+    ) => {
       const now = new Date().toISOString();
+
+      if (options?.recordHistory) {
+        const current = dataRef.current.items.find((item) => item.id === itemId);
+        if (current) {
+          const next = updater(current);
+          if (next !== current) {
+            const snapshot = captureCourseEdit(current);
+            if (snapshot) {
+              const stack = courseHistoryRef.current.get(itemId) ?? [];
+              stack.push(snapshot);
+              if (stack.length > MAX_UNDO_STEPS) stack.shift();
+              courseHistoryRef.current.set(itemId, stack);
+            }
+          }
+        }
+      }
+
       setData((previous) => {
         let changed = false;
         const items = previous.items.map((item) => {
@@ -478,9 +515,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const undoItemEdit = useCallback((itemId: string) => {
+    const stack = courseHistoryRef.current.get(itemId);
+    if (!stack || stack.length === 0) return false;
+    const snapshot = stack.pop();
+    if (stack.length === 0) courseHistoryRef.current.delete(itemId);
+    if (!snapshot) return false;
+    const now = new Date().toISOString();
+    setData((previous) => {
+      let changed = false;
+      const items = previous.items.map((item) => {
+        if (item.id !== itemId) return item;
+        const restored = restoreCourseEdit(item, snapshot);
+        if (restored === item) return item;
+        changed = true;
+        return { ...restored, updatedAt: now };
+      });
+      return changed ? { ...previous, items } : previous;
+    });
+    return true;
+  }, []);
+
+  const canUndoItemEdit = useCallback(
+    (itemId: string) => (courseHistoryRef.current.get(itemId)?.length ?? 0) > 0,
+    [],
+  );
+
   const deleteItem = useCallback(
     (itemId: string) => {
       const target = dataRef.current.items.find((item) => item.id === itemId);
+      courseHistoryRef.current.delete(itemId);
       setData((previous) => ({
         ...previous,
         items: previous.items.filter((item) => item.id !== itemId),
@@ -688,6 +752,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       signOut,
       addItem,
       updateItem,
+      undoItemEdit,
+      canUndoItemEdit,
       deleteItem,
       resetItemProgress,
       toggleUnit,
@@ -705,6 +771,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       signOut,
       addItem,
       updateItem,
+      undoItemEdit,
+      canUndoItemEdit,
       deleteItem,
       resetItemProgress,
       toggleUnit,
