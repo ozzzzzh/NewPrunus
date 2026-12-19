@@ -47,6 +47,7 @@ function makeCourse(): CourseItem {
             paragraphs: ['Body'],
             practice: 'Practice',
             highlights: ['owned value'],
+            highlightColors: { 'owned value': 'green' },
           },
         ],
       },
@@ -67,7 +68,13 @@ describe('course edit history', () => {
       modules: [
         {
           ...before.modules[0],
-          lessons: [{ ...before.modules[0].lessons[0], highlights: ['owned value', 'borrow'] }],
+          lessons: [
+            {
+              ...before.modules[0].lessons[0],
+              highlights: ['owned value', 'borrow'],
+              highlightColors: { 'owned value': 'blue', borrow: 'yellow' },
+            },
+          ],
         },
       ],
       knowledgeTree: {
@@ -89,25 +96,55 @@ describe('course edit history', () => {
     const restored = restoreCourseEdit(edited, snapshot!) as CourseItem;
     expect(restored.updatedAt).toBe(before.updatedAt);
     expect(restored.modules[0].lessons[0].highlights).toEqual(['owned value']);
+    expect(restored.modules[0].lessons[0].highlightColors).toEqual({ 'owned value': 'green' });
     expect(restored.knowledgeTree).toBe(before.knowledgeTree);
     expect(Object.keys(restored.knowledgeTree!.nodes)).toEqual(['root']);
   });
 
-  it('removes highlights that did not exist before the edit', () => {
+  it('restores a colour-only change on an existing highlight', () => {
     const before = makeCourse();
-    delete before.modules[0].lessons[0].highlights;
     const snapshot = captureCourseEdit(before)!;
     const edited: CourseItem = {
       ...before,
       modules: [
         {
           ...before.modules[0],
-          lessons: [{ ...before.modules[0].lessons[0], highlights: ['first'] }],
+          lessons: [
+            {
+              ...before.modules[0].lessons[0],
+              highlightColors: { 'owned value': 'purple' },
+            },
+          ],
+        },
+      ],
+    };
+    const restored = restoreCourseEdit(edited, snapshot) as CourseItem;
+    expect(restored.modules[0].lessons[0].highlightColors).toEqual({ 'owned value': 'green' });
+  });
+
+  it('removes highlights and colours that did not exist before the edit', () => {
+    const before = makeCourse();
+    delete before.modules[0].lessons[0].highlights;
+    delete before.modules[0].lessons[0].highlightColors;
+    const snapshot = captureCourseEdit(before)!;
+    const edited: CourseItem = {
+      ...before,
+      modules: [
+        {
+          ...before.modules[0],
+          lessons: [
+            {
+              ...before.modules[0].lessons[0],
+              highlights: ['first'],
+              highlightColors: { first: 'pink' },
+            },
+          ],
         },
       ],
     };
     const restored = restoreCourseEdit(edited, snapshot) as CourseItem;
     expect(restored.modules[0].lessons[0].highlights).toBeUndefined();
+    expect(restored.modules[0].lessons[0].highlightColors).toBeUndefined();
   });
 
   it('returns the same reference when nothing differs and ignores non-course items', () => {

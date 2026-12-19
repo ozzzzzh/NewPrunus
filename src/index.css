@@ -363,25 +363,105 @@ html[data-theme="light"] .reading-underline-strong {
 .reader-mark {
   padding: 0.06em 0.16em;
   border-radius: 0.22em;
-  background: linear-gradient(
-    180deg,
-    rgb(45 212 191 / 0.05) 4%,
-    rgb(45 212 191 / 0.28) 16%,
-    rgb(45 212 191 / 0.28) 88%,
-    rgb(45 212 191 / 0.05) 96%
-  );
   color: inherit;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
+  background: linear-gradient(
+    180deg,
+    rgb(250 204 21 / 0.08) 4%,
+    rgb(250 204 21 / 0.34) 16%,
+    rgb(250 204 21 / 0.34) 88%,
+    rgb(250 204 21 / 0.08) 96%
+  );
+}
+
+.reader-mark[data-color="green"] {
+  background: linear-gradient(
+    180deg,
+    rgb(126 163 117 / 0.08) 4%,
+    rgb(126 163 117 / 0.36) 16%,
+    rgb(126 163 117 / 0.36) 88%,
+    rgb(126 163 117 / 0.08) 96%
+  );
+}
+
+.reader-mark[data-color="blue"] {
+  background: linear-gradient(
+    180deg,
+    rgb(96 165 250 / 0.08) 4%,
+    rgb(96 165 250 / 0.32) 16%,
+    rgb(96 165 250 / 0.32) 88%,
+    rgb(96 165 250 / 0.08) 96%
+  );
+}
+
+.reader-mark[data-color="pink"] {
+  background: linear-gradient(
+    180deg,
+    rgb(244 114 182 / 0.08) 4%,
+    rgb(244 114 182 / 0.3) 16%,
+    rgb(244 114 182 / 0.3) 88%,
+    rgb(244 114 182 / 0.08) 96%
+  );
+}
+
+.reader-mark[data-color="purple"] {
+  background: linear-gradient(
+    180deg,
+    rgb(167 139 250 / 0.08) 4%,
+    rgb(167 139 250 / 0.3) 16%,
+    rgb(167 139 250 / 0.3) 88%,
+    rgb(167 139 250 / 0.08) 96%
+  );
 }
 
 html[data-theme="light"] .reader-mark {
   background: linear-gradient(
     180deg,
-    rgb(45 212 191 / 0.1) 4%,
-    rgb(45 212 191 / 0.4) 16%,
-    rgb(45 212 191 / 0.4) 88%,
-    rgb(45 212 191 / 0.1) 96%
+    rgb(250 204 21 / 0.12) 4%,
+    rgb(250 204 21 / 0.48) 16%,
+    rgb(250 204 21 / 0.48) 88%,
+    rgb(250 204 21 / 0.12) 96%
+  );
+}
+
+html[data-theme="light"] .reader-mark[data-color="green"] {
+  background: linear-gradient(
+    180deg,
+    rgb(126 163 117 / 0.12) 4%,
+    rgb(126 163 117 / 0.44) 16%,
+    rgb(126 163 117 / 0.44) 88%,
+    rgb(126 163 117 / 0.12) 96%
+  );
+}
+
+html[data-theme="light"] .reader-mark[data-color="blue"] {
+  background: linear-gradient(
+    180deg,
+    rgb(96 165 250 / 0.12) 4%,
+    rgb(96 165 250 / 0.4) 16%,
+    rgb(96 165 250 / 0.4) 88%,
+    rgb(96 165 250 / 0.12) 96%
+  );
+}
+
+html[data-theme="light"] .reader-mark[data-color="pink"] {
+  background: linear-gradient(
+    180deg,
+    rgb(244 114 182 / 0.12) 4%,
+    rgb(244 114 182 / 0.36) 16%,
+    rgb(244 114 182 / 0.36) 88%,
+    rgb(244 114 182 / 0.12) 96%
+  );
+}
+
+html[data-theme="light"] .reader-mark[data-color="purple"] {
+  background: linear-gradient(
+    180deg,
+    rgb(167 139 250 / 0.12) 4%,
+    rgb(167 139 250 / 0.36) 16%,
+    rgb(167 139 250 / 0.36) 88%,
+    rgb(167 139 250 / 0.12) 96%
   );
 }
 

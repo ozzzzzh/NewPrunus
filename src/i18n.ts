@@ -531,7 +531,13 @@ const ZH: Record<string, string> = {
   "Hide outline": "收起大纲",
   "Show outline": "展开大纲",
   "Hide knowledge tree": "收起知识树",
-  "Show knowledge tree": "展开知识树"
+  "Show knowledge tree": "展开知识树",
+  "Highlight colors": "记号笔颜色",
+  "Yellow highlight": "黄色记号笔",
+  "Green highlight": "绿色记号笔",
+  "Blue highlight": "蓝色记号笔",
+  "Pink highlight": "粉色记号笔",
+  "Purple highlight": "紫色记号笔"
 };
 
 export function detectInitialLanguage(): UiLanguage {

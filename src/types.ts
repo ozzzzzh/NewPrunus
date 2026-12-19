@@ -87,6 +87,9 @@ export interface LessonSource {
   description?: string;
 }
 
+/** Highlighter colour for user-created marks in the lesson reader. */
+export type HighlightColor = 'yellow' | 'green' | 'blue' | 'pink' | 'purple';
+
 export interface LessonExercise {
   question: string;
   options: string[];
@@ -114,6 +117,8 @@ export interface CourseLesson {
   sources?: LessonSource[];
   /** User-created highlighter marks, matched against rendered text. */
   highlights?: string[];
+  /** Chosen colour per highlighted text; entries without a colour use yellow. */
+  highlightColors?: Record<string, HighlightColor>;
   /** False for a progressive outline whose lesson body has not been generated yet. */
   detailLoaded?: boolean;
 }

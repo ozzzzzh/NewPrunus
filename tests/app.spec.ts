@@ -617,9 +617,11 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
       document.dispatchEvent(new Event('selectionchange'));
     });
   await page.getByRole('button', { name: 'Highlight' }).click();
+  await page.getByRole('menuitemradio', { name: 'Blue highlight' }).click();
   await expect(article.locator('mark.reader-mark')).toContainText(
     'Cloning is a deliberate cost.',
   );
+  await expect(article.locator('mark.reader-mark')).toHaveAttribute('data-color', 'blue');
   await article
     .locator('p')
     .filter({ hasText: 'Every value has one owner.' })

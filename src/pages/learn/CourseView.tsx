@@ -32,7 +32,12 @@ import { LessonContent } from '../../components/LessonContent';
 import { LessonExercises } from '../../components/LessonExercises';
 import { LessonSelectionToolbar } from '../../components/LessonSelectionToolbar';
 import { ProgressRing } from '../../components/Progress';
-import { EMPTY_HIGHLIGHTS, ReadingHighlightContext, RichText } from '../../components/RichText';
+import {
+  EMPTY_HIGHLIGHTS,
+  ReadingHighlightContext,
+  RichText,
+  type HighlightMark,
+} from '../../components/RichText';
 import { useAppActions, useAppPreferences } from '../../context/AppContext';
 import { generateLessonExercises } from '../../engine/llm';
 import { useCourseLessonLoader } from '../../hooks/useCourseLessonLoader';
@@ -42,9 +47,10 @@ import {
   createKnowledgeNode,
   createKnowledgeTree,
 } from '../../lib/knowledgeTree';
+import { DEFAULT_HIGHLIGHT_COLOR, isHighlightColor } from '../../lib/highlightColors';
 import { scrollElementIntoView } from '../../lib/scroll';
 import { cn, isLessonLoaded } from '../../lib/utils';
-import type { CourseItem, CourseLesson } from '../../types';
+import type { CourseItem, CourseLesson, HighlightColor } from '../../types';
 
 const KnowledgeCanvas = lazy(() =>
   import('../../components/KnowledgeCanvas').then((module) => ({
@@ -202,6 +208,16 @@ export function CourseView({ item }: { item: CourseItem }) {
     loaded: selectedLoaded,
     hasExercises: selectedHasExercises,
   });
+
+  const lessonHighlights = selectedLesson?.highlights;
+  const lessonHighlightColors = selectedLesson?.highlightColors;
+  const highlightEntries = useMemo<readonly HighlightMark[]>(() => {
+    if (!lessonHighlights || lessonHighlights.length === 0) return EMPTY_HIGHLIGHTS;
+    return lessonHighlights.map((text) => {
+      const raw = lessonHighlightColors?.[text];
+      return { text, color: isHighlightColor(raw) ? raw : DEFAULT_HIGHLIGHT_COLOR };
+    });
+  }, [lessonHighlights, lessonHighlightColors]);
 
   useEffect(() => {
     try {
@@ -476,7 +492,7 @@ export function CourseView({ item }: { item: CourseItem }) {
     clearSelection();
   };
 
-  const highlightSelectedText = () => {
+  const applyHighlight = (color: HighlightColor | null) => {
     if (!selectionAction || !selectedLesson) return;
     const text = selectionAction.text;
     const lessonId = selectedLesson.id;
@@ -490,13 +506,35 @@ export function CourseView({ item }: { item: CourseItem }) {
             ...module,
             lessons: module.lessons.map((lesson) => {
               if (lesson.id !== lessonId) return lesson;
-              const highlights = lesson.highlights ?? [];
-              return {
-                ...lesson,
-                highlights: highlights.includes(text)
-                  ? highlights.filter((entry) => entry !== text)
-                  : [...highlights, text],
+              const existing = lesson.highlights ?? [];
+              const wasHighlighted = existing.includes(text);
+              const existingRaw = lesson.highlightColors?.[text];
+              const existingColor = isHighlightColor(existingRaw)
+                ? existingRaw
+                : DEFAULT_HIGHLIGHT_COLOR;
+              const shouldRemove = color === null || (wasHighlighted && existingColor === color);
+              if (shouldRemove && !wasHighlighted) return lesson;
+
+              const nextColors: Record<string, HighlightColor> = {
+                ...(lesson.highlightColors ?? {}),
               };
+              let nextHighlights: string[];
+              if (shouldRemove) {
+                nextHighlights = existing.filter((entry) => entry !== text);
+                delete nextColors[text];
+              } else {
+                const target = color ?? DEFAULT_HIGHLIGHT_COLOR;
+                nextHighlights = wasHighlighted ? existing : [...existing, text];
+                nextColors[text] = target;
+              }
+
+              const updated: CourseLesson = { ...lesson, highlights: nextHighlights };
+              if (Object.keys(nextColors).length > 0) {
+                updated.highlightColors = nextColors;
+              } else {
+                delete updated.highlightColors;
+              }
+              return updated;
             }),
           })),
         };
@@ -505,8 +543,6 @@ export function CourseView({ item }: { item: CourseItem }) {
     );
     clearSelection();
   };
-
-  const highlights = selectedLesson.highlights ?? EMPTY_HIGHLIGHTS;
 
   return (
     <>
@@ -563,7 +599,7 @@ export function CourseView({ item }: { item: CourseItem }) {
         </details>
 
         {/* Center: the lesson as the main article. */}
-        <ReadingHighlightContext.Provider value={highlights}>
+        <ReadingHighlightContext.Provider value={highlightEntries}>
           <article
             ref={articleRef}
             className="reading-surface min-w-0 w-full max-w-[980px] scroll-mt-20 justify-self-center px-1 py-1 sm:px-3 lg:px-8"
@@ -864,11 +900,17 @@ export function CourseView({ item }: { item: CourseItem }) {
       {selectionAction ? (
         <LessonSelectionToolbar
           selection={selectionAction}
-          highlighted={Boolean(selectedLesson.highlights?.includes(selectionAction.text))}
+          highlightColor={
+            selectedLesson.highlights?.includes(selectionAction.text)
+              ? isHighlightColor(selectedLesson.highlightColors?.[selectionAction.text])
+                ? selectedLesson.highlightColors![selectionAction.text]
+                : DEFAULT_HIGHLIGHT_COLOR
+              : null
+          }
           onAttachCurrent={() => addSelectedToTree('current')}
           onAttachRoot={() => addSelectedToTree('root')}
           onAsk={askSelectedText}
-          onToggleHighlight={highlightSelectedText}
+          onHighlight={applyHighlight}
         />
       ) : null}
     </>

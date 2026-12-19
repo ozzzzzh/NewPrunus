@@ -1,26 +1,32 @@
-import type { CourseItem, LearningItem } from '../types';
+import type { CourseItem, HighlightColor, LearningItem } from '../types';
 
 /**
  * Snapshot of the user-editable parts of a course: the knowledge tree and the
- * lesson highlight lists. Generated bodies, progress and activity are left out
- * so undo never rolls back background generation or study progress.
+ * lesson highlights (text + chosen colour). Generated bodies, progress and
+ * activity are left out so undo never rolls back background generation or
+ * study progress.
  */
 export interface CourseEditSnapshot {
   knowledgeTree?: CourseItem['knowledgeTree'];
   highlights: Record<string, string[]>;
+  highlightColors: Record<string, Record<string, HighlightColor>>;
 }
 
 export function captureCourseEdit(item: LearningItem): CourseEditSnapshot | null {
   if (item.type !== 'course') return null;
   const highlights: Record<string, string[]> = {};
+  const highlightColors: Record<string, Record<string, HighlightColor>> = {};
   for (const module of item.modules) {
     for (const lesson of module.lessons) {
       if (lesson.highlights && lesson.highlights.length > 0) {
         highlights[lesson.id] = [...lesson.highlights];
+        if (lesson.highlightColors && Object.keys(lesson.highlightColors).length > 0) {
+          highlightColors[lesson.id] = { ...lesson.highlightColors };
+        }
       }
     }
   }
-  return { knowledgeTree: item.knowledgeTree, highlights };
+  return { knowledgeTree: item.knowledgeTree, highlights, highlightColors };
 }
 
 export function restoreCourseEdit(
@@ -33,18 +39,38 @@ export function restoreCourseEdit(
   const modules = item.modules.map((module) => ({
     ...module,
     lessons: module.lessons.map((lesson) => {
-      const current = lesson.highlights ?? [];
-      const saved = snapshot.highlights[lesson.id] ?? [];
-      const same =
-        current.length === saved.length && current.every((value, index) => value === saved[index]);
-      if (same) return lesson;
-      changed = true;
-      if (saved.length === 0) {
-        const copy = { ...lesson };
-        delete copy.highlights;
-        return copy;
+      const currentHighlights = lesson.highlights ?? [];
+      const savedHighlights = snapshot.highlights[lesson.id] ?? [];
+      const sameHighlights =
+        currentHighlights.length === savedHighlights.length &&
+        currentHighlights.every((value, index) => value === savedHighlights[index]);
+
+      const currentColors = lesson.highlightColors ?? {};
+      const savedColors = snapshot.highlightColors[lesson.id] ?? {};
+      const colorKeys = new Set([...Object.keys(currentColors), ...Object.keys(savedColors)]);
+      let sameColors = true;
+      for (const key of colorKeys) {
+        if (currentColors[key] !== savedColors[key]) {
+          sameColors = false;
+          break;
+        }
       }
-      return { ...lesson, highlights: [...saved] };
+
+      if (sameHighlights && sameColors) return lesson;
+      changed = true;
+
+      const next = { ...lesson };
+      if (savedHighlights.length > 0) {
+        next.highlights = [...savedHighlights];
+      } else {
+        delete next.highlights;
+      }
+      if (Object.keys(savedColors).length > 0) {
+        next.highlightColors = { ...savedColors };
+      } else {
+        delete next.highlightColors;
+      }
+      return next;
     }),
   }));
 

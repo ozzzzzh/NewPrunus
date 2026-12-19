@@ -1,22 +1,44 @@
 import { Fragment, createContext, memo, useContext, useEffect, useState } from 'react';
+import { DEFAULT_HIGHLIGHT_COLOR } from '../lib/highlightColors';
+import type { HighlightColor } from '../types';
 
-export const EMPTY_HIGHLIGHTS: readonly string[] = [];
-export const ReadingHighlightContext = createContext<readonly string[]>(EMPTY_HIGHLIGHTS);
+export interface HighlightMark {
+  text: string;
+  color: HighlightColor;
+}
+
+export const EMPTY_HIGHLIGHTS: readonly HighlightMark[] = [];
+export const ReadingHighlightContext = createContext<readonly HighlightMark[]>(EMPTY_HIGHLIGHTS);
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-const HIGHLIGHT_CACHE_LIMIT = 64;
-const highlightCache = new Map<string, { phrases: string[]; pattern: RegExp }>();
+interface HighlightMatcher {
+  phrases: string[];
+  pattern: RegExp;
+  colors: Record<string, HighlightColor>;
+}
 
-function highlightMatcher(highlights: readonly string[]) {
-  const phrases = highlights.filter((entry) => entry.length >= 2).sort((a, b) => b.length - a.length);
+const HIGHLIGHT_CACHE_LIMIT = 64;
+const highlightCache = new Map<string, HighlightMatcher>();
+
+function highlightMatcher(highlights: readonly HighlightMark[]): HighlightMatcher | null {
+  const colors: Record<string, HighlightColor> = {};
+  for (const mark of highlights) {
+    if (mark.text.length < 2) continue;
+    if (!(mark.text in colors)) colors[mark.text] = mark.color;
+  }
+  const phrases = Object.keys(colors).sort((a, b) => b.length - a.length);
   if (phrases.length === 0) return null;
-  const key = phrases.join('\u0000');
+  const key = phrases.map((phrase) => `${colors[phrase]}:${phrase}`).join('\u0000');
   const cached = highlightCache.get(key);
   if (cached) return cached;
-  const entry = { phrases, pattern: new RegExp(`(${phrases.map(escapeRegExp).join('|')})`, 'g') };
+  const entry: HighlightMatcher = {
+    phrases,
+    pattern: new RegExp(`(${phrases.map(escapeRegExp).join('|')})`, 'g'),
+    colors,
+  };
   if (highlightCache.size >= HIGHLIGHT_CACHE_LIMIT) {
     const oldest = highlightCache.keys().next().value;
     if (oldest !== undefined) highlightCache.delete(oldest);
@@ -25,18 +47,29 @@ function highlightMatcher(highlights: readonly string[]) {
   return entry;
 }
 
-function renderWithMarks(text: string, highlights: readonly string[], keyPrefix: number) {
+function renderWithMarks(
+  text: string,
+  highlights: readonly HighlightMark[],
+  keyPrefix: number,
+) {
   const matcher = highlightMatcher(highlights);
   if (!matcher || !text) return text;
-  return text.split(matcher.pattern).map((piece, index) =>
-    matcher.phrases.includes(piece) ? (
-      <mark key={`${keyPrefix}-${index}`} className="reader-mark">
+  return text.split(matcher.pattern).map((piece, index) => {
+    const color = Object.prototype.hasOwnProperty.call(matcher.colors, piece)
+      ? matcher.colors[piece]
+      : null;
+    return color ? (
+      <mark
+        key={`${keyPrefix}-${index}`}
+        className="reader-mark"
+        data-color={color ?? DEFAULT_HIGHLIGHT_COLOR}
+      >
         {piece}
       </mark>
     ) : (
       <Fragment key={`${keyPrefix}-${index}`}>{piece}</Fragment>
-    ),
-  );
+    );
+  });
 }
 
 function parseMath(part: string): { expression: string; displayMode: boolean } | null {
