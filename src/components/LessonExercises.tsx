@@ -98,14 +98,7 @@ export function LessonExercises({
 
         <div className="flex flex-wrap items-center gap-2">
           {submitted ? (
-            <span
-              className={cn(
-                'rounded-full border px-2.5 py-1 text-[11px] font-medium',
-                correct === total
-                  ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-200'
-                  : 'border-amber-400/20 bg-amber-500/10 text-amber-200',
-              )}
-            >
+            <span className="rounded-full border border-[var(--line)] bg-[var(--surface-faint)] px-2.5 py-1 text-[11px] font-medium text-slate-300">
               {t('{correct} of {total} correct', { correct, total })}
             </span>
           ) : null}
@@ -154,14 +147,7 @@ export function LessonExercises({
 
       <div
         key={`${lessonId}-exercise-${current}`}
-        className={cn(
-          'mt-4 rounded-2xl border p-4 sm:p-5',
-          submitted
-            ? isCorrect
-              ? 'border-emerald-400/25 bg-emerald-500/[0.04]'
-              : 'border-rose-400/25 bg-rose-500/[0.04]'
-            : 'border-[var(--line-subtle)] bg-[var(--surface-exercise)]',
-        )}
+        className="mt-4 rounded-2xl border border-[var(--line-subtle)] bg-[var(--surface-exercise)] p-4 sm:p-5"
       >
         <div className="flex items-start gap-3">
           <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg border border-[var(--line)] bg-[var(--surface-faint)] text-[11px] font-semibold text-slate-400">
@@ -188,9 +174,9 @@ export function LessonExercises({
                 className={cn(
                   'focus-ring flex w-full items-start gap-2.5 rounded-xl border px-3 py-3 text-left text-sm leading-6 transition disabled:cursor-default',
                   correctOption
-                    ? 'border-emerald-500/60 bg-emerald-500/[0.16] text-emerald-100'
+                    ? 'border-emerald-500/45 bg-emerald-500/[0.04] text-slate-200'
                     : wrongOption
-                      ? 'border-rose-500/60 bg-rose-500/[0.18] text-rose-100'
+                      ? 'border-rose-500/45 bg-rose-500/[0.04] text-slate-200'
                       : active
                         ? 'border-brand-400/60 bg-brand-500/[0.1] text-white'
                         : 'border-[var(--line)] bg-[var(--surface-faint)] text-slate-300 hover:border-[var(--line-strong)] hover:bg-[var(--surface-subtle)]',
@@ -200,9 +186,9 @@ export function LessonExercises({
                   className={cn(
                     'grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[10px] font-semibold transition',
                     correctOption
-                      ? 'border-emerald-500/60 bg-emerald-500 text-emerald-50'
+                      ? 'border-emerald-500/45 bg-emerald-500/10 text-emerald-200'
                       : wrongOption
-                        ? 'border-rose-500/60 bg-rose-500 text-rose-50'
+                        ? 'border-rose-500/45 bg-rose-500/10 text-rose-200'
                         : active
                           ? 'border-brand-400/60 bg-brand-500/20 text-white'
                           : 'border-[var(--line)] bg-[var(--surface-faint)] text-slate-400',
@@ -214,19 +200,17 @@ export function LessonExercises({
                   <RichText text={option} />
                 </span>
                 {correctOption ? (
-                  <span
+                  <Check
                     aria-hidden="true"
-                    className="ml-auto grid h-5 w-5 shrink-0 place-items-center rounded-full bg-emerald-500 text-emerald-50"
-                  >
-                    <Check className="h-3 w-3" strokeWidth={2.8} />
-                  </span>
+                    className="ml-auto mt-1 h-4 w-4 shrink-0 text-emerald-400"
+                    strokeWidth={2.4}
+                  />
                 ) : wrongOption ? (
-                  <span
+                  <X
                     aria-hidden="true"
-                    className="ml-auto grid h-5 w-5 shrink-0 place-items-center rounded-full bg-rose-500 text-rose-50"
-                  >
-                    <X className="h-3 w-3" strokeWidth={2.8} />
-                  </span>
+                    className="ml-auto mt-1 h-4 w-4 shrink-0 text-rose-400"
+                    strokeWidth={2.4}
+                  />
                 ) : null}
               </button>
             );
@@ -234,21 +218,12 @@ export function LessonExercises({
         </div>
 
         {submitted ? (
-          <div
-            className={cn(
-              'mt-4 rounded-xl border px-3.5 py-3',
-              isCorrect
-                ? 'border-emerald-400/20 bg-emerald-500/[0.05]'
-                : 'border-amber-400/20 bg-amber-500/[0.05]',
-            )}
-          >
+          <div className="mt-4 rounded-xl border border-[var(--line-subtle)] bg-[var(--surface-faint)] px-3.5 py-3">
             <div className="flex flex-wrap items-center gap-2">
               <span
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold',
-                  isCorrect
-                    ? 'bg-emerald-500/15 text-emerald-200'
-                    : 'bg-rose-500/15 text-rose-200',
+                  'inline-flex items-center gap-1.5 text-[11px] font-semibold',
+                  isCorrect ? 'text-emerald-300' : 'text-rose-300',
                 )}
               >
                 {isCorrect ? (
@@ -266,7 +241,7 @@ export function LessonExercises({
             </div>
             <div className="mt-3 border-t border-[var(--line-subtle)] pt-3">
               <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
-                <Lightbulb className="h-3.5 w-3.5 text-amber-300" strokeWidth={1.9} />
+                <Lightbulb className="h-3.5 w-3.5 text-slate-500" strokeWidth={1.9} />
                 {t('Explanation')}
               </p>
               <p className="mt-1.5 text-sm leading-6 text-slate-300">
