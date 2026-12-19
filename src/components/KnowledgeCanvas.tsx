@@ -213,6 +213,7 @@ export function KnowledgeCanvas({
   const requestRef = useRef<AbortController | null>(null);
   const pendingAskKeyRef = useRef<string | null>(null);
   const flowRef = useRef<ReactFlowInstance<KnowledgeFlowNode, Edge> | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const unavailable = status !== null && !status.configured;
 
   useEffect(() => {
@@ -224,6 +225,13 @@ export function KnowledgeCanvas({
   }, []);
 
   useEffect(() => () => requestRef.current?.abort(), []);
+
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    input.style.height = 'auto';
+    input.style.height = `${Math.max(44, Math.min(input.scrollHeight, 120))}px`;
+  }, [input]);
 
   useEffect(() => {
     if (!course || course.knowledgeTree) return;
@@ -543,6 +551,7 @@ export function KnowledgeCanvas({
           <Controls showInteractive={false} />
           {showMinimap ? (
             <MiniMap
+              position="top-right"
               pannable={!editingNodeId}
               zoomable={!editingNodeId}
               style={{ width: 140, height: 96 }}
@@ -554,10 +563,19 @@ export function KnowledgeCanvas({
         {!focusPath && nodeCount <= 1 ? (
           <div className="pointer-events-none absolute inset-x-0 top-6 z-10 flex justify-center px-6 text-center">
             <p className="max-w-xs rounded-full border border-[var(--knowledge-border)] bg-[var(--surface-popover)]/80 px-3 py-1.5 text-[11px] leading-5 text-slate-500 backdrop-blur-sm">
-              {t('Attach a lesson excerpt to the root, or press + to add a note.')}
+              {t('Attach a lesson excerpt to the root, or click + at the bottom right to add a note.')}
             </p>
           </div>
         ) : null}
+        <button
+          type="button"
+          title={t('New node')}
+          aria-label={t('New node')}
+          onClick={handleAddNode}
+          className="focus-ring absolute bottom-4 right-4 z-20 grid h-11 w-11 place-items-center rounded-full border border-[var(--knowledge-border)] bg-[var(--knowledge-card)] text-slate-500 shadow-[0_8px_24px_-12px_rgb(0_0_0/0.4)] transition hover:border-brand-400/40 hover:text-brand-600 hover:shadow-[0_10px_26px_-12px_rgb(0_0_0/0.45)]"
+        >
+          <Plus className="h-5 w-5" />
+        </button>
       </div>
 
       <form
@@ -568,16 +586,8 @@ export function KnowledgeCanvas({
         className="shrink-0 border-t border-[var(--knowledge-border)] bg-[var(--surface-popover)] p-2.5"
       >
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            title={t('New node')}
-            aria-label={t('New node')}
-            onClick={handleAddNode}
-            className="focus-ring grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.03] text-slate-400 transition hover:bg-brand-500/10 hover:text-brand-200"
-          >
-            <Plus className="h-4 w-4" />
-          </button>
           <textarea
+            ref={inputRef}
             aria-label={t('Ask about this knowledge branch')}
             value={input}
             onChange={(event) => setInput(event.target.value)}
@@ -587,14 +597,14 @@ export function KnowledgeCanvas({
                 handleAsk();
               }
             }}
-            rows={2}
+            rows={1}
             disabled={loading || unavailable}
             placeholder={
               unavailable
                 ? t('Configure an external LLM to continue the conversation.')
                 : t('Ask about this knowledge branch...')
             }
-            className="min-h-[52px] min-w-0 flex-1 resize-none rounded-xl border border-white/10 bg-[var(--surface-input)] px-3 py-2 text-sm leading-6 text-white outline-none focus:border-brand-400/60 focus:ring-4 focus:ring-brand-500/10 disabled:opacity-60"
+            className="min-h-[44px] max-h-[120px] min-w-0 flex-1 resize-none overflow-y-auto rounded-xl border border-white/10 bg-[var(--surface-input)] px-3 py-2.5 text-sm leading-5 text-white outline-none focus:border-brand-400/60 focus:ring-4 focus:ring-brand-500/10 disabled:opacity-60"
           />
           <button
             type="submit"

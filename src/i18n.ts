@@ -387,7 +387,7 @@ const ZH: Record<string, string> = {
   "Knowledge tree": "知识树",
   "Jump to knowledge tree": "跳到知识树",
   "Resize knowledge canvas": "调整知识画布宽度",
-  "Attach a lesson excerpt to the root, or press + to add a note.": "从正文选中内容挂到根节点，或点下方 ＋ 新建节点。",
+  "Attach a lesson excerpt to the root, or click + at the bottom right to add a note.": "从正文选中内容挂到根节点，或点右下角 ＋ 新建节点。",
   "Minimap": "小地图",
   "{count} nodes": "{count} 个节点",
   "Root": "根",

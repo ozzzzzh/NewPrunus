@@ -95,12 +95,7 @@ function EnginePill({ status, className }: { status: LlmStatus | null; className
     <span
       title={title}
       className={cn(
-        'items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium',
-        !status
-          ? 'border-white/[0.07] bg-white/[0.025] text-slate-400'
-          : configured
-            ? 'border-emerald-400/20 bg-emerald-500/[0.07] text-emerald-200'
-            : 'border-white/[0.07] bg-white/[0.025] text-slate-400',
+        'inline-flex items-center gap-1.5 text-[10px] font-medium text-slate-500',
         className,
       )}
     >
@@ -477,7 +472,23 @@ export function GeneratorCard() {
             })}
           </div>
 
-          <EnginePill status={llmStatus} className="hidden sm:inline-flex" />
+          {!confirming ? (
+            <button
+              type="submit"
+              disabled={loading}
+              aria-live="polite"
+              className="btn-primary focus-ring relative flex h-12 w-full items-center justify-center gap-2.5 overflow-hidden rounded-xl text-base font-semibold text-white sm:ml-auto sm:w-auto sm:min-w-[200px] sm:px-6 sm:text-[15px]"
+            >
+              {loading ? (
+                <Loader2 className="relative h-5 w-5 animate-spin" />
+              ) : (
+                <Sparkles className="relative h-5 w-5" strokeWidth={1.9} />
+              )}
+              <span className="relative">
+                {loading ? `${loadingSteps[phase]}…` : t(`Generate ${type}`)}
+              </span>
+            </button>
+          ) : null}
         </div>
 
         {confirming ? (
@@ -569,22 +580,6 @@ export function GeneratorCard() {
           </div>
         ) : (
           <>
-            <button
-              type="submit"
-              disabled={loading}
-              aria-live="polite"
-              className="btn-primary focus-ring relative mt-5 flex h-12 w-full items-center justify-center gap-2.5 overflow-hidden rounded-xl text-base font-semibold text-white sm:ml-auto sm:w-auto sm:min-w-[220px] sm:px-7 sm:text-[15px]"
-            >
-          {loading ? (
-            <Loader2 className="relative h-5 w-5 animate-spin" />
-          ) : (
-            <Sparkles className="relative h-5 w-5" strokeWidth={1.9} />
-          )}
-          <span className="relative">
-            {loading ? `${loadingSteps[phase]}…` : t(`Generate ${type}`)}
-          </span>
-        </button>
-
         {loading ? (
           <div
             className="mt-3 animate-fade-in rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3.5 sm:p-4"
@@ -644,6 +639,7 @@ export function GeneratorCard() {
                 {suggestion}
               </button>
             ))}
+            <EnginePill status={llmStatus} className="ml-auto hidden sm:inline-flex" />
           </div>
         )}
           </>
