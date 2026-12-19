@@ -84,7 +84,7 @@ export function LessonExercises({
   const isAnswer = (optionIndex: number) => optionIndex === question.answerIndex;
 
   return (
-    <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface-faint)] p-4 sm:p-6">
+    <section className="exercise-feedback rounded-2xl border border-[var(--line)] bg-[var(--surface-faint)] p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="flex items-center gap-2 text-sm font-semibold text-white">

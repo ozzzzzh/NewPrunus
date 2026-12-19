@@ -580,7 +580,7 @@ export function CourseView({ item }: { item: CourseItem }) {
               aria-label={t('Hide outline')}
               aria-expanded
               title={t('Hide outline')}
-              className="focus-ring group absolute left-full top-1/2 z-30 hidden h-16 w-7 -translate-y-1/2 select-none items-center justify-center rounded-r-xl border border-l-0 border-[var(--line)] bg-[var(--surface-popover)] text-slate-400 shadow-[var(--elev-2)] transition hover:text-white xl:flex"
+              className="focus-ring group absolute left-full top-4 z-30 hidden h-10 w-7 select-none items-center justify-center rounded-r-xl border border-l-0 border-[var(--line)] bg-[var(--surface-popover)] text-slate-400 shadow-[var(--elev-2)] transition hover:text-white xl:flex"
             >
               <ListTree
                 className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5"
@@ -833,7 +833,7 @@ export function CourseView({ item }: { item: CourseItem }) {
               aria-label={t('Hide knowledge tree')}
               aria-expanded
               title={t('Hide knowledge tree')}
-              className="focus-ring group absolute right-full top-1/2 z-30 hidden h-16 w-7 -translate-y-1/2 select-none items-center justify-center rounded-l-xl border border-r-0 border-[var(--line)] bg-[var(--surface-popover)] text-slate-400 shadow-[var(--elev-2)] transition hover:text-white xl:flex"
+              className="focus-ring group absolute right-full top-4 z-30 hidden h-10 w-7 select-none items-center justify-center rounded-l-xl border border-r-0 border-[var(--line)] bg-[var(--surface-popover)] text-slate-400 shadow-[var(--elev-2)] transition hover:text-white xl:flex"
             >
               <Network
                 className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5"
@@ -878,7 +878,7 @@ export function CourseView({ item }: { item: CourseItem }) {
           aria-label={t('Show outline')}
           aria-expanded={false}
           title={t('Show outline')}
-          className="focus-ring group fixed left-0 top-1/2 z-40 hidden h-16 w-7 -translate-y-1/2 select-none items-center justify-center rounded-r-xl border border-l-0 border-[var(--line)] bg-[var(--surface-popover)] text-brand-300 shadow-[var(--elev-2)] transition hover:text-brand-200 xl:flex"
+          className="focus-ring group fixed left-0 top-24 z-40 hidden h-10 w-7 select-none items-center justify-center rounded-r-xl border border-l-0 border-[var(--line)] bg-[var(--surface-popover)] text-brand-300 shadow-[var(--elev-2)] transition hover:text-brand-200 xl:flex"
         >
           <ListTree
             className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5"
@@ -893,7 +893,7 @@ export function CourseView({ item }: { item: CourseItem }) {
           aria-label={t('Show knowledge tree')}
           aria-expanded={false}
           title={t('Show knowledge tree')}
-          className="focus-ring group fixed right-0 top-1/2 z-40 hidden h-16 w-7 -translate-y-1/2 select-none items-center justify-center rounded-l-xl border border-r-0 border-[var(--line)] bg-[var(--surface-popover)] text-brand-300 shadow-[var(--elev-2)] transition hover:text-brand-200 xl:flex"
+          className="focus-ring group fixed right-0 top-24 z-40 hidden h-10 w-7 select-none items-center justify-center rounded-l-xl border border-r-0 border-[var(--line)] bg-[var(--surface-popover)] text-brand-300 shadow-[var(--elev-2)] transition hover:text-brand-200 xl:flex"
         >
           <Network
             className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-0.5"
