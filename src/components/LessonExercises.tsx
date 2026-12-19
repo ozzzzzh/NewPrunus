@@ -188,29 +188,44 @@ export function LessonExercises({
                 className={cn(
                   'focus-ring flex w-full items-start gap-2.5 rounded-xl border px-3 py-3 text-left text-sm leading-6 transition disabled:cursor-default',
                   correctOption
-                    ? 'border-emerald-400/30 bg-emerald-500/[0.08] text-emerald-100'
+                    ? 'border-emerald-500/60 bg-emerald-500/[0.16] text-emerald-100'
                     : wrongOption
-                      ? 'border-rose-400/30 bg-rose-500/[0.08] text-rose-100'
+                      ? 'border-rose-500/60 bg-rose-500/[0.18] text-rose-100'
                       : active
                         ? 'border-brand-400/60 bg-brand-500/[0.1] text-white'
                         : 'border-[var(--line)] bg-[var(--surface-faint)] text-slate-300 hover:border-[var(--line-strong)] hover:bg-[var(--surface-subtle)]',
                 )}
               >
-                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md border border-[var(--line)] bg-[var(--surface-faint)] text-[10px] font-semibold text-slate-400">
+                <span
+                  className={cn(
+                    'grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[10px] font-semibold transition',
+                    correctOption
+                      ? 'border-emerald-500/60 bg-emerald-500 text-emerald-50'
+                      : wrongOption
+                        ? 'border-rose-500/60 bg-rose-500 text-rose-50'
+                        : active
+                          ? 'border-brand-400/60 bg-brand-500/20 text-white'
+                          : 'border-[var(--line)] bg-[var(--surface-faint)] text-slate-400',
+                  )}
+                >
                   {String.fromCharCode(65 + optionIndex)}
                 </span>
                 <span className="min-w-0 flex-1">
                   <RichText text={option} />
                 </span>
                 {correctOption ? (
-                  <span className="ml-auto flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
-                    {t('Correct answer')}
-                    <Check className="h-3 w-3" strokeWidth={2.4} />
+                  <span
+                    aria-hidden="true"
+                    className="ml-auto grid h-5 w-5 shrink-0 place-items-center rounded-full bg-emerald-500 text-emerald-50"
+                  >
+                    <Check className="h-3 w-3" strokeWidth={2.8} />
                   </span>
                 ) : wrongOption ? (
-                  <span className="ml-auto flex shrink-0 items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-200">
-                    {t('Your answer')}
-                    <X className="h-3 w-3" strokeWidth={2.4} />
+                  <span
+                    aria-hidden="true"
+                    className="ml-auto grid h-5 w-5 shrink-0 place-items-center rounded-full bg-rose-500 text-rose-50"
+                  >
+                    <X className="h-3 w-3" strokeWidth={2.8} />
                   </span>
                 ) : null}
               </button>
