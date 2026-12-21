@@ -256,6 +256,12 @@ export interface PathFeedbackSummary {
 /** Highlighter colour for user-created marks in the lesson reader. */
 export type HighlightColor = 'yellow' | 'green' | 'blue' | 'pink' | 'purple';
 
+export interface LessonAnnotation {
+  id: string;
+  text: string;
+  note: string;
+}
+
 export interface LessonExercise {
   question: string;
   options: string[];
@@ -285,6 +291,8 @@ export interface CourseLesson {
   highlights?: string[];
   /** Chosen colour per highlighted text; entries without a colour use yellow. */
   highlightColors?: Record<string, HighlightColor>;
+  /** Underlined text with optional hover notes. Match text against rendered lesson text. */
+  annotations?: LessonAnnotation[];
   /** False for a progressive outline whose lesson body has not been generated yet. */
   detailLoaded?: boolean;
 }

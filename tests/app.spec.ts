@@ -569,6 +569,33 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
     'Cloning is a deliberate cost.',
   );
   await expect(article.locator('mark.reader-mark')).toHaveAttribute('data-color', 'blue');
+
+  // Annotate a callout title: underlined text plus a hoverable superscript note badge.
+  const annotationTarget = article.getByText('Mental model', { exact: true });
+  await annotationTarget.scrollIntoViewIfNeeded();
+  await annotationTarget.evaluate((node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    document.dispatchEvent(new Event('selectionchange'));
+  });
+  await page.getByRole('button', { name: 'Annotate' }).click();
+  const annotationDialog = page.getByRole('dialog', { name: 'Annotation' });
+  await expect(annotationDialog).toBeVisible();
+  await annotationDialog.getByLabel('Annotation note').fill('Remember the single-owner key');
+  await annotationDialog.getByRole('button', { name: 'Save annotation' }).click();
+  await expect(annotationDialog).toHaveCount(0);
+  await expect(article.locator('.reader-annotation', { hasText: 'Mental model' })).toBeVisible();
+  const annotationBadge = article.locator('.reader-annotation-badge').first();
+  await expect(annotationBadge.locator('.reader-annotation-number')).toHaveText('1');
+  await annotationBadge.hover();
+  await expect(article.locator('.reader-annotation-tip').first()).toBeVisible();
+  await expect(article.locator('.reader-annotation-tip').first()).toContainText(
+    'Remember the single-owner key',
+  );
+
   await article
     .locator('p')
     .filter({ hasText: 'Every value has one owner.' })

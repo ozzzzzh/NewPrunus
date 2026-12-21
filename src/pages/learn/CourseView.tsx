@@ -27,6 +27,7 @@ import {
   Sprout,
   Trophy,
 } from 'lucide-react';
+import { AnnotationNotePopover } from '../../components/AnnotationNotePopover';
 import { CourseOutline } from '../../components/CourseOutline';
 import { GenerationProgress } from '../../components/GenerationProgress';
 import { LessonContent } from '../../components/LessonContent';
@@ -34,9 +35,12 @@ import { LessonExercises } from '../../components/LessonExercises';
 import { LessonSelectionToolbar } from '../../components/LessonSelectionToolbar';
 import { ProgressRing } from '../../components/Progress';
 import {
+  EMPTY_ANNOTATIONS,
   EMPTY_HIGHLIGHTS,
+  ReadingAnnotationContext,
   ReadingHighlightContext,
   RichText,
+  type AnnotationMark,
   type HighlightMark,
 } from '../../components/RichText';
 import { useAppActions, useAppPreferences } from '../../context/AppContext';
@@ -50,8 +54,8 @@ import {
 } from '../../lib/knowledgeTree';
 import { DEFAULT_HIGHLIGHT_COLOR, isHighlightColor } from '../../lib/highlightColors';
 import { scrollElementIntoView } from '../../lib/scroll';
-import { cn, isLessonLoaded } from '../../lib/utils';
-import type { CourseItem, CourseLesson, HighlightColor } from '../../types';
+import { cn, isLessonLoaded, uid } from '../../lib/utils';
+import type { CourseItem, CourseLesson, HighlightColor, LessonAnnotation } from '../../types';
 
 const KnowledgeCanvas = lazy(() =>
   import('../../components/KnowledgeCanvas').then((module) => ({
@@ -188,6 +192,13 @@ export function CourseView({ item }: { item: CourseItem }) {
     articleRef,
     selectedLesson,
   );
+  const [annotationDraft, setAnnotationDraft] = useState<{
+    lessonId: string;
+    text: string;
+    note: string;
+    left: number;
+    top: number;
+  } | null>(null);
 
   const {
     detailLoading,
@@ -216,6 +227,16 @@ export function CourseView({ item }: { item: CourseItem }) {
       return { text, color: isHighlightColor(raw) ? raw : DEFAULT_HIGHLIGHT_COLOR };
     });
   }, [lessonHighlights, lessonHighlightColors]);
+  const lessonAnnotations = selectedLesson?.annotations;
+  const annotationEntries = useMemo<readonly AnnotationMark[]>(() => {
+    if (!lessonAnnotations || lessonAnnotations.length === 0) return EMPTY_ANNOTATIONS;
+    let number = 0;
+    return lessonAnnotations.map((entry) => {
+      const note = entry.note.trim();
+      if (note) number += 1;
+      return { text: entry.text, note, number: note ? number : null };
+    });
+  }, [lessonAnnotations]);
 
   useEffect(() => {
     try {
@@ -268,6 +289,7 @@ export function CourseView({ item }: { item: CourseItem }) {
 
   const selectLesson = (lessonId: string) => {
     setSelectedLessonId(lessonId);
+    setAnnotationDraft(null);
     dismissSelection();
     if (mobileOutlineRef.current) mobileOutlineRef.current.open = false;
     window.setTimeout(() => scrollElementIntoView(articleRef.current, 'start'), 0);
@@ -542,6 +564,42 @@ export function CourseView({ item }: { item: CourseItem }) {
     clearSelection();
   };
 
+  const applyAnnotation = (lessonId: string, text: string, note: string | null) => {
+    updateItem(
+      item.id,
+      (current) => {
+        if (current.type !== 'course') return current;
+        return {
+          ...current,
+          modules: current.modules.map((module) => ({
+            ...module,
+            lessons: module.lessons.map((lesson) => {
+              if (lesson.id !== lessonId) return lesson;
+              const existing = lesson.annotations ?? [];
+              const index = existing.findIndex((entry) => entry.text === text);
+              let next: LessonAnnotation[];
+              if (note === null) {
+                if (index < 0) return lesson;
+                next = existing.filter((entry) => entry.text !== text);
+              } else if (index >= 0) {
+                next = existing.map((entry) =>
+                  entry.text === text ? { ...entry, note } : entry,
+                );
+              } else {
+                next = [...existing, { id: uid('annotation'), text, note }];
+              }
+              const updated: CourseLesson = { ...lesson };
+              if (next.length > 0) updated.annotations = next;
+              else delete updated.annotations;
+              return updated;
+            }),
+          })),
+        };
+      },
+      { recordHistory: true },
+    );
+  };
+
   return (
     <>
       <div
@@ -612,10 +670,11 @@ export function CourseView({ item }: { item: CourseItem }) {
 
         {/* Center: the lesson as the main article. */}
         <ReadingHighlightContext.Provider value={highlightEntries}>
-          <article
-            ref={articleRef}
-            className="reading-surface min-w-0 w-full max-w-[980px] scroll-mt-20 justify-self-center px-1 py-1 sm:px-3 lg:px-8"
-          >
+          <ReadingAnnotationContext.Provider value={annotationEntries}>
+            <article
+              ref={articleRef}
+              className="reading-surface min-w-0 w-full max-w-[980px] scroll-mt-20 justify-self-center px-1 py-1 sm:px-3 lg:px-8"
+            >
             {outlineCollapsed || canvasCollapsed ? (
               <div className="mb-4 flex select-none flex-wrap items-center gap-2">
                 {outlineCollapsed ? (
@@ -819,7 +878,8 @@ export function CourseView({ item }: { item: CourseItem }) {
                 </div>
               </LessonContent>
             )}
-          </article>
+            </article>
+          </ReadingAnnotationContext.Provider>
         </ReadingHighlightContext.Provider>
 
         {/* Right: a persistent knowledge canvas; the tree is part of the course. */}
@@ -934,10 +994,50 @@ export function CourseView({ item }: { item: CourseItem }) {
                 : DEFAULT_HIGHLIGHT_COLOR
               : null
           }
+          annotation={
+            selectedLesson.annotations?.find((entry) => entry.text === selectionAction.text) ??
+            null
+          }
           onAttachCurrent={() => addSelectedToTree('current')}
           onAttachRoot={() => addSelectedToTree('root')}
           onAsk={askSelectedText}
           onHighlight={applyHighlight}
+          onAnnotate={() => {
+            const existingAnnotation =
+              selectedLesson.annotations?.find((entry) => entry.text === selectionAction.text) ??
+              null;
+            setAnnotationDraft({
+              lessonId: selectedLesson.id,
+              text: selectionAction.text,
+              note: existingAnnotation?.note ?? '',
+              left: selectionAction.left,
+              top: selectionAction.top,
+            });
+          }}
+        />
+      ) : null}
+
+      {annotationDraft && selectedLesson.id === annotationDraft.lessonId ? (
+        <AnnotationNotePopover
+          key={`${annotationDraft.text}|${annotationDraft.left}|${annotationDraft.top}`}
+          text={annotationDraft.text}
+          initialNote={annotationDraft.note}
+          existing={Boolean(
+            selectedLesson.annotations?.some((entry) => entry.text === annotationDraft.text),
+          )}
+          left={annotationDraft.left}
+          top={annotationDraft.top}
+          onSave={(note) => {
+            applyAnnotation(annotationDraft.lessonId, annotationDraft.text, note.trim());
+            setAnnotationDraft(null);
+            clearSelection();
+          }}
+          onRemove={() => {
+            applyAnnotation(annotationDraft.lessonId, annotationDraft.text, null);
+            setAnnotationDraft(null);
+            clearSelection();
+          }}
+          onCancel={() => setAnnotationDraft(null)}
         />
       ) : null}
     </>

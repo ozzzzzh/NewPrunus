@@ -1,4 +1,4 @@
-import type { CourseItem, HighlightColor, LearningItem } from '../types';
+import type { CourseItem, HighlightColor, LearningItem, LessonAnnotation } from '../types';
 
 /**
  * Snapshot of the user-editable parts of a course: the knowledge tree and the
@@ -10,12 +10,14 @@ export interface CourseEditSnapshot {
   knowledgeTree?: CourseItem['knowledgeTree'];
   highlights: Record<string, string[]>;
   highlightColors: Record<string, Record<string, HighlightColor>>;
+  annotations: Record<string, LessonAnnotation[]>;
 }
 
 export function captureCourseEdit(item: LearningItem): CourseEditSnapshot | null {
   if (item.type !== 'course') return null;
   const highlights: Record<string, string[]> = {};
   const highlightColors: Record<string, Record<string, HighlightColor>> = {};
+  const annotations: Record<string, LessonAnnotation[]> = {};
   for (const module of item.modules) {
     for (const lesson of module.lessons) {
       if (lesson.highlights && lesson.highlights.length > 0) {
@@ -24,9 +26,12 @@ export function captureCourseEdit(item: LearningItem): CourseEditSnapshot | null
           highlightColors[lesson.id] = { ...lesson.highlightColors };
         }
       }
+      if (lesson.annotations && lesson.annotations.length > 0) {
+        annotations[lesson.id] = lesson.annotations.map((entry) => ({ ...entry }));
+      }
     }
   }
-  return { knowledgeTree: item.knowledgeTree, highlights, highlightColors };
+  return { knowledgeTree: item.knowledgeTree, highlights, highlightColors, annotations };
 }
 
 export function restoreCourseEdit(
@@ -56,7 +61,18 @@ export function restoreCourseEdit(
         }
       }
 
-      if (sameHighlights && sameColors) return lesson;
+      const currentAnnotations = lesson.annotations ?? [];
+      const savedAnnotations = snapshot.annotations?.[lesson.id] ?? [];
+      const sameAnnotations =
+        currentAnnotations.length === savedAnnotations.length &&
+        currentAnnotations.every(
+          (entry, index) =>
+            entry.id === savedAnnotations[index]?.id &&
+            entry.text === savedAnnotations[index]?.text &&
+            entry.note === savedAnnotations[index]?.note,
+        );
+
+      if (sameHighlights && sameColors && sameAnnotations) return lesson;
       changed = true;
 
       const next = { ...lesson };
@@ -69,6 +85,11 @@ export function restoreCourseEdit(
         next.highlightColors = { ...savedColors };
       } else {
         delete next.highlightColors;
+      }
+      if (savedAnnotations.length > 0) {
+        next.annotations = savedAnnotations.map((entry) => ({ ...entry }));
+      } else {
+        delete next.annotations;
       }
       return next;
     }),

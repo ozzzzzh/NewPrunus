@@ -1,5 +1,4 @@
 import { Fragment, createContext, memo, useContext, useEffect, useState } from 'react';
-import { DEFAULT_HIGHLIGHT_COLOR } from '../lib/highlightColors';
 import type { HighlightColor } from '../types';
 
 export interface HighlightMark {
@@ -7,67 +6,95 @@ export interface HighlightMark {
   color: HighlightColor;
 }
 
+export interface AnnotationMark {
+  text: string;
+  note: string;
+  /** 1-based badge number for notes; null for underline-only annotations. */
+  number: number | null;
+}
+
 export const EMPTY_HIGHLIGHTS: readonly HighlightMark[] = [];
+export const EMPTY_ANNOTATIONS: readonly AnnotationMark[] = [];
 export const ReadingHighlightContext = createContext<readonly HighlightMark[]>(EMPTY_HIGHLIGHTS);
+export const ReadingAnnotationContext = createContext<readonly AnnotationMark[]>(EMPTY_ANNOTATIONS);
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-interface HighlightMatcher {
-  phrases: string[];
-  pattern: RegExp;
-  colors: Record<string, HighlightColor>;
-}
+const PHRASE_CACHE_LIMIT = 64;
+const phraseCache = new Map<string, RegExp>();
 
-const HIGHLIGHT_CACHE_LIMIT = 64;
-const highlightCache = new Map<string, HighlightMatcher>();
-
-function highlightMatcher(highlights: readonly HighlightMark[]): HighlightMatcher | null {
-  const colors: Record<string, HighlightColor> = {};
-  for (const mark of highlights) {
-    if (mark.text.length < 2) continue;
-    if (!(mark.text in colors)) colors[mark.text] = mark.color;
-  }
-  const phrases = Object.keys(colors).sort((a, b) => b.length - a.length);
-  if (phrases.length === 0) return null;
-  const key = phrases.map((phrase) => `${colors[phrase]}:${phrase}`).join('\u0000');
-  const cached = highlightCache.get(key);
+function phrasePattern(phrases: string[]): RegExp {
+  const key = phrases.join('\u0000');
+  const cached = phraseCache.get(key);
   if (cached) return cached;
-  const entry: HighlightMatcher = {
-    phrases,
-    pattern: new RegExp(`(${phrases.map(escapeRegExp).join('|')})`, 'g'),
-    colors,
-  };
-  if (highlightCache.size >= HIGHLIGHT_CACHE_LIMIT) {
-    const oldest = highlightCache.keys().next().value;
-    if (oldest !== undefined) highlightCache.delete(oldest);
+  const pattern = new RegExp(`(${phrases.map(escapeRegExp).join('|')})`, 'g');
+  if (phraseCache.size >= PHRASE_CACHE_LIMIT) {
+    const oldest = phraseCache.keys().next().value;
+    if (oldest !== undefined) phraseCache.delete(oldest);
   }
-  highlightCache.set(key, entry);
-  return entry;
+  phraseCache.set(key, pattern);
+  return pattern;
 }
 
 function renderWithMarks(
   text: string,
   highlights: readonly HighlightMark[],
+  annotations: readonly AnnotationMark[],
   keyPrefix: number,
 ) {
-  const matcher = highlightMatcher(highlights);
-  if (!matcher || !text) return text;
-  return text.split(matcher.pattern).map((piece, index) => {
-    const color = Object.prototype.hasOwnProperty.call(matcher.colors, piece)
-      ? matcher.colors[piece]
+  if (!text) return text;
+  const colors: Record<string, HighlightColor> = {};
+  for (const mark of highlights) {
+    if (mark.text.length < 2) continue;
+    if (!(mark.text in colors)) colors[mark.text] = mark.color;
+  }
+  const annotationMap: Record<string, AnnotationMark> = {};
+  for (const mark of annotations) {
+    if (mark.text.length < 2) continue;
+    if (!(mark.text in annotationMap)) annotationMap[mark.text] = mark;
+  }
+  const phraseSet = new Set([...Object.keys(colors), ...Object.keys(annotationMap)]);
+  if (phraseSet.size === 0) return text;
+  const phrases = [...phraseSet].sort((a, b) => b.length - a.length);
+  return text.split(phrasePattern(phrases)).map((piece, index) => {
+    const color = Object.prototype.hasOwnProperty.call(colors, piece) ? colors[piece] : null;
+    const annotation = Object.prototype.hasOwnProperty.call(annotationMap, piece)
+      ? annotationMap[piece]
       : null;
-    return color ? (
+    if (!color && !annotation) {
+      return <Fragment key={`${keyPrefix}-${index}`}>{piece}</Fragment>;
+    }
+    const content = color ? (
       <mark
-        key={`${keyPrefix}-${index}`}
-        className="reader-mark"
-        data-color={color ?? DEFAULT_HIGHLIGHT_COLOR}
+        className={`reader-mark${annotation ? ' reader-annotation-mark' : ''}`}
+        data-color={color}
       >
         {piece}
       </mark>
     ) : (
-      <Fragment key={`${keyPrefix}-${index}`}>{piece}</Fragment>
+      <span className="reader-annotation">{piece}</span>
+    );
+    return (
+      <Fragment key={`${keyPrefix}-${index}`}>
+        {content}
+        {annotation?.note ? (
+          <sup className="reader-annotation-ref">
+            <span
+              className="reader-annotation-badge"
+              tabIndex={0}
+              title={annotation.note}
+              aria-label={`${annotation.number ? `${annotation.number}. ` : ''}${annotation.note}`}
+            >
+              <span className="reader-annotation-number">{annotation.number ?? '•'}</span>
+              <span role="tooltip" className="reader-annotation-tip">
+                {annotation.note}
+              </span>
+            </span>
+          </sup>
+        ) : null}
+      </Fragment>
     );
   });
 }
@@ -178,6 +205,7 @@ const TOKEN_PATTERN =
  */
 export const RichText = memo(function RichText({ text }: { text: string }) {
   const userHighlights = useContext(ReadingHighlightContext);
+  const userAnnotations = useContext(ReadingAnnotationContext);
   const parts = text.split(TOKEN_PATTERN);
 
   return (
@@ -196,28 +224,28 @@ export const RichText = memo(function RichText({ text }: { text: string }) {
         if (part.length >= 4 && part.startsWith('**') && part.endsWith('**')) {
           return (
             <strong key={index} className="font-semibold text-slate-100">
-              {renderWithMarks(part.slice(2, -2), userHighlights, index)}
+              {renderWithMarks(part.slice(2, -2), userHighlights, userAnnotations, index)}
             </strong>
           );
         }
         if (part.length >= 4 && part.startsWith('==') && part.endsWith('==')) {
           return (
             <mark key={index} className="reading-highlight">
-              {renderWithMarks(part.slice(2, -2), userHighlights, index)}
+              {renderWithMarks(part.slice(2, -2), userHighlights, userAnnotations, index)}
             </mark>
           );
         }
         if (part.length >= 6 && part.startsWith('+++') && part.endsWith('+++')) {
           return (
             <span key={index} className="reading-underline-strong">
-              {renderWithMarks(part.slice(3, -3), userHighlights, index)}
+              {renderWithMarks(part.slice(3, -3), userHighlights, userAnnotations, index)}
             </span>
           );
         }
         if (part.length >= 4 && part.startsWith('++') && part.endsWith('++')) {
           return (
             <span key={index} className="reading-underline">
-              {renderWithMarks(part.slice(2, -2), userHighlights, index)}
+              {renderWithMarks(part.slice(2, -2), userHighlights, userAnnotations, index)}
             </span>
           );
         }
@@ -226,7 +254,7 @@ export const RichText = memo(function RichText({ text }: { text: string }) {
           return <MathSpan key={index} expression={math.expression} displayMode={math.displayMode} />;
         }
         return (
-          <Fragment key={index}>{renderWithMarks(part, userHighlights, index)}</Fragment>
+          <Fragment key={index}>{renderWithMarks(part, userHighlights, userAnnotations, index)}</Fragment>
         );
       })}
     </>

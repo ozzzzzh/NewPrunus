@@ -1,10 +1,10 @@
 import { useEffect, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { CornerDownRight, Highlighter, Sparkles, Sprout, X } from 'lucide-react';
+import { CornerDownRight, Highlighter, MessageSquarePlus, Sparkles, Sprout, X } from 'lucide-react';
 import { useAppPreferences } from '../context/AppContext';
 import type { LessonSelection } from '../hooks/useLessonSelection';
 import { HIGHLIGHT_COLORS, highlightSwatch } from '../lib/highlightColors';
 import { cn } from '../lib/utils';
-import type { HighlightColor } from '../types';
+import type { HighlightColor, LessonAnnotation } from '../types';
 
 /**
  * Floating actions for the current text selection in the lesson article.
@@ -15,19 +15,24 @@ import type { HighlightColor } from '../types';
 export function LessonSelectionToolbar({
   selection,
   highlightColor,
+  annotation,
   onAttachCurrent,
   onAttachRoot,
   onAsk,
   onHighlight,
+  onAnnotate,
 }: {
   selection: LessonSelection;
   /** Colour of the selected text if it is already highlighted, otherwise null. */
   highlightColor: HighlightColor | null;
+  /** Existing annotation for the selected text, if any. */
+  annotation: LessonAnnotation | null;
   onAttachCurrent: () => void;
   onAttachRoot: () => void;
   onAsk: () => void;
   /** Applies a colour; null removes the highlight. Passing the current colour toggles it off. */
   onHighlight: (color: HighlightColor | null) => void;
+  onAnnotate: () => void;
 }) {
   const { t } = useAppPreferences();
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -105,6 +110,25 @@ export function LessonSelectionToolbar({
             aria-hidden="true"
             className="absolute bottom-1.5 right-1.5 h-2 w-2 rounded-full ring-2 ring-[var(--surface-popover)]"
             style={{ background: highlightSwatch(highlightColor) }}
+          />
+        ) : null}
+      </button>
+
+      <button
+        type="button"
+        onPointerDown={preventSelectionLoss}
+        onMouseDown={preventSelectionLoss}
+        onClick={onAnnotate}
+        aria-label={t('Annotate')}
+        title={t('Annotate')}
+        aria-haspopup="dialog"
+        className="focus-ring relative grid h-10 w-10 place-items-center rounded-lg text-slate-400 transition hover:bg-[var(--surface-hover)] hover:text-slate-100"
+      >
+        <MessageSquarePlus className="h-4 w-4" strokeWidth={1.9} />
+        {annotation ? (
+          <span
+            aria-hidden="true"
+            className="absolute bottom-1.5 right-1.5 h-2 w-2 rounded-full bg-brand-300 ring-2 ring-[var(--surface-popover)]"
           />
         ) : null}
       </button>

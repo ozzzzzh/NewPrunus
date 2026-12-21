@@ -48,6 +48,7 @@ function makeCourse(): CourseItem {
             practice: 'Practice',
             highlights: ['owned value'],
             highlightColors: { 'owned value': 'green' },
+            annotations: [{ id: 'a1', text: 'owned value', note: 'Remember drop order' }],
           },
         ],
       },
@@ -73,6 +74,10 @@ describe('course edit history', () => {
               ...before.modules[0].lessons[0],
               highlights: ['owned value', 'borrow'],
               highlightColors: { 'owned value': 'blue', borrow: 'yellow' },
+              annotations: [
+                { id: 'a1', text: 'owned value', note: 'Changed note' },
+                { id: 'a2', text: 'borrow', note: 'New note' },
+              ],
             },
           ],
         },
@@ -97,6 +102,9 @@ describe('course edit history', () => {
     expect(restored.updatedAt).toBe(before.updatedAt);
     expect(restored.modules[0].lessons[0].highlights).toEqual(['owned value']);
     expect(restored.modules[0].lessons[0].highlightColors).toEqual({ 'owned value': 'green' });
+    expect(restored.modules[0].lessons[0].annotations).toEqual([
+      { id: 'a1', text: 'owned value', note: 'Remember drop order' },
+    ]);
     expect(restored.knowledgeTree).toBe(before.knowledgeTree);
     expect(Object.keys(restored.knowledgeTree!.nodes)).toEqual(['root']);
   });
@@ -126,6 +134,7 @@ describe('course edit history', () => {
     const before = makeCourse();
     delete before.modules[0].lessons[0].highlights;
     delete before.modules[0].lessons[0].highlightColors;
+    delete before.modules[0].lessons[0].annotations;
     const snapshot = captureCourseEdit(before)!;
     const edited: CourseItem = {
       ...before,
@@ -137,6 +146,7 @@ describe('course edit history', () => {
               ...before.modules[0].lessons[0],
               highlights: ['first'],
               highlightColors: { first: 'pink' },
+              annotations: [{ id: 'a9', text: 'first', note: 'New annotation' }],
             },
           ],
         },
@@ -145,6 +155,7 @@ describe('course edit history', () => {
     const restored = restoreCourseEdit(edited, snapshot) as CourseItem;
     expect(restored.modules[0].lessons[0].highlights).toBeUndefined();
     expect(restored.modules[0].lessons[0].highlightColors).toBeUndefined();
+    expect(restored.modules[0].lessons[0].annotations).toBeUndefined();
   });
 
   it('returns the same reference when nothing differs and ignores non-course items', () => {
