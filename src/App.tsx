@@ -89,16 +89,26 @@ function RouteFallback({ t }: { t: Translator }) {
 }
 
 function Footer() {
-  const { t } = useAppPreferences();
+  const { language, t } = useAppPreferences();
   const { saveStatus, storageError } = useAppStorage();
   const statusLabel =
     storageError ?? (saveStatus === 'saving' ? t('Saving…') : t('Saved to this browser'));
+  const buildLabel = new Date(__APP_BUILD_TIME__).toLocaleString(
+    language === 'zh' ? 'zh-CN' : 'en-US',
+    { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' },
+  );
   return (
     <footer className="mt-auto border-t border-[var(--line-subtle)]">
       <div className="mx-auto flex max-w-[1600px] flex-col gap-1.5 px-4 py-7 text-xs leading-5 text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
         <p>{t('Skilltrail — turn any goal into a learning path.')}</p>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span>{t('Built with React + Tailwind CSS. Progress stays in this browser.')}</span>
+          <span
+            title={t('Built {time}', { time: buildLabel })}
+            className="rounded-md border border-[var(--line-subtle)] bg-[var(--surface-faint)] px-2 py-0.5 font-mono text-[10px] text-slate-500"
+          >
+            {t('Version {version}', { version: __APP_VERSION__ })}
+          </span>
           <span
             role="status"
             aria-live="polite"

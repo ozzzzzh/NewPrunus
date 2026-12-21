@@ -693,6 +693,8 @@ const ZH: Record<string, string> = {
   "You will be able to": "完成后你能",
   "Your background (optional)": "你的背景（可选）",
   "Your starting point": "当前基础",
+  "Version {version}": "版本 {version}",
+  "Built {time}": "构建于 {time}",
   "Text": "文本",
   "Link": "链接",
   "PDF": "PDF 文件",
