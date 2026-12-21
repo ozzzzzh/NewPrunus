@@ -1,22 +1,22 @@
-import { Fragment, createContext, memo, useContext, useEffect, useState } from 'react';
+import { Fragment, memo, useContext, useEffect, useState } from 'react';
 import type { HighlightColor } from '../types';
+import { AnnotationBubble } from './AnnotationBubble';
+import {
+  EMPTY_ANNOTATIONS,
+  EMPTY_HIGHLIGHTS,
+  ReadingAnnotationContext,
+  ReadingHighlightContext,
+  type AnnotationMark,
+  type HighlightMark,
+} from './annotationContext';
 
-export interface HighlightMark {
-  text: string;
-  color: HighlightColor;
-}
-
-export interface AnnotationMark {
-  text: string;
-  note: string;
-  /** 1-based badge number for notes; null for underline-only annotations. */
-  number: number | null;
-}
-
-export const EMPTY_HIGHLIGHTS: readonly HighlightMark[] = [];
-export const EMPTY_ANNOTATIONS: readonly AnnotationMark[] = [];
-export const ReadingHighlightContext = createContext<readonly HighlightMark[]>(EMPTY_HIGHLIGHTS);
-export const ReadingAnnotationContext = createContext<readonly AnnotationMark[]>(EMPTY_ANNOTATIONS);
+export {
+  EMPTY_ANNOTATIONS,
+  EMPTY_HIGHLIGHTS,
+  ReadingAnnotationContext,
+  ReadingHighlightContext,
+};
+export type { AnnotationMark, HighlightMark };
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -80,19 +80,11 @@ function renderWithMarks(
       <Fragment key={`${keyPrefix}-${index}`}>
         {content}
         {annotation?.note ? (
-          <sup className="reader-annotation-ref">
-            <span
-              className="reader-annotation-badge"
-              tabIndex={0}
-              title={annotation.note}
-              aria-label={`${annotation.number ? `${annotation.number}. ` : ''}${annotation.note}`}
-            >
-              <span className="reader-annotation-number">{annotation.number ?? '•'}</span>
-              <span role="tooltip" className="reader-annotation-tip">
-                {annotation.note}
-              </span>
-            </span>
-          </sup>
+          <AnnotationBubble
+            text={annotation.text}
+            note={annotation.note}
+            number={annotation.number}
+          />
         ) : null}
       </Fragment>
     );

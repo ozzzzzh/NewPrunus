@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { AnnotationNotePopover } from '../../components/AnnotationNotePopover';
 import { CourseOutline } from '../../components/CourseOutline';
+import { AnnotationRemoveContext } from '../../components/annotationContext';
 import { GenerationProgress } from '../../components/GenerationProgress';
 import { LessonContent } from '../../components/LessonContent';
 import { LessonExercises } from '../../components/LessonExercises';
@@ -237,6 +238,52 @@ export function CourseView({ item }: { item: CourseItem }) {
       return { text: entry.text, note, number: note ? number : null };
     });
   }, [lessonAnnotations]);
+
+  const applyAnnotation = useCallback(
+    (lessonId: string, text: string, note: string | null) => {
+      updateItem(
+        item.id,
+        (current) => {
+          if (current.type !== 'course') return current;
+          return {
+            ...current,
+            modules: current.modules.map((module) => ({
+              ...module,
+              lessons: module.lessons.map((lesson) => {
+                if (lesson.id !== lessonId) return lesson;
+                const existing = lesson.annotations ?? [];
+                const index = existing.findIndex((entry) => entry.text === text);
+                let next: LessonAnnotation[];
+                if (note === null) {
+                  if (index < 0) return lesson;
+                  next = existing.filter((entry) => entry.text !== text);
+                } else if (index >= 0) {
+                  next = existing.map((entry) =>
+                    entry.text === text ? { ...entry, note } : entry,
+                  );
+                } else {
+                  next = [...existing, { id: uid('annotation'), text, note }];
+                }
+                const updated: CourseLesson = { ...lesson };
+                if (next.length > 0) updated.annotations = next;
+                else delete updated.annotations;
+                return updated;
+              }),
+            })),
+          };
+        },
+        { recordHistory: true },
+      );
+    },
+    [item.id, updateItem],
+  );
+  const removeAnnotationByText = useCallback(
+    (text: string) => {
+      if (!selectedLessonId) return;
+      applyAnnotation(selectedLessonId, text, null);
+    },
+    [applyAnnotation, selectedLessonId],
+  );
 
   useEffect(() => {
     try {
@@ -564,42 +611,6 @@ export function CourseView({ item }: { item: CourseItem }) {
     clearSelection();
   };
 
-  const applyAnnotation = (lessonId: string, text: string, note: string | null) => {
-    updateItem(
-      item.id,
-      (current) => {
-        if (current.type !== 'course') return current;
-        return {
-          ...current,
-          modules: current.modules.map((module) => ({
-            ...module,
-            lessons: module.lessons.map((lesson) => {
-              if (lesson.id !== lessonId) return lesson;
-              const existing = lesson.annotations ?? [];
-              const index = existing.findIndex((entry) => entry.text === text);
-              let next: LessonAnnotation[];
-              if (note === null) {
-                if (index < 0) return lesson;
-                next = existing.filter((entry) => entry.text !== text);
-              } else if (index >= 0) {
-                next = existing.map((entry) =>
-                  entry.text === text ? { ...entry, note } : entry,
-                );
-              } else {
-                next = [...existing, { id: uid('annotation'), text, note }];
-              }
-              const updated: CourseLesson = { ...lesson };
-              if (next.length > 0) updated.annotations = next;
-              else delete updated.annotations;
-              return updated;
-            }),
-          })),
-        };
-      },
-      { recordHistory: true },
-    );
-  };
-
   return (
     <>
       <div
@@ -671,7 +682,8 @@ export function CourseView({ item }: { item: CourseItem }) {
         {/* Center: the lesson as the main article. */}
         <ReadingHighlightContext.Provider value={highlightEntries}>
           <ReadingAnnotationContext.Provider value={annotationEntries}>
-            <article
+            <AnnotationRemoveContext.Provider value={removeAnnotationByText}>
+              <article
               ref={articleRef}
               className="reading-surface min-w-0 w-full max-w-[980px] scroll-mt-20 justify-self-center px-1 py-1 sm:px-3 lg:px-8"
             >
@@ -878,7 +890,8 @@ export function CourseView({ item }: { item: CourseItem }) {
                 </div>
               </LessonContent>
             )}
-            </article>
+              </article>
+            </AnnotationRemoveContext.Provider>
           </ReadingAnnotationContext.Provider>
         </ReadingHighlightContext.Provider>
 

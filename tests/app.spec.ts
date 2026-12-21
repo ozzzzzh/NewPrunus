@@ -591,10 +591,22 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
   const annotationBadge = article.locator('.reader-annotation-badge').first();
   await expect(annotationBadge.locator('.reader-annotation-number')).toHaveText('1');
   await annotationBadge.hover();
-  await expect(article.locator('.reader-annotation-tip').first()).toBeVisible();
-  await expect(article.locator('.reader-annotation-tip').first()).toContainText(
-    'Remember the single-owner key',
-  );
+  const noteBubble = page.locator('.annotation-bubble');
+  await expect(noteBubble).toBeVisible();
+  await expect(noteBubble).toContainText('Remember the single-owner key');
+  await noteBubble.hover();
+  const bubbleBox = await noteBubble.boundingBox();
+  if (bubbleBox) {
+    const bubbleX = bubbleBox.x + bubbleBox.width / 2;
+    const bubbleY = bubbleBox.y + bubbleBox.height / 2;
+    await page.mouse.move(bubbleX, bubbleY);
+    await page.mouse.down();
+    await page.mouse.move(bubbleX - 110, bubbleY + 40, { steps: 6 });
+    await expect(noteBubble).toHaveAttribute('data-armed', 'true');
+    await page.mouse.up();
+  }
+  await expect(article.locator('.reader-annotation-badge')).toHaveCount(0);
+  await expect(article.locator('.reader-annotation', { hasText: 'Mental model' })).toHaveCount(0);
 
   await article
     .locator('p')

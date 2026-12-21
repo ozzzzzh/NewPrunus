@@ -704,6 +704,8 @@ const ZH: Record<string, string> = {
   "Save annotation": "保存标注",
   "Remove annotation": "移除标注",
   "The note appears as a superscript badge beside the text; hover to read it.": "备注会以角标显示在文字旁，悬停即可查看。",
+  "Drag away to delete": "拖走即可删除",
+  "Release to delete": "松手删除",
   "Restore collapsed nodes": "还原已收起的节点",
   "Collapse other nodes": "收起其他节点",
   "Resize node": "调整节点大小",
