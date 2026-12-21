@@ -153,7 +153,8 @@ export function CourseView({ item }: { item: CourseItem }) {
   const selectedDone = selectedLesson ? doneSet.has(selectedLesson.id) : false;
   const selectedLoaded = selectedLesson ? isLessonLoaded(selectedLesson) : false;
   const selectedHasExercises = Boolean(selectedLesson?.exercises?.length);
-  const canLazyLoad = item.packId === 'llm';
+  const canLazyLoad =
+    item.packId === 'llm' || item.packId === 'community' || Boolean(item.origin);
   const nextAfterSelected =
     selectedIndex >= 0 && selectedIndex < allLessons.length - 1
       ? allLessons[selectedIndex + 1]

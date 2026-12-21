@@ -7,8 +7,13 @@ import {
   generateWithLlm,
   getLlmStatus,
 } from './llm.mjs';
+import {
+  analyzeMaterialsWithLlm,
+  generateContractsWithLlm,
+  sanitizeMaterials,
+} from './llm-contract.mjs';
 
-const MAX_BODY_BYTES = 96 * 1024;
+const MAX_BODY_BYTES = 512 * 1024;
 const LEARNING_TYPES = new Set(['course', 'roadmap', 'guide', 'quiz']);
 
 class BodyError extends Error {
@@ -155,6 +160,8 @@ export function createLlmApiMiddleware() {
       if (
         pathname === '/api/llm/generate' ||
         pathname === '/api/llm/outline' ||
+        pathname === '/api/llm/contract' ||
+        pathname === '/api/llm/material-analysis' ||
         pathname === '/api/llm/detail' ||
         pathname === '/api/llm/exercises' ||
         pathname === '/api/llm/chat'
@@ -169,6 +176,31 @@ export function createLlmApiMiddleware() {
         const parsed = await readRequestJson(req, res);
         if (!parsed.ok) return;
         const payload = parsed.payload;
+
+        if (pathname === '/api/llm/contract') {
+          const { contracts, model } = await generateContractsWithLlm({
+            topic: payload?.topic,
+            language: typeof payload?.language === 'string' ? payload.language : 'auto',
+            hints: payload?.hints,
+          });
+          sendJson(res, 200, { contracts, engine: 'llm', model });
+          return;
+        }
+
+        if (pathname === '/api/llm/material-analysis') {
+          if (!Array.isArray(payload?.materials) || sanitizeMaterials(payload.materials).length === 0) {
+            sendError(res, 400, 'invalid_materials', 'Provide at least one readable material.');
+            return;
+          }
+          const { analysis, model } = await analyzeMaterialsWithLlm({
+            topic: payload?.topic,
+            language: typeof payload?.language === 'string' ? payload.language : 'auto',
+            contract: payload?.contract,
+            materials: payload.materials,
+          });
+          sendJson(res, 200, { analysis, engine: 'llm', model });
+          return;
+        }
 
         if (pathname === '/api/llm/detail') {
           const { detail, model } = await generateDetailWithLlm(payload);
@@ -223,7 +255,15 @@ export function createLlmApiMiddleware() {
           return;
         }
 
-        const { item, model } = await generateOutlineWithLlm({ topic, type, language, brief });
+        const { item, model } = await generateOutlineWithLlm({
+          topic,
+          type,
+          language,
+          brief,
+          contract: payload?.contract,
+          goalHints: payload?.goalHints,
+          materials: payload?.materials,
+        });
         sendJson(res, 200, { item, engine: 'llm', model });
         return;
       }

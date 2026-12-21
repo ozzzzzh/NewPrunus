@@ -4,6 +4,11 @@ import { resolveLanguage } from './llm-language.mjs';
 import { cleanString, normalizeLlmItem, normalizeOutlineItem, normalizeDetailChunk, normalizeExerciseSet } from './llm-normalize.mjs';
 import { requestChatCompletionWithGrowth, requireConfiguredConfig, validateTopicAndType, normalizeBrief, generateJsonWithRepair } from './llm-client.mjs';
 import { classifyLearningScope, collectResearch } from './research.mjs';
+import {
+  sanitizeContractContext,
+  sanitizeGoalHints,
+  sanitizeMaterials,
+} from './llm-contract.mjs';
 
 
 /**
@@ -40,10 +45,21 @@ export async function generateWithLlm({ topic, type, language = 'auto', brief })
  * metadata). Bodies are generated later, one piece at a time, by
  * generateDetailWithLlm.
  */
-export async function generateOutlineWithLlm({ topic, type, language = 'auto', brief }) {
+export async function generateOutlineWithLlm({
+  topic,
+  type,
+  language = 'auto',
+  brief,
+  contract,
+  goalHints,
+  materials,
+}) {
   const config = requireConfiguredConfig();
   const cleanTopic = validateTopicAndType(topic, type);
   const cleanBrief = normalizeBrief(brief);
+  const cleanContract = sanitizeContractContext(contract);
+  const cleanHints = sanitizeGoalHints(goalHints);
+  const cleanMaterials = sanitizeMaterials(materials);
   const scope = classifyLearningScope(cleanTopic);
   const research = config.researchEnabled
     ? await collectResearch(cleanTopic, scope, {
@@ -52,7 +68,11 @@ export async function generateOutlineWithLlm({ topic, type, language = 'auto', b
         maxSources: config.researchMaxSources,
       })
     : { scope, label: scope.label, sources: [] };
-  const messages = buildOutlineMessages(cleanTopic, type, language, research, cleanBrief);
+  const messages = buildOutlineMessages(cleanTopic, type, language, research, cleanBrief, {
+    contract: cleanContract,
+    goalHints: cleanHints,
+    materials: cleanMaterials,
+  });
   const item = await generateJsonWithRepair({
     config,
     messages,
@@ -103,12 +123,29 @@ export async function generateDetailWithLlm(input) {
       return copy;
     });
   }
-  if (request.target.kind === 'lesson' && research.sources.length > 0) {
-    detail.sources = research.sources.map((source) => ({
-      title: source.title,
-      url: source.url,
-      description: source.excerpt.slice(0, 220),
-    }));
+  const publicSources = research.sources.map((source) => ({
+    title: source.title,
+    url: source.url,
+    description: source.excerpt.slice(0, 220),
+    kind: 'public',
+  }));
+  const materialSources = [];
+  for (const material of request.materials ?? []) {
+    for (const chunk of material.chunks.slice(0, 2)) {
+      materialSources.push({
+        title: material.title,
+        ...(material.url ? { url: material.url } : {}),
+        description: chunk.text.slice(0, 220),
+        locator: chunk.locator,
+        quote: chunk.text.slice(0, 220),
+        kind: 'material',
+      });
+    }
+  }
+  if (request.target.kind === 'lesson' && materialSources.length > 0) {
+    detail.sources = [...materialSources, ...(detail.sources ?? []), ...publicSources];
+  } else if (request.target.kind === 'lesson' && publicSources.length > 0) {
+    detail.sources = [...(detail.sources ?? []), ...publicSources];
   }
   return { detail, model: config.model, research: { scope: scope.kind, sources: research.sources } };
 }

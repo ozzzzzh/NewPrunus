@@ -18,6 +18,7 @@ export function Header() {
   const navItems: NavItem[] = [
     { to: '/', label: t('Dashboard'), end: true },
     { to: '/explore', label: t('Explore') },
+    { to: '/community', label: t('Shared paths') },
     { to: '/library', label: t('Library') },
   ];
 

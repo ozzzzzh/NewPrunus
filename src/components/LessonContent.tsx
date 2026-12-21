@@ -255,34 +255,54 @@ export function LessonContent({
               {t('Sources')}
             </h3>
             <p className="text-[11px] text-slate-600">
-              {t('Public references retrieved while this lesson was generated.')}
+              {t('References used while this lesson was generated.')}
             </p>
           </div>
           <ul className="mt-3 space-y-3">
-            {lesson.sources.map((source) => {
+            {lesson.sources.map((source, index) => {
               let host = '';
-              try {
-                host = new URL(source.url).hostname.replace(/^www\./, '');
-              } catch {
-                host = '';
+              if (source.url) {
+                try {
+                  host = new URL(source.url).hostname.replace(/^www\./, '');
+                } catch {
+                  host = '';
+                }
               }
               return (
-                <li key={source.url}>
+                <li key={`${source.title}-${index}-${source.url ?? source.locator ?? ''}`}>
                   <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                    <a
-                      href={source.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="focus-ring group inline-flex items-baseline gap-1.5 text-sm font-medium text-slate-300 underline decoration-white/20 underline-offset-4 transition hover:text-white hover:decoration-white/60"
-                    >
-                      {source.title}
-                      <ExternalLink className="h-3 w-3 shrink-0" strokeWidth={1.8} />
-                    </a>
+                    {source.url ? (
+                      <a
+                        href={source.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="focus-ring group inline-flex items-baseline gap-1.5 text-sm font-medium text-slate-300 underline decoration-white/20 underline-offset-4 transition hover:text-white hover:decoration-white/60"
+                      >
+                        {source.title}
+                        <ExternalLink className="h-3 w-3 shrink-0" strokeWidth={1.8} />
+                      </a>
+                    ) : (
+                      <span className="text-sm font-medium text-slate-300">{source.title}</span>
+                    )}
+                    {source.locator ? (
+                      <span className="rounded-full border border-[var(--line)] bg-[var(--surface-faint)] px-2 py-0.5 text-[10px] font-medium text-slate-400">
+                        {source.locator}
+                      </span>
+                    ) : null}
+                    {source.kind === 'material' ? (
+                      <span className="rounded-full border border-brand-400/20 bg-brand-500/10 px-2 py-0.5 text-[10px] font-medium text-brand-200">
+                        {t('Material')}
+                      </span>
+                    ) : null}
                     {host ? (
                       <span className="text-[10px] tracking-wide text-slate-600">{host}</span>
                     ) : null}
                   </div>
-                  {source.description ? (
+                  {source.quote ? (
+                    <p className="mt-1 max-w-4xl border-l-2 border-[var(--line)] pl-2.5 text-xs leading-5 text-slate-500">
+                      “{source.quote}”
+                    </p>
+                  ) : source.description ? (
                     <p className="line-clamp-2 mt-1 max-w-4xl text-xs leading-5 text-slate-500">
                       {source.description}
                     </p>

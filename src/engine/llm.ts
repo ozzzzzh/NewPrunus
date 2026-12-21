@@ -15,11 +15,16 @@ import type {
   LessonSource,
   LessonTable,
   Level,
+  MaterialAnalysis,
+  MaterialExcerpt,
+  OutcomeContract,
+  GoalHints,
   QuizItem,
   Resource,
   RoadmapItem,
   UiLanguage,
 } from '../types';
+import { parseOutcomeContract } from '../lib/contracts';
 
 export interface LlmStatus {
   configured: boolean;
@@ -31,6 +36,17 @@ export interface LlmStatus {
 export interface LlmGeneration {
   item: LearningItem;
   model: string | null;
+}
+
+export interface OutlineGenerationContext {
+  contract?: OutcomeContract;
+  goalHints?: GoalHints;
+  materials?: MaterialExcerpt[];
+}
+
+export interface LessonGenerationContext {
+  contract?: OutcomeContract;
+  materials?: MaterialExcerpt[];
 }
 
 export class LlmClientError extends Error {
@@ -397,19 +413,149 @@ export interface TutorContext {
 }
 
 /** Generate only the outline of a learning path; details load on demand. */
+export async function generateContractsWithLlm(
+  topic: string,
+  language: UiLanguage,
+  hints: GoalHints,
+  signal?: AbortSignal,
+): Promise<{ contracts: OutcomeContract[]; model: string | null }> {
+  const response = await requestJson(
+    '/api/llm/contract',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ topic, language, hints, type: 'course' }),
+    },
+    GENERATE_TIMEOUT_MS,
+    signal,
+  );
+  if (!response.ok) throw errorFromPayload(response.data, response.status);
+  if (!isRecord(response.data) || !Array.isArray(response.data.contracts)) {
+    throw new LlmClientError('The LLM service returned an unexpected contract.', 'invalid_response', response.status);
+  }
+  const contracts = response.data.contracts
+    .map((entry) => parseOutcomeContract(entry))
+    .filter((entry): entry is OutcomeContract => Boolean(entry));
+  if (contracts.length === 0) {
+    throw new LlmClientError('The LLM service returned an unexpected contract.', 'invalid_response', response.status);
+  }
+  return {
+    contracts,
+    model: typeof response.data.model === 'string' ? response.data.model : null,
+  };
+}
+
+const EMPTY_ANALYSIS: MaterialAnalysis = {
+  objectives: [],
+  scope: [],
+  keyTerms: [],
+  assessmentPoints: [],
+  coverage: [],
+  gaps: [],
+  conflicts: [],
+};
+
+export async function analyzeMaterialsWithLlm(input: {
+  topic: string;
+  language: UiLanguage;
+  contract?: OutcomeContract;
+  materials: MaterialExcerpt[];
+}): Promise<MaterialAnalysis> {
+  const response = await requestJson(
+    '/api/llm/material-analysis',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(input),
+    },
+    GENERATE_TIMEOUT_MS,
+  );
+  if (!response.ok) throw errorFromPayload(response.data, response.status);
+  const raw = isRecord(response.data) && isRecord(response.data.analysis) ? response.data.analysis : null;
+  if (!raw) return EMPTY_ANALYSIS;
+  const list = (value: unknown) =>
+    Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
+  const coverage = Array.isArray(raw.coverage)
+    ? raw.coverage
+        .filter(isRecord)
+        .map((entry) => {
+          const covered: 'yes' | 'partial' | 'no' =
+            entry.covered === 'yes' || entry.covered === 'partial' || entry.covered === 'no'
+              ? entry.covered
+              : 'no';
+          return {
+            criterionId: typeof entry.criterionId === 'string' ? entry.criterionId : '',
+            criterion: typeof entry.criterion === 'string' ? entry.criterion : '',
+            covered,
+            ...(typeof entry.evidence === 'string' && entry.evidence ? { evidence: entry.evidence } : {}),
+          };
+        })
+        .filter((entry) => entry.criterionId)
+    : [];
+  return {
+    objectives: list(raw.objectives),
+    scope: list(raw.scope),
+    keyTerms: list(raw.keyTerms),
+    assessmentPoints: list(raw.assessmentPoints),
+    coverage,
+    gaps: list(raw.gaps),
+    conflicts: list(raw.conflicts),
+  };
+}
+
+export async function extractUrlMaterial(
+  url: string,
+): Promise<{ title: string; url: string; text: string }> {
+  const response = await requestJson(
+    '/api/materials/url',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ url }),
+    },
+    30_000,
+  );
+  if (!response.ok) throw errorFromPayload(response.data, response.status);
+  if (
+    !isRecord(response.data) ||
+    typeof response.data.text !== 'string' ||
+    !response.data.text.trim()
+  ) {
+    throw new LlmClientError('Could not read that web page.', 'invalid_materials', response.status);
+  }
+  return {
+    title: typeof response.data.title === 'string' && response.data.title.trim()
+      ? response.data.title.trim().slice(0, 200)
+      : new URL(url).hostname,
+    url: typeof response.data.url === 'string' ? response.data.url : url,
+    text: response.data.text,
+  };
+}
+
 export async function generateOutlineWithLlm(
   topic: string,
   type: LearningType,
   language: UiLanguage,
   signal?: AbortSignal,
   brief?: LearningBrief,
+  context?: OutlineGenerationContext,
 ): Promise<LlmGeneration> {
   const response = await requestJson(
     '/api/llm/outline',
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ topic, type, language, ...(brief ? { brief } : {}) }),
+      body: JSON.stringify({
+        topic,
+        type,
+        language,
+        ...(brief ? { brief } : {}),
+        ...(context?.contract ? { contract: context.contract } : {}),
+        ...(context?.goalHints && Object.keys(context.goalHints).length > 0
+          ? { goalHints: context.goalHints }
+          : {}),
+        ...(context?.materials?.length ? { materials: context.materials } : {}),
+      }),
     },
     GENERATE_TIMEOUT_MS,
     signal,
@@ -577,16 +723,28 @@ export function parseLessonDetail(value: unknown): LessonDetail {
   const sources: LessonSource[] = [];
   if (Array.isArray(value.sources)) {
     for (const entry of value.sources) {
-      if (!isRecord(entry) || typeof entry.title !== 'string' || typeof entry.url !== 'string') continue;
-      try {
-        const url = new URL(entry.url);
-        if (url.protocol !== 'http:' && url.protocol !== 'https:') continue;
-      } catch {
-        continue;
+      if (!isRecord(entry)) continue;
+      const title = typeof entry.title === 'string' ? entry.title.trim() : '';
+      let url: string | undefined;
+      if (typeof entry.url === 'string' && entry.url.trim()) {
+        try {
+          const parsed = new URL(entry.url);
+          if (parsed.protocol === 'http:' || parsed.protocol === 'https:') url = entry.url;
+        } catch {
+          url = undefined;
+        }
       }
+      const kind =
+        entry.kind === 'material' || entry.kind === 'public' || entry.kind === 'ai'
+          ? entry.kind
+          : undefined;
+      if (!title && !url) continue;
       sources.push({
-        title: entry.title || entry.url,
-        url: entry.url,
+        title: title || url || 'Source',
+        ...(url ? { url } : {}),
+        ...(typeof entry.locator === 'string' && entry.locator ? { locator: entry.locator } : {}),
+        ...(typeof entry.quote === 'string' && entry.quote ? { quote: entry.quote } : {}),
+        ...(kind ? { kind } : {}),
         ...(typeof entry.description === 'string' && entry.description
           ? { description: entry.description }
           : {}),
@@ -694,6 +852,7 @@ export async function generateLessonDetail(
   lessonIndex: number,
   language: UiLanguage,
   signal?: AbortSignal,
+  context?: LessonGenerationContext,
 ): Promise<LessonDetail> {
   const module = item.modules[moduleIndex];
   const lesson = module?.lessons[lessonIndex];
@@ -708,6 +867,10 @@ export async function generateLessonDetail(
       language,
       level: item.level,
       ...(item.brief ? { brief: item.brief } : {}),
+      ...(context?.contract ?? item.outcomeContract
+        ? { contract: context?.contract ?? item.outcomeContract }
+        : {}),
+      ...(context?.materials?.length ? { materials: context.materials } : {}),
       target: {
         kind: 'lesson',
         moduleIndex,

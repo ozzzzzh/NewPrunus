@@ -83,8 +83,174 @@ export interface LessonSection {
 
 export interface LessonSource {
   title: string;
-  url: string;
+  url?: string;
   description?: string;
+  /** Where the cited passage sits inside the material (page, section, URL…). */
+  locator?: string;
+  /** Short supporting excerpt from a learner-provided material. */
+  quote?: string;
+  kind?: 'material' | 'public' | 'ai';
+}
+
+/* --------------------------- Goals & contracts ---------------------------- */
+
+export type GoalKind = 'skill' | 'knowledge' | 'credential' | 'project';
+
+export interface GoalHints {
+  goalKind?: GoalKind;
+  currentLevel?: 'new' | 'some' | 'confident';
+  weeklyMinutes?: number;
+  deadline?: string;
+}
+
+export interface OutcomeCriterion {
+  id: string;
+  text: string;
+  evidence: string;
+}
+
+export interface Capstone {
+  title: string;
+  description: string;
+  deliverables: string[];
+  criteria: string[];
+}
+
+export interface OutcomeContract {
+  id: string;
+  version: 1;
+  intensity: 'minimal' | 'standard';
+  goalKind: GoalKind;
+  outcomeStatement: string;
+  deliverables: string[];
+  criteria: OutcomeCriterion[];
+  excluded: string[];
+  assumptions: string[];
+  capstone: Capstone;
+  estimatedMinutes: number;
+  engine: 'llm' | 'local';
+}
+
+/* ------------------------------- Materials -------------------------------- */
+
+export type MaterialKind = 'text' | 'url' | 'pdf';
+
+export interface MaterialChunk {
+  id: string;
+  /** Human-readable position inside the original material (page/section). */
+  locator: string;
+  text: string;
+}
+
+export interface MaterialSummary {
+  id: string;
+  kind: MaterialKind;
+  title: string;
+  sourceUrl?: string;
+  chars: number;
+  pages?: number;
+}
+
+export interface MaterialDoc extends MaterialSummary {
+  chunks: MaterialChunk[];
+}
+
+export interface MaterialExcerpt {
+  id: string;
+  title: string;
+  url?: string;
+  kind: MaterialKind;
+  chunks: MaterialChunk[];
+}
+
+export interface MaterialCoverage {
+  criterionId: string;
+  criterion: string;
+  covered: 'yes' | 'partial' | 'no';
+  evidence?: string;
+}
+
+export interface MaterialAnalysis {
+  objectives: string[];
+  scope: string[];
+  keyTerms: string[];
+  assessmentPoints: string[];
+  coverage: MaterialCoverage[];
+  gaps: string[];
+  conflicts: string[];
+}
+
+/* ------------------------------- Community -------------------------------- */
+
+export interface CommunityMeta {
+  id: string;
+  version: number;
+  publishedAt: string;
+  authorName?: string;
+}
+
+export interface CourseOrigin {
+  communityId: string;
+  version: number;
+  authorName?: string;
+  reusedAt: string;
+}
+
+export interface SharedPathSummary {
+  id: string;
+  version: number;
+  title: string;
+  description: string;
+  topic: string;
+  level: Level;
+  estimatedMinutes: number;
+  tags: string[];
+  language: UiLanguage;
+  category: Category;
+  authorName?: string;
+  outcomeStatement: string;
+  modulesCount: number;
+  lessonsCount: number;
+  sourcesCount: number;
+  materialTitles: string[];
+  createdAt: string;
+  updatedAt: string;
+  reuseCount: number;
+  feedbackCount: number;
+  completionCount: number;
+  capstonePassRate: number | null;
+}
+
+export interface SharedPath extends SharedPathSummary {
+  contract: OutcomeContract;
+  modules: CourseModule[];
+  feedback: PathFeedbackSummary;
+}
+
+export type FeedbackDifficulty = 'too-easy' | 'matched' | 'too-hard';
+export type FeedbackTime = 'shorter' | 'matched' | 'longer';
+export type FeedbackCapstone = 'passed' | 'failed' | 'not-yet';
+
+export interface PathFeedbackInput {
+  version: number;
+  reused: boolean;
+  completed: boolean;
+  difficulty: FeedbackDifficulty;
+  time: FeedbackTime;
+  clarity: number;
+  capstone: FeedbackCapstone;
+  background?: string;
+  comment?: string;
+}
+
+export interface PathFeedbackSummary {
+  count: number;
+  completedCount: number;
+  difficulty: Record<FeedbackDifficulty, number>;
+  time: Record<FeedbackTime, number>;
+  capstone: Record<FeedbackCapstone, number>;
+  clarityAvg: number | null;
+  recent: Array<PathFeedbackInput & { createdAt: string }>;
 }
 
 /** Highlighter colour for user-created marks in the lesson reader. */
@@ -173,6 +339,11 @@ export interface CourseItem extends BaseLearningItem {
   modules: CourseModule[];
   progress: CourseProgress;
   knowledgeTree?: KnowledgeTree;
+  goalHints?: GoalHints;
+  outcomeContract?: OutcomeContract;
+  materials?: MaterialSummary[];
+  community?: CommunityMeta;
+  origin?: CourseOrigin;
 }
 
 /* --------------------------------- Roadmap -------------------------------- */

@@ -25,6 +25,12 @@ const Library = lazy(() =>
   import('./pages/Library').then((module) => ({ default: module.Library })),
 );
 const Learn = lazy(() => import('./pages/Learn').then((module) => ({ default: module.Learn })));
+const Community = lazy(() =>
+  import('./pages/Community').then((module) => ({ default: module.Community })),
+);
+const CommunityPath = lazy(() =>
+  import('./pages/Community').then((module) => ({ default: module.CommunityPath })),
+);
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -134,6 +140,8 @@ function AppShell() {
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/explore" element={<Explore />} />
+            <Route path="/community" element={<Community />} />
+            <Route path="/community/:id" element={<CommunityPath />} />
             <Route path="/library" element={<Library />} />
             <Route path="/learn/:id" element={<Learn />} />
             <Route path="*" element={<NotFound />} />

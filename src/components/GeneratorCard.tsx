@@ -6,13 +6,26 @@ import { generateLocalLearningItem } from '../engine/local';
 import { GenerationProgress } from './GenerationProgress';
 import {
   describeLlmError,
+  generateContractsWithLlm,
   generateOutlineWithLlm,
   refreshLlmStatus,
   type LlmStatus,
 } from '../engine/llm';
+import { buildLocalContracts } from '../engine/localContract';
 import { cn } from '../lib/utils';
 import { TYPE_META } from '../lib/visuals';
-import type { LearningBrief, LearningItem, LearningType, UiLanguage } from '../types';
+import { toMaterialExcerpts } from '../lib/materials';
+import { ContractReview } from './ContractReview';
+import type {
+  GoalHints,
+  LearningBrief,
+  LearningItem,
+  LearningType,
+  MaterialDoc,
+  MaterialSummary,
+  OutcomeContract,
+  UiLanguage,
+} from '../types';
 
 const TYPES: LearningType[] = ['course', 'quiz'];
 
@@ -131,6 +144,13 @@ export function GeneratorCard() {
   const [llmStatus, setLlmStatus] = useState<LlmStatus | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [brief, setBrief] = useState<LearningBrief>({});
+  const [hints, setHints] = useState<GoalHints>({});
+  const [contractStep, setContractStep] = useState(false);
+  const [contracts, setContracts] = useState<OutcomeContract[]>([]);
+  const [contractIndex, setContractIndex] = useState(0);
+  const [contractLoading, setContractLoading] = useState(false);
+  const [contractError, setContractError] = useState<string | null>(null);
+  const [materials, setMaterials] = useState<MaterialDoc[]>([]);
 
   const typeName = t(TYPE_META[type].label);
   const loadingSteps = usingLlm
@@ -205,19 +225,36 @@ export function GeneratorCard() {
   };
 
   const changeType = (next: LearningType) => {
-    if (loading || next === type) return;
+    if (loading || contractLoading || next === type) return;
     setType(next);
     setConfirming(false);
     setBrief({});
+    setHints({});
+    setContractStep(false);
+    setContracts([]);
+    setContractError(null);
+    setMaterials([]);
     setError(null);
     setPhase(0);
   };
 
+  const setHintPatch = (patch: Partial<GoalHints>) => {
+    setHints((current) => {
+      const next = { ...current, ...patch };
+      if (patch.currentLevel === undefined) delete next.currentLevel;
+      if (patch.weeklyMinutes === undefined) delete next.weeklyMinutes;
+      return next;
+    });
+  };
+
   const applySuggestion = (suggestion: string) => {
-    if (loading) return;
+    if (loading || contractLoading) return;
     setTopic(suggestion);
     setConfirming(false);
     setBrief({});
+    setContractStep(false);
+    setContracts([]);
+    setContractError(null);
     setError(null);
     inputRef.current?.focus();
   };
@@ -232,8 +269,10 @@ export function GeneratorCard() {
     value: string,
     status: LlmStatus | null,
     briefToSend?: LearningBrief,
+    context?: { contract?: OutcomeContract; hints?: GoalHints; materialDocs?: MaterialDoc[] },
   ) => {
     setConfirming(false);
+    setContractError(null);
     setError(null);
     setPhase(0);
     setUsingLlm(status?.configured === true);
@@ -247,6 +286,17 @@ export function GeneratorCard() {
     let item: LearningItem | null = null;
     let usedLlm = false;
     let fallbackMessage: string | null = null;
+    const materialExcerpts =
+      context?.materialDocs && context.materialDocs.length > 0
+        ? toMaterialExcerpts(
+            context.materialDocs,
+            [
+              value,
+              context.contract?.outcomeStatement ?? '',
+              ...(context.contract?.criteria ?? []).map((criterion) => criterion.text),
+            ].join(' '),
+          )
+        : undefined;
 
     if (useLlm) {
       const interval = window.setInterval(() => {
@@ -262,6 +312,13 @@ export function GeneratorCard() {
           language,
           controller.signal,
           briefToSend,
+          context
+            ? {
+                contract: context.contract,
+                goalHints: context.hints,
+                materials: materialExcerpts,
+              }
+            : undefined,
         );
         if (controller.signal.aborted) return;
         item = result.item;
@@ -312,6 +369,23 @@ export function GeneratorCard() {
       return;
     }
 
+    if (context?.contract && item.type === 'course') {
+      const materialSummaries: MaterialSummary[] = (context.materialDocs ?? []).map((material) => ({
+        id: material.id,
+        kind: material.kind,
+        title: material.title,
+        chars: material.chars,
+        ...(material.sourceUrl ? { sourceUrl: material.sourceUrl } : {}),
+        ...(material.pages ? { pages: material.pages } : {}),
+      }));
+      item = {
+        ...item,
+        outcomeContract: context.contract,
+        ...(context.hints && Object.keys(context.hints).length > 0 ? { goalHints: context.hints } : {}),
+        ...(materialSummaries.length > 0 ? { materials: materialSummaries } : {}),
+      };
+    }
+
     requestRef.current = null;
     addItem(item);
 
@@ -345,9 +419,52 @@ export function GeneratorCard() {
     await runGeneration(value, llmStatus ?? LOCAL_STATUS, localizedBrief);
   };
 
+  const startContractStep = async (value: string, status: LlmStatus | null) => {
+    if (contractLoading || loading) return;
+    setConfirming(false);
+    setError(null);
+    setContractError(null);
+    setContractLoading(true);
+    let drafts: OutcomeContract[] = [];
+    try {
+      if (status?.configured) {
+        try {
+          const result = await generateContractsWithLlm(value, language, hints);
+          drafts = result.contracts;
+        } catch (caught) {
+          notify(
+            t('LLM fallback: {reason}. Local engine used.', {
+              reason: describeLlmError(caught, language).replace(/[.。]$/, ''),
+            }),
+          );
+        }
+      }
+      if (drafts.length === 0) drafts = buildLocalContracts(value, language, hints);
+      setContracts(drafts);
+      setContractIndex(0);
+      setContractStep(true);
+    } catch (caught) {
+      setContractError(describeLlmError(caught, language));
+    } finally {
+      setContractLoading(false);
+    }
+  };
+
+  const confirmContract = async () => {
+    if (loading || contractLoading) return;
+    const value = topic.trim();
+    const contract = contracts[contractIndex];
+    if (!value || !contract) return;
+    await runGeneration(value, llmStatus ?? LOCAL_STATUS, undefined, {
+      contract,
+      hints,
+      materialDocs: materials,
+    });
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (loading) return;
+    if (loading || contractLoading || contractStep) return;
     if (confirming) {
       await confirmGeneration();
       return;
@@ -366,24 +483,23 @@ export function GeneratorCard() {
     }
 
     setError(null);
-    const controller = new AbortController();
-    requestRef.current?.abort();
-    requestRef.current = controller;
+    setContractError(null);
 
-    // Check the engine at the moment of generation. With an external LLM we
-    // confirm audience, outcome and time budget before any model call is made.
+    // Check the engine at the moment of generation.
     let freshStatus: LlmStatus | null = llmStatus;
     try {
       freshStatus = await refreshLlmStatus(true);
-      if (controller.signal.aborted) return;
       setLlmStatus(freshStatus);
     } catch {
-      if (controller.signal.aborted) return;
       freshStatus = freshStatus ?? LOCAL_STATUS;
     }
 
+    if (type === 'course') {
+      await startContractStep(value, freshStatus ?? LOCAL_STATUS);
+      return;
+    }
+
     if (freshStatus?.configured) {
-      requestRef.current = null;
       setBrief(defaultBriefFor());
       setConfirming(true);
       return;
@@ -418,9 +534,13 @@ export function GeneratorCard() {
                 setConfirming(false);
                 setBrief({});
               }
+              if (contractStep) {
+                setContractStep(false);
+                setContracts([]);
+              }
               if (error) setError(null);
             }}
-            disabled={loading}
+            disabled={loading || contractLoading || contractStep}
             maxLength={140}
             placeholder={PLACEHOLDERS[language][type]}
             autoComplete="off"
@@ -445,6 +565,75 @@ export function GeneratorCard() {
           ) : null}
         </div>
 
+        {type === 'course' && !confirming && !contractStep ? (
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-slate-500">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span>{t('Your starting point')}</span>
+              {(
+                [
+                  ['new', 'Starting from scratch'],
+                  ['some', 'Some exposure'],
+                  ['confident', 'Confident with basics'],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={hints.currentLevel === value}
+                  disabled={loading || contractLoading}
+                  onClick={() =>
+                    setHintPatch({ currentLevel: hints.currentLevel === value ? undefined : value })
+                  }
+                  className={cn(
+                    'focus-ring rounded-full border px-2.5 py-1 transition disabled:opacity-50',
+                    hints.currentLevel === value
+                      ? 'border-brand-400/40 bg-brand-500/10 text-brand-200'
+                      : 'border-[var(--line-subtle)] bg-[var(--surface-faint)] text-slate-400 hover:text-slate-200',
+                  )}
+                >
+                  {t(label)}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span>{t('Time per week')}</span>
+              {(
+                [
+                  [90, '< 2h'],
+                  [240, '3–5h'],
+                  [480, '6–10h'],
+                ] as const
+              ).map(([minutes, label]) => (
+                <button
+                  key={minutes}
+                  type="button"
+                  aria-pressed={hints.weeklyMinutes === minutes}
+                  disabled={loading || contractLoading}
+                  onClick={() =>
+                    setHintPatch({ weeklyMinutes: hints.weeklyMinutes === minutes ? undefined : minutes })
+                  }
+                  className={cn(
+                    'focus-ring rounded-full border px-2.5 py-1 transition disabled:opacity-50',
+                    hints.weeklyMinutes === minutes
+                      ? 'border-brand-400/40 bg-brand-500/10 text-brand-200'
+                      : 'border-[var(--line-subtle)] bg-[var(--surface-faint)] text-slate-400 hover:text-slate-200',
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <span className="hidden text-slate-600 sm:inline">{t('Optional — helps draft the plan')}</span>
+          </div>
+        ) : null}
+
+        {contractLoading ? (
+          <p className="mt-3 flex items-center gap-2 text-xs text-slate-500" role="status">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            {t('Drafting your learning contract…')}
+          </p>
+        ) : null}
+
         <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <div
             role="tablist"
@@ -465,7 +654,7 @@ export function GeneratorCard() {
                   aria-selected={active}
                   aria-controls="generator-panel"
                   tabIndex={active ? 0 : -1}
-                  disabled={loading}
+                  disabled={loading || contractLoading || contractStep}
                   onClick={() => changeType(entry)}
                   className={cn(
                     'focus-ring flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-[13px] font-medium transition disabled:opacity-60 sm:px-3.5 sm:py-2.5',
@@ -481,20 +670,26 @@ export function GeneratorCard() {
             })}
           </div>
 
-          {!confirming ? (
+          {!confirming && !contractStep ? (
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || contractLoading}
               aria-live="polite"
               className="btn-primary focus-ring relative flex h-12 w-full items-center justify-center gap-2.5 overflow-hidden rounded-xl text-base font-semibold text-white sm:ml-auto sm:w-auto sm:min-w-[200px] sm:px-6 sm:text-[15px]"
             >
-              {loading ? (
+              {loading || contractLoading ? (
                 <Loader2 className="relative h-5 w-5 animate-spin" />
               ) : (
                 <Sparkles className="relative h-5 w-5" strokeWidth={1.9} />
               )}
               <span className="relative">
-                {loading ? `${loadingSteps[phase]}…` : t(`Generate ${type}`)}
+                {contractLoading
+                  ? t('Drafting your plan…')
+                  : loading
+                    ? `${loadingSteps[phase]}…`
+                    : type === 'course'
+                      ? t('Generate learning plan')
+                      : t(`Generate ${type}`)}
               </span>
             </button>
           ) : null}
@@ -505,7 +700,35 @@ export function GeneratorCard() {
           role="tabpanel"
           aria-labelledby={`generator-tab-${type}`}
         >
-        {confirming ? (
+        {contractStep && contracts.length > 0 ? (
+          <ContractReview
+            topic={topic.trim()}
+            language={language}
+            llmConfigured={llmStatus?.configured === true}
+            contracts={contracts}
+            selectedIndex={contractIndex}
+            draft={contracts[contractIndex]}
+            onSelectIndex={setContractIndex}
+            onChange={(next) =>
+              setContracts((current) =>
+                current.map((entry, index) => (index === contractIndex ? next : entry)),
+              )
+            }
+            onBack={() => {
+              setContractStep(false);
+              setContracts([]);
+              setContractError(null);
+              setError(null);
+            }}
+            onRegenerate={() => void startContractStep(topic.trim(), llmStatus ?? LOCAL_STATUS)}
+            regenerating={contractLoading}
+            confirming={loading}
+            onConfirm={() => void confirmContract()}
+            error={contractError ?? error}
+            materials={materials}
+            onMaterialsChange={setMaterials}
+          />
+        ) : confirming ? (
           <div className="mt-5 border-t border-[var(--line)] pt-4">
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-300">
               {t('Before generating')}

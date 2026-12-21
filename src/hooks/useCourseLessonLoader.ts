@@ -6,6 +6,8 @@ import {
   generateLessonDetail,
   generateLessonExercises,
 } from '../engine/llm';
+import { loadMaterialDocs } from '../lib/materialStore';
+import { toMaterialExcerpts } from '../lib/materials';
 import { dedupeRequest } from '../lib/requestRegistry';
 import type { CourseItem, CourseLesson } from '../types';
 
@@ -60,9 +62,28 @@ export function useCourseLessonLoader({
     const key = `detail:${currentItem.id}:${lessonId}:${contentLanguage}`;
     setDetailError((previous) => (previous?.lessonId === lessonId ? null : previous));
 
-    dedupeRequest(key, () =>
-      generateLessonDetail(currentItem, moduleIndex, lessonIndex, contentLanguage),
-    )
+    dedupeRequest(key, async () => {
+      if (!lesson) {
+        throw new LlmClientError('That lesson could not be found.', 'invalid_request', 0);
+      }
+      const materialIds = (currentItem.materials ?? []).map((material) => material.id);
+      const docs = await loadMaterialDocs(materialIds);
+      const excerpts =
+        docs.length > 0
+          ? toMaterialExcerpts(
+              docs,
+              [lesson.title, lesson.summary, ...(lesson.keyPoints ?? [])].join(' '),
+            )
+          : undefined;
+      return generateLessonDetail(
+        currentItem,
+        moduleIndex,
+        lessonIndex,
+        contentLanguage,
+        undefined,
+        { contract: currentItem.outcomeContract, materials: excerpts },
+      );
+    })
       .then((detail) => {
         updateItem(currentItem.id, (current) => {
           if (current.type !== 'course') return current;

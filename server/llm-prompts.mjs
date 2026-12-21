@@ -3,6 +3,12 @@ import { normalizeLanguage, resolveLanguage } from './llm-language.mjs';
 import { clampInt, cleanString, normalizeLevel, optionalText, textList } from './llm-normalize.mjs';
 import { formatBriefContext, normalizeBrief } from './llm-client.mjs';
 import { classifyLearningScope, formatResearchContext } from './research.mjs';
+import {
+  formatGenerationContext,
+  sanitizeContractContext,
+  sanitizeGoalHints,
+  sanitizeMaterials,
+} from './llm-contract.mjs';
 
 /* ---------------------------------- Prompt --------------------------------- */
 
@@ -365,7 +371,14 @@ function buildOutlineRequirements(type, scope, topic = '', brief = null) {
   ].join('\n');
 }
 
-export function buildOutlineMessages(topic, type, language = 'auto', research = null, brief = null) {
+export function buildOutlineMessages(
+  topic,
+  type,
+  language = 'auto',
+  research = null,
+  brief = null,
+  context = null,
+) {
   const schema = OUTLINE_SCHEMA_BY_TYPE[type];
   if (!schema) {
     throw new LlmServiceError('Unsupported learning type.', { code: 'invalid_type', status: 400 });
@@ -374,11 +387,17 @@ export function buildOutlineMessages(topic, type, language = 'auto', research = 
   const requirements = buildOutlineRequirements(type, scope, topic, brief);
   const researchContext = formatResearchContext(research);
   const briefContext = formatBriefContext(brief);
+  const generationContext = formatGenerationContext({
+    contract: context?.contract ? sanitizeContractContext(context.contract) : null,
+    goalHints: context?.goalHints ? sanitizeGoalHints(context.goalHints) : {},
+    materials: context?.materials ? sanitizeMaterials(context.materials) : [],
+  });
 
   const user = [
     `Learner's goal: """${topic}"""`,
     `Requested output type: ${type}`,
     ...(briefContext ? ['', briefContext] : []),
+    ...(generationContext ? ['', generationContext] : []),
     ...(researchContext ? ['', researchContext] : []),
     '',
     'This is an outline-only request. Return one JSON object matching this JSON shape:',
@@ -390,6 +409,12 @@ export function buildOutlineMessages(topic, type, language = 'auto', research = 
       ? [
           '',
           'Use the confirmed brief to set depth, tone and examples. Keep the outline concise: no extra sections and no long prose; when the time budget is short, choose the lower end of the requested ranges.',
+        ]
+      : []),
+    ...(generationContext
+      ? [
+          '',
+          'Follow the confirmed learning contract when present: every acceptance criterion must be prepared by the outline, excluded topics must be omitted, and any claim grounded in supplied materials must stay consistent with those materials. Do not invent sources.',
         ]
       : []),
   ].join('\n');
@@ -569,6 +594,12 @@ export function validateDetailRequest(input) {
   const language = resolveLanguage(input.language, topic);
   const level = normalizeLevel(input.level);
   const brief = normalizeBrief(input.brief);
+  const contract = sanitizeContractContext(input.contract);
+  const materials = sanitizeMaterials(input.materials);
+  const extra = {
+    ...(contract ? { contract } : {}),
+    ...(materials.length > 0 ? { materials } : {}),
+  };
 
   if (expectedKind === 'lesson') {
     const moduleIndex = inputIndex(target.moduleIndex, 'target.moduleIndex', 0, 20);
@@ -580,6 +611,7 @@ export function validateDetailRequest(input) {
       language,
       level,
       brief,
+      ...extra,
       target: {
         kind: 'lesson',
         moduleIndex,
@@ -603,6 +635,7 @@ export function validateDetailRequest(input) {
       language,
       level,
       brief,
+      ...extra,
       target: {
         kind: 'node',
         stageIndex,
@@ -626,6 +659,7 @@ export function validateDetailRequest(input) {
       language,
       level,
       brief,
+      ...extra,
       target: {
         kind: 'guide-section',
         sectionIndex,
@@ -651,6 +685,7 @@ export function validateDetailRequest(input) {
     language,
     level,
     brief,
+    ...extra,
     target: {
       kind: 'quiz-question',
       questionIndex,
@@ -674,6 +709,10 @@ export function buildDetailMessages(request, research = null) {
 
   const researchContext = formatResearchContext(research);
   const briefContext = formatBriefContext(request.brief);
+  const generationContext = formatGenerationContext({
+    contract: request.contract ?? null,
+    materials: request.materials ?? [],
+  });
   const contextLines = [
     `Learner's goal: """${topic}"""`,
     `Requested output type: ${type}`,
@@ -681,6 +720,7 @@ export function buildDetailMessages(request, research = null) {
     `Learner level: ${level}`,
     `Detail kind: ${target.kind}`,
     ...(briefContext ? ['', briefContext] : []),
+    ...(generationContext ? ['', generationContext] : []),
   ];
 
   if (target.kind === 'lesson') {

@@ -50,8 +50,10 @@ export function buildCourseTutorContext(
       : lesson.paragraphs.join('\n\n');
   const sourceLines = lesson.sources?.length
     ? [
-        'Public sources attached to this lesson:',
-        ...lesson.sources.map((source) => `- ${source.title}: ${source.url}`),
+        'Sources attached to this lesson:',
+        ...lesson.sources.map((source) =>
+          `- ${source.title}${source.url ? `: ${source.url}` : source.locator ? ` (${source.locator})` : ''}`,
+        ),
       ].join('\n')
     : '';
   return {

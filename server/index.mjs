@@ -3,6 +3,8 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createLlmApiMiddleware } from './llm-api.mjs';
+import { createCommunityApiMiddleware } from './community-api.mjs';
+import { createMaterialsApiMiddleware } from './materials-api.mjs';
 import { getLlmStatus, loadEnv } from './llm.mjs';
 
 loadEnv();
@@ -14,6 +16,8 @@ const host = process.env.HOST || '127.0.0.1';
 
 const app = express();
 app.disable('x-powered-by');
+app.use(createCommunityApiMiddleware());
+app.use(createMaterialsApiMiddleware());
 app.use(createLlmApiMiddleware());
 
 if (existsSync(join(distDir, 'index.html'))) {

@@ -9,9 +9,11 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { llmApiPlugin } from './server/llm-api.mjs';
+import { communityApiPlugin } from './server/community-api.mjs';
+import { materialsApiPlugin } from './server/materials-api.mjs';
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), llmApiPlugin()],
+  plugins: [react(), tailwindcss(), communityApiPlugin(), materialsApiPlugin(), llmApiPlugin()],
   server: {
     host: '127.0.0.1',
     port: 5173,

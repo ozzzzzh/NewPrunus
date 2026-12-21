@@ -6,10 +6,13 @@ import {
   Clock,
   MoreHorizontal,
   RotateCcw,
+  Share2,
   Sparkles,
   Trash2,
 } from 'lucide-react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { OutcomeContractCard } from '../components/OutcomeContractCard';
+import { SharePathDialog } from '../components/SharePathDialog';
 import { TypeBadge } from '../components/TypeBadge';
 import { useAppActions, useAppData, useAppPreferences } from '../context/AppContext';
 import { formatDate, formatDuration, getLessonCount, getQuizQuestionTotal } from '../lib/utils';
@@ -65,9 +68,9 @@ export function Learn() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { data } = useAppData();
-  const { touchItem, resetItemProgress, deleteItem } = useAppActions();
+  const { touchItem, resetItemProgress, deleteItem, updateItem } = useAppActions();
   const { language, t } = useAppPreferences();
-  const [dialog, setDialog] = useState<'reset' | 'delete' | null>(null);
+  const [dialog, setDialog] = useState<'reset' | 'delete' | 'share' | null>(null);
   const [viewVersion, setViewVersion] = useState(0);
   const [actionsOpen, setActionsOpen] = useState(false);
   const actionsRef = useRef<HTMLDivElement | null>(null);
@@ -200,6 +203,20 @@ export function Learn() {
               role="menu"
               className="absolute right-0 top-full z-30 mt-2 w-48 rounded-xl border border-[var(--line)] bg-[var(--surface-popover)] p-1.5 shadow-[var(--elev-2)]"
             >
+              {item.type === 'course' ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setActionsOpen(false);
+                    setDialog('share');
+                  }}
+                  className="focus-ring flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-300 transition hover:bg-[var(--surface-subtle)] hover:text-white"
+                >
+                  <Share2 className="h-3.5 w-3.5" strokeWidth={1.9} />
+                  {item.community ? t('Manage shared path') : t('Share this path')}
+                </button>
+              ) : null}
               <button
                 type="button"
                 role="menuitem"
@@ -261,6 +278,18 @@ export function Learn() {
             </span>
           ) : null}
         </div>
+
+        {item.type === 'course' && item.outcomeContract ? (
+          <OutcomeContractCard contract={item.outcomeContract} className="mt-4 max-w-4xl" defaultOpen={false} />
+        ) : null}
+        {item.type === 'course' && item.origin ? (
+          <p className="mt-2 text-[11px] text-slate-500">
+            {t('Reused from {author}’s shared path (v{version})', {
+              author: item.origin.authorName || t('another learner'),
+              version: item.origin.version,
+            })}
+          </p>
+        ) : null}
       </header>
 
       <div className="mt-6">
@@ -306,6 +335,36 @@ export function Learn() {
           navigate('/library');
         }}
       />
+
+      {dialog === 'share' && item.type === 'course' ? (
+        <SharePathDialog
+          item={item}
+          onClose={() => setDialog(null)}
+          onPublished={(communityId, version, authorName) => {
+            updateItem(item.id, (current) =>
+              current.type === 'course'
+                ? {
+                    ...current,
+                    community: {
+                      id: communityId,
+                      version,
+                      publishedAt: new Date().toISOString(),
+                      ...(authorName ? { authorName } : {}),
+                    },
+                  }
+                : current,
+            );
+          }}
+          onUnpublished={() => {
+            updateItem(item.id, (current) => {
+              if (current.type !== 'course') return current;
+              const copy = { ...current };
+              delete copy.community;
+              return copy;
+            });
+          }}
+        />
+      ) : null}
     </div>
   );
 }

@@ -19,7 +19,7 @@ test('validates an empty goal and fills a suggested topic', async ({ page }) => 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeVisible();
 
-  await page.getByRole('button', { name: /^Generate course$/ }).click();
+  await page.getByRole('button', { name: 'Generate learning plan' }).click();
   await expect(page.getByRole('alert')).toContainText('Tell us what you want to learn first.');
 
   const input = page.getByLabel('Learning goal');
@@ -67,7 +67,8 @@ test('generates a course, tracks progress and keeps it after reload', async ({ p
   await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeVisible();
 
   await page.getByLabel('Learning goal').fill('PostgreSQL performance tuning');
-  await page.getByRole('button', { name: /^Generate course$/ }).click();
+  await page.getByRole('button', { name: 'Generate learning plan' }).click();
+  await page.getByRole('button', { name: 'Confirm and generate' }).click();
 
   await expect(page).toHaveURL(/\/learn\/course-/);
   await expect(
@@ -146,7 +147,8 @@ test('runs a quiz, stores the best score and shows explanations', async ({ page 
 test('guest work moves into a new account and survives reload', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Learning goal').fill('Underwater basket weaving');
-  await page.getByRole('button', { name: /^Generate course$/ }).click();
+  await page.getByRole('button', { name: 'Generate learning plan' }).click();
+  await page.getByRole('button', { name: 'Confirm and generate' }).click();
   await expect(page).toHaveURL(/\/learn\/course-/);
   await expect(
     page.getByRole('heading', { level: 1, name: 'Underwater Basket Weaving' }),
@@ -486,13 +488,8 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
   await expect(page.getByText('LLM mock-tutor')).toBeVisible();
 
   await page.getByLabel('Learning goal').fill('Rust ownership');
-  await page.getByRole('button', { name: /^Generate course$/ }).click();
-  await expect(
-    page.getByRole('heading', { name: 'Who is this for, and what should it achieve?' }),
-  ).toBeVisible();
-  await page.getByLabel('Audience').selectOption({ label: 'Working professionals' });
-  await page.getByLabel('Target outcome').selectOption({ label: 'Build a project' });
-  await page.getByLabel('Time budget').selectOption({ label: '1–3 months' });
+  await page.getByRole('button', { name: 'Generate learning plan' }).click();
+  await expect(page.getByText('Review the learning contract')).toBeVisible();
   await page.getByRole('button', { name: 'Confirm and generate' }).click();
 
   await expect(page).toHaveURL(/\/learn\/course-llm-mock$/);
@@ -500,18 +497,16 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
     page.getByRole('heading', { level: 1, name: 'Rust Ownership, Clearly' }),
   ).toBeVisible();
   await expect(page.getByText(/Course generated with mock-tutor/)).toBeVisible();
-  expect(outlineRequests).toEqual([
-    {
-      topic: 'Rust ownership',
-      type: 'course',
-      language: 'en',
-      brief: {
-        audience: 'Working professionals',
-        goal: 'Build a project',
-        duration: '1–3 months',
-      },
-    },
-  ]);
+  expect(outlineRequests).toHaveLength(1);
+  expect(outlineRequests[0]).toMatchObject({
+    topic: 'Rust ownership',
+    type: 'course',
+    language: 'en',
+  });
+  expect(outlineRequests[0].contract).toMatchObject({
+    outcomeStatement: expect.any(String),
+    criteria: expect.any(Array),
+  });
 
   // The selected lesson is rendered in the main column right away, not hidden in a drawer.
   const article = page.getByRole('article');
@@ -816,7 +811,8 @@ test.describe('中文界面', () => {
     await expect(page.getByRole('button', { name: '切换语言' })).toBeVisible();
 
     await page.getByLabel('学习目标').fill('Rust 所有权');
-    await page.getByRole('button', { name: '生成课程' }).click();
+    await page.getByRole('button', { name: '生成学习方案' }).click();
+    await page.getByRole('button', { name: '确认并生成' }).click();
 
     await expect(page).toHaveURL(/\/learn\/course-/);
     await expect(page.getByRole('heading', { level: 1, name: 'Rust 所有权' })).toBeVisible();
@@ -836,7 +832,8 @@ test.describe('中文界面', () => {
   test('generates a technical ESP32 course with authored Chinese content', async ({ page }) => {
     await page.goto('/');
     await page.getByLabel('学习目标').fill('ESP32 固件开发');
-    await page.getByRole('button', { name: '生成课程' }).click();
+    await page.getByRole('button', { name: '生成学习方案' }).click();
+    await page.getByRole('button', { name: '确认并生成' }).click();
 
     await expect(page).toHaveURL(/\/learn\/course-/);
     await expect(page.getByRole('heading', { level: 1, name: 'ESP32 固件开发' })).toBeVisible();
@@ -882,7 +879,7 @@ test('falls back to local generation when the external LLM request fails', async
   await expect(page.getByText('LLM broken-model')).toBeVisible();
 
   await page.getByLabel('Learning goal').fill('Rust ownership');
-  await page.getByRole('button', { name: /^Generate course$/ }).click();
+  await page.getByRole('button', { name: 'Generate learning plan' }).click();
   await page.getByRole('button', { name: 'Confirm and generate' }).click();
 
   await expect(page).toHaveURL(/\/learn\/course-/);
@@ -1009,4 +1006,67 @@ test('loads quiz questions one at a time as the learner advances', async ({ page
   await page.reload();
   await expect(page.getByText('Best score so far:')).toContainText('100%');
   expect(detailRequests).toHaveLength(3);
+});
+
+test('reviews a contract, attaches material, shares, reuses and collects feedback', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Learning goal').fill('Rust ownership');
+  await page.getByRole('button', { name: 'Generate learning plan' }).click();
+  await expect(page.getByText('Review the learning contract')).toBeVisible();
+  await page.getByRole('tab', { name: 'Standard' }).click();
+  const outcomeInput = page.getByLabel('You will be able to');
+  await outcomeInput.fill('Build and test a small Rust CLI');
+  await page.getByRole('button', { name: 'Paste text' }).click();
+  await page
+    .getByPlaceholder('Paste notes, a syllabus, or a job description…')
+    .fill('Rust ownership means every value has one owner and is dropped when that owner goes out of scope.');
+  await page.getByRole('button', { name: 'Add material' }).click();
+  await expect(page.getByText('Pasted notes')).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm and generate' }).click();
+
+  await expect(page).toHaveURL(/\/learn\/course-/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Rust Ownership' })).toBeVisible();
+  await expect(page.getByText('Learning contract')).toBeVisible();
+  await expect(page.getByText('Build and test a small Rust CLI').first()).toBeVisible();
+
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Share this path' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Share this path' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel('Author name (optional)').fill('Ada');
+  await dialog.getByRole('checkbox').check();
+  await dialog.getByRole('button', { name: 'Publish to shared library' }).click();
+  await expect(dialog.getByText('Published as version 1')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('link', { name: 'Shared paths' })
+    .click();
+  await expect(page).toHaveURL(/\/community$/);
+  await expect(page.getByRole('heading', { name: 'Learn from paths other people finished' })).toBeVisible();
+  const pathLink = page.getByRole('link', { name: /Rust Ownership/ }).first();
+  await expect(pathLink).toBeVisible();
+  await pathLink.click();
+  await expect(page).toHaveURL(/\/community\/path-/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Rust Ownership' })).toBeVisible();
+  await page.getByRole('button', { name: 'Reuse this path' }).click();
+
+  await expect(page).toHaveURL(/\/learn\/course-/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Rust Ownership' })).toBeVisible();
+  await expect(page.getByText(/Reused from Ada/)).toBeVisible();
+
+  await page.goto('/community');
+  await page.getByRole('link', { name: /Rust Ownership/ }).first().click();
+  await expect(page).toHaveURL(/\/community\/path-/);
+  await page.getByLabel('I reused this path').check();
+  await page.getByLabel('I completed the path').check();
+  await page.getByLabel('Your background (optional)').fill('beginner, 3 hours per week');
+  await page
+    .getByLabel('What worked or what should improve (optional)')
+    .fill('Clear milestones and useful acceptance criteria');
+  await page.getByRole('button', { name: 'Submit feedback' }).click();
+  await expect(page.getByText('Thanks — your feedback helps the next learner.')).toBeVisible();
+  await expect(page.getByText(/1 responses · 1 completed/)).toBeVisible();
+  await expect(page.getByText('Clear milestones and useful acceptance criteria')).toBeVisible();
 });

@@ -1,4 +1,9 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
+
+const communityDataDir = mkdtempSync(join(tmpdir(), 'skilltrail-e2e-community-'));
 
 export default defineConfig({
   testDir: './tests',
@@ -27,6 +32,7 @@ export default defineConfig({
       LLM_BASE_URL: '',
       LLM_MODEL: '',
       LLM_JSON_MODE: 'on',
+      COMMUNITY_DATA_DIR: communityDataDir,
     },
   },
 });
