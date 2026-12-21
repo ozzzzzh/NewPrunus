@@ -314,6 +314,11 @@ export interface KnowledgeSourceAnchor {
   quote: string;
 }
 
+export interface KnowledgeNodeSize {
+  width: number;
+  height: number;
+}
+
 export interface KnowledgeNode {
   id: string;
   parentId: string | null;
@@ -325,6 +330,10 @@ export interface KnowledgeNode {
   updatedAt?: string;
   collapsed?: boolean;
   marker?: KnowledgeNodeMarker;
+  /** User-resized card dimensions (flow coordinates). */
+  size?: KnowledgeNodeSize;
+  /** Folded into a compact badge; children stay visible. */
+  compact?: boolean;
 }
 
 export interface KnowledgeTree {

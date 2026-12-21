@@ -666,6 +666,31 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
   await page.getByRole('button', { name: 'Back to full tree' }).click();
   await expect(flowNode('Explain this excerpt')).toHaveCount(1);
 
+  // Resize the source node by long-pressing its bottom-right corner handle.
+  const resizeHandle = sourceCard.getByRole('button', { name: 'Resize node' });
+  await expect(resizeHandle).toBeVisible();
+  const handleBox = await resizeHandle.boundingBox();
+  if (handleBox) {
+    const startX = handleBox.x + handleBox.width / 2;
+    const startY = handleBox.y + handleBox.height / 2;
+    await page.mouse.move(startX, startY);
+    await page.mouse.down();
+    await page.waitForTimeout(380);
+    await page.mouse.move(startX + 90, startY + 50, { steps: 4 });
+    await page.mouse.up();
+  }
+  await expect
+    .poll(() => sourceCard.evaluate((element) => parseFloat((element as HTMLElement).style.width)))
+    .toBeGreaterThan(340);
+
+  // Collapse others leaves the active node expanded and can be restored exactly.
+  await page.getByRole('button', { name: 'Collapse other nodes' }).click();
+  await expect(page.getByRole('button', { name: 'Restore collapsed nodes' })).toBeVisible();
+  await expect(page.getByRole('treeitem', { name: 'Expand node' }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Restore collapsed nodes' }).click();
+  await expect(page.getByRole('treeitem', { name: 'Expand node' })).toHaveCount(0);
+  await expect(sourceCard).toContainText('Every value has one owner. (edited)');
+
   const questionCard = flowNode('Explain this excerpt').first();
   await questionCard.getByRole('button', { name: 'More node actions' }).click();
   await questionCard.getByRole('menuitem', { name: 'Delete' }).click();

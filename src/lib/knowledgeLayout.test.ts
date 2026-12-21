@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { layoutKnowledgeTree } from './knowledgeLayout';
+import {
+  COMPACT_NODE_SIZE,
+  clampNodeSize,
+  layoutKnowledgeTree,
+  resolveNodeSize,
+} from './knowledgeLayout';
 import type { KnowledgeNode, KnowledgeTree } from '../types';
 
 function node(id: string, parentId: string | null, childrenIds: string[] = [], extra: Partial<KnowledgeNode> = {}): KnowledgeNode {
@@ -44,5 +49,31 @@ describe('layoutKnowledgeTree', () => {
     const first = layoutKnowledgeTree(tree, null);
     const second = layoutKnowledgeTree({ ...tree, activeNodeId: 'a1' }, null);
     expect(second.positions).toBe(first.positions);
+  });
+
+  it('honours manual node sizes, clamps them and uses the compact badge size', () => {
+    const tree = sampleTree();
+    tree.nodes.a.size = { width: 500, height: 300 };
+    const sized = layoutKnowledgeTree(tree, null);
+    expect(sized.positions.get('a')).toMatchObject({ width: 500, height: 300 });
+
+    expect(clampNodeSize({ width: 10, height: 10 })).toEqual({ width: 220, height: 120 });
+    expect(clampNodeSize({ width: 9999, height: 9999 })).toEqual({ width: 640, height: 640 });
+
+    const compact = layoutKnowledgeTree(
+      {
+        ...tree,
+        nodes: { ...tree.nodes, a: { ...tree.nodes.a, compact: true } },
+      },
+      null,
+    );
+    expect(compact.positions.get('a')).toMatchObject({
+      width: COMPACT_NODE_SIZE,
+      height: COMPACT_NODE_SIZE,
+    });
+    expect(resolveNodeSize({ ...tree.nodes.a, compact: true })).toEqual({
+      width: COMPACT_NODE_SIZE,
+      height: COMPACT_NODE_SIZE,
+    });
   });
 });

@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type PointerEvent as ReactPointerEvent,
   type SyntheticEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -15,6 +16,7 @@ import {
   Bot,
   ChevronDown,
   ChevronRight,
+  ChevronsDownUp,
   Highlighter,
   Italic,
   Maximize2,
@@ -31,11 +33,17 @@ import {
 import {
   Handle,
   Position,
+  useReactFlow,
   type Node,
   type NodeProps,
 } from '@xyflow/react';
 import { useAppPreferences } from '../context/AppContext';
-import type { KnowledgeNodeMarker, KnowledgeNodeRole } from '../types';
+import { clampNodeSize } from '../lib/knowledgeLayout';
+import type {
+  KnowledgeNodeMarker,
+  KnowledgeNodeRole,
+  KnowledgeNodeSize,
+} from '../types';
 import { MarkdownLite } from './MarkdownLite';
 
 export interface KnowledgeNodeData extends Record<string, unknown> {
@@ -52,6 +60,8 @@ export interface KnowledgeNodeData extends Record<string, unknown> {
   onContent: (id: string, content: string) => void;
   onDelete: (id: string) => void;
   onEditingChange: (id: string, editing: boolean) => void;
+  onResize: (id: string, size: KnowledgeNodeSize) => void;
+  onCompact: (id: string, compact: boolean) => void;
 }
 
 export type KnowledgeFlowNode = Node<KnowledgeNodeData, 'knowledge'>;
@@ -123,17 +133,31 @@ export const KnowledgeNodeCard = memo(function KnowledgeNodeCard({
   data,
 }: NodeProps<KnowledgeFlowNode>) {
   const { t } = useAppPreferences();
+  const { getZoom } = useReactFlow();
   const { node, courseId, active, hiddenChildCount } = data;
   const Icon = ROLE_ICON[node.role];
   const [editing, setEditing] = useState(false);
   const [markerOpen, setMarkerOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [selectionMenu, setSelectionMenu] = useState<{ left: number; top: number } | null>(null);
+  const [isResizing, setIsResizing] = useState(false);
+  const [liveSize, setLiveSize] = useState<KnowledgeNodeSize | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const editorRef = useRef<HTMLDivElement | null>(null);
   const lastClickRef = useRef(0);
   const skipBlurSaveRef = useRef(false);
   const editSignalRef = useRef<number | undefined>(undefined);
+  const dragStartRef = useRef<{
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    pointerId: number;
+  } | null>(null);
+  const armedRef = useRef(false);
+  const armTimerRef = useRef<number | null>(null);
+  const liveSizeRef = useRef<KnowledgeNodeSize | null>(null);
+  const RESIZE_ARM_MS = 300;
   const anchor = node.sourceAnchor;
   const sourceHref = useMemo(() => {
     if (!anchor) return '';
@@ -167,11 +191,12 @@ export const KnowledgeNodeCard = memo(function KnowledgeNodeCard({
     // Content is copied only when edit mode opens; user edits must not be reset by prop updates.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     return () => window.cancelAnimationFrame(frame);
-  }, [editing]);
+  }, [editing, node.compact]);
 
   const startEditing = () => {
     setMarkerOpen(false);
     setMoreOpen(false);
+    if (node.compact) data.onCompact(node.id, false);
     setEditing(true);
   };
 
@@ -301,14 +326,158 @@ export const KnowledgeNodeCard = memo(function KnowledgeNodeCard({
 
   const stop = (event: SyntheticEvent) => event.stopPropagation();
 
+  const clearArmTimer = () => {
+    if (armTimerRef.current !== null) {
+      window.clearTimeout(armTimerRef.current);
+      armTimerRef.current = null;
+    }
+  };
+
+  const resetResizeVisuals = () => {
+    document.body.style.userSelect = '';
+    document.body.style.cursor = '';
+    armedRef.current = false;
+    dragStartRef.current = null;
+    liveSizeRef.current = null;
+    setIsResizing(false);
+    setLiveSize(null);
+  };
+
+  const handleResizePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || editing || node.compact) return;
+    event.stopPropagation();
+    event.preventDefault();
+    const card = cardRef.current;
+    if (!card) return;
+    const handle = event.currentTarget;
+    try {
+      handle.setPointerCapture(event.pointerId);
+    } catch {
+      // Pointer capture is best-effort; drag still works while the pointer is over the handle.
+    }
+    dragStartRef.current = {
+      x: event.clientX,
+      y: event.clientY,
+      width: node.size?.width ?? card.offsetWidth,
+      height: node.size?.height ?? card.offsetHeight,
+      pointerId: event.pointerId,
+    };
+    armedRef.current = false;
+    clearArmTimer();
+    armTimerRef.current = window.setTimeout(() => {
+      armTimerRef.current = null;
+      const start = dragStartRef.current;
+      if (!start) return;
+      armedRef.current = true;
+      const initial = { width: start.width, height: start.height };
+      liveSizeRef.current = initial;
+      setLiveSize(initial);
+      setIsResizing(true);
+      document.body.style.userSelect = 'none';
+      document.body.style.cursor = 'nwse-resize';
+    }, RESIZE_ARM_MS);
+  };
+
+  const handleResizePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const start = dragStartRef.current;
+    if (!armedRef.current || !start) return;
+    event.stopPropagation();
+    const zoom = getZoom() || 1;
+    const next = clampNodeSize({
+      width: start.width + (event.clientX - start.x) / zoom,
+      height: start.height + (event.clientY - start.y) / zoom,
+    });
+    liveSizeRef.current = next;
+    setLiveSize(next);
+  };
+
+  const handleResizeEnd = () => {
+    clearArmTimer();
+    if (!armedRef.current) {
+      dragStartRef.current = null;
+      return;
+    }
+    const finalSize = liveSizeRef.current;
+    resetResizeVisuals();
+    if (finalSize) data.onResize(node.id, finalSize);
+  };
+
+  const handleResizeCancel = () => {
+    clearArmTimer();
+    if (!armedRef.current) {
+      dragStartRef.current = null;
+      return;
+    }
+    resetResizeVisuals();
+  };
+
+  useEffect(() => {
+    if (!isResizing) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') handleResizeCancel();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isResizing]);
+
+  useEffect(
+    () => () => {
+      if (armTimerRef.current !== null) window.clearTimeout(armTimerRef.current);
+      document.body.style.userSelect = '';
+      document.body.style.cursor = '';
+    },
+    [],
+  );
+
+  if (node.compact) {
+    return (
+      <div
+        ref={cardRef}
+        role="treeitem"
+        aria-selected={active}
+        aria-label={t('Expand node')}
+        title={`${t('Expand node')} · ${node.content.slice(0, 80)}`}
+        data-active={active ? 'true' : 'false'}
+        className={`relative flex h-full w-full cursor-pointer items-center justify-center rounded-full border bg-[var(--knowledge-card)] text-left shadow-[var(--elev-2)] transition hover:border-brand-300 hover:shadow-[var(--elev-3)] ${
+          active ? 'border-brand-400 ring-2 ring-brand-300/25' : 'border-[var(--node-border)]'
+        }`}
+        onClick={(event) => {
+          event.stopPropagation();
+          data.onActivate(node.id);
+          data.onCompact(node.id, false);
+        }}
+        onDoubleClick={stop}
+      >
+        <Handle type="target" position={Position.Top} className="!h-1.5 !w-1.5 !border-0 !bg-transparent" />
+        <Handle
+          type="source"
+          position={Position.Bottom}
+          className="!h-1.5 !w-1.5 !border-0 !bg-transparent"
+        />
+        <span className="text-xl leading-none" aria-hidden="true">
+          {node.marker ? MARKER_EMOJI[node.marker] : <Icon className="h-4 w-4 text-brand-200" strokeWidth={1.9} />}
+        </span>
+      </div>
+    );
+  }
+
+  const cardStyle =
+    isResizing && liveSize
+      ? { width: liveSize.width, height: liveSize.height }
+      : node.size
+        ? { width: node.size.width, height: node.size.height }
+        : undefined;
+
   return (
     <div
       ref={cardRef}
       role="treeitem"
       aria-selected={active}
       data-active={active ? 'true' : 'false'}
+      style={cardStyle}
       className={`group relative flex h-full w-full ${
-        editing ? 'cursor-text' : 'cursor-pointer'
+        isResizing ? 'cursor-nwse-resize select-none' : editing ? 'cursor-text' : 'cursor-pointer'
       } flex-col overflow-visible rounded-2xl border bg-[var(--knowledge-card)] p-4 text-left transition-[background-color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
         editing
           ? 'border-brand-500 ring-2 ring-brand-300/30 shadow-[var(--elev-2)]'
@@ -367,6 +536,15 @@ export const KnowledgeNodeCard = memo(function KnowledgeNodeCard({
               ) : (
                 <Tag className="h-4 w-4" />
               )}
+            </button>
+            <button
+              type="button"
+              title={t('Collapse node')}
+              aria-label={t('Collapse node')}
+              onClick={() => data.onCompact(node.id, true)}
+              className="focus-ring grid h-7 w-7 place-items-center rounded-md text-slate-500 transition hover:bg-brand-500/10 hover:text-brand-200"
+            >
+              <ChevronsDownUp className="h-4 w-4" />
             </button>
             <button
               type="button"
@@ -583,6 +761,28 @@ export const KnowledgeNodeCard = memo(function KnowledgeNodeCard({
             document.body,
           )
         : null}
+
+      {!editing ? (
+        <div
+          role="button"
+          tabIndex={-1}
+          aria-label={t('Resize node')}
+          title={t('Hold and drag to resize')}
+          onPointerDown={handleResizePointerDown}
+          onPointerMove={handleResizePointerMove}
+          onPointerUp={handleResizeEnd}
+          onPointerCancel={handleResizeCancel}
+          onLostPointerCapture={handleResizeCancel}
+          onClick={stop}
+          onDoubleClick={stop}
+          onContextMenu={stop}
+          className={`nodrag nopan touch-none absolute bottom-0 right-0 z-20 flex h-5 w-5 cursor-nwse-resize items-end justify-end rounded-br-2xl transition-opacity focus-visible:opacity-100 ${
+            isResizing ? 'opacity-100' : 'opacity-50 group-hover:opacity-100'
+          }`}
+        >
+          <span className="pointer-events-none block h-2.5 w-2.5 border-b-2 border-r-2 border-slate-500/60" />
+        </div>
+      ) : null}
 
       {anchor ? (
         <Link

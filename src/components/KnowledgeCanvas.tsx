@@ -2,6 +2,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Bot,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Loader2,
   Map as MapIcon,
   Plus,
@@ -30,7 +32,7 @@ import {
   type LlmStatus,
   type TutorMessage,
 } from '../engine/llm';
-import { buildKnowledgeFlow } from '../lib/knowledgeLayout';
+import { buildKnowledgeFlow, clampNodeSize } from '../lib/knowledgeLayout';
 import {
   addKnowledgeNode,
   createKnowledgeNode,
@@ -38,6 +40,7 @@ import {
   deleteKnowledgeSubtree,
   getKnowledgeDescendantIds,
   getKnowledgePath,
+  getVisibleKnowledgeIds,
   setKnowledgeActive,
   setKnowledgeCollapsed,
   setKnowledgeMarker,
@@ -50,6 +53,7 @@ import type {
   CourseLesson,
   CourseModule,
   KnowledgeNodeMarker,
+  KnowledgeNodeSize,
   KnowledgeTree,
 } from '../types';
 
@@ -117,6 +121,9 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
   const [editRequest, setEditRequest] = useState<{ nodeId: string; nonce: number } | null>(null);
   const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
   const [showMinimap, setShowMinimap] = useState(false);
+  const [collapseMemory, setCollapseMemory] = useState<{ courseId: string; ids: string[] } | null>(
+    null,
+  );
   const requestRef = useRef<AbortController | null>(null);
   const pendingAskKeyRef = useRef<string | null>(null);
   const flowRef = useRef<ReactFlowInstance<KnowledgeFlowNode, Edge> | null>(null);
@@ -237,6 +244,91 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
     [updateTree],
   );
   const handleDelete = useCallback((nodeId: string) => setPendingDelete(nodeId), []);
+  const handleResizeNode = useCallback(
+    (nodeId: string, size: KnowledgeNodeSize) => {
+      const clamped = clampNodeSize(size);
+      updateTree((current) => {
+        const node = current.nodes[nodeId];
+        if (!node || node.compact) return current;
+        return {
+          ...current,
+          nodes: { ...current.nodes, [nodeId]: { ...node, size: clamped } },
+        };
+      }, true);
+    },
+    [updateTree],
+  );
+  const handleCompact = useCallback(
+    (nodeId: string, compact: boolean) => {
+      updateTree((current) => {
+        const node = current.nodes[nodeId];
+        if (!node || Boolean(node.compact) === compact) return current;
+        if (compact && editingNodeId === nodeId) return current;
+        const nextNode = { ...node };
+        if (compact) nextNode.compact = true;
+        else delete nextNode.compact;
+        return { ...current, nodes: { ...current.nodes, [nodeId]: nextNode } };
+      }, true);
+    },
+    [editingNodeId, updateTree],
+  );
+  const canRestoreCollapse = Boolean(
+    collapseMemory && collapseMemory.courseId === course.id && collapseMemory.ids.length > 0,
+  );
+  const handleToggleCollapseOthers = useCallback(() => {
+    if (!tree) return;
+    if (collapseMemory && collapseMemory.courseId === course.id && collapseMemory.ids.length > 0) {
+      const restoreIds = new Set(collapseMemory.ids);
+      updateTree((current) => {
+        let changed = false;
+        const nodes = { ...current.nodes };
+        for (const id of restoreIds) {
+          const node = nodes[id];
+          if (node?.compact) {
+            const copy = { ...node };
+            delete copy.compact;
+            nodes[id] = copy;
+            changed = true;
+          }
+        }
+        return changed ? { ...current, nodes } : current;
+      }, true);
+      setCollapseMemory(null);
+      return;
+    }
+
+    const targetId = tree.activeNodeId;
+    const visibleIds = getVisibleKnowledgeIds(tree);
+    const toCollapse: string[] = [];
+    for (const id of visibleIds) {
+      const node = tree.nodes[id];
+      if (!node || id === targetId || id === editingNodeId || node.compact) continue;
+      toCollapse.push(id);
+    }
+    const targetCompact = Boolean(tree.nodes[targetId]?.compact);
+    if (toCollapse.length === 0 && !targetCompact) return;
+
+    updateTree((current) => {
+      let changed = false;
+      const nodes = { ...current.nodes };
+      for (const id of toCollapse) {
+        const node = nodes[id];
+        if (node && !node.compact) {
+          nodes[id] = { ...node, compact: true };
+          changed = true;
+        }
+      }
+      const targetNode = nodes[targetId];
+      if (targetNode?.compact) {
+        const copy = { ...targetNode };
+        delete copy.compact;
+        nodes[targetId] = copy;
+        changed = true;
+      }
+      return changed ? { ...current, nodes } : current;
+    }, true);
+    setCollapseMemory(toCollapse.length > 0 ? { courseId: course.id, ids: toCollapse } : null);
+  }, [collapseMemory, course.id, editingNodeId, tree, updateTree]);
 
   const askForNode = useCallback(
     async (nodeId: string, treeSnapshot: KnowledgeTree) => {
@@ -329,6 +421,8 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
               onContent: handleContent,
               onDelete: handleDelete,
               onEditingChange: handleEditingChange,
+              onResize: handleResizeNode,
+              onCompact: handleCompact,
             },
             focusPath: null,
             editRequest,
@@ -339,11 +433,13 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
       course,
       editRequest,
       handleActivate,
+      handleCompact,
       handleContent,
       handleDelete,
       handleEditingChange,
       handleFocusChain,
       handleMarker,
+      handleResizeNode,
       handleToggleCollapse,
       tree,
     ],
@@ -456,6 +552,21 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
               )}
             >
               <MapIcon className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleCollapseOthers}
+              disabled={!tree}
+              title={canRestoreCollapse ? t('Restore collapsed nodes') : t('Collapse other nodes')}
+              aria-label={canRestoreCollapse ? t('Restore collapsed nodes') : t('Collapse other nodes')}
+              aria-pressed={canRestoreCollapse}
+              className="focus-ring absolute bottom-4 right-16 z-20 grid h-11 w-11 place-items-center rounded-full border border-[var(--knowledge-border)] bg-[var(--knowledge-card)] text-slate-500 shadow-[var(--elev-2)] transition hover:border-brand-400/40 hover:text-brand-600 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {canRestoreCollapse ? (
+                <ChevronsUpDown className="h-5 w-5" />
+              ) : (
+                <ChevronsDownUp className="h-5 w-5" />
+              )}
             </button>
             <button
               type="button"
