@@ -547,6 +547,9 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
     .filter({ hasText: 'Cloning is a deliberate cost.' })
     .first()
     .evaluate((node) => {
+      node.dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', button: 0 }),
+      );
       const range = document.createRange();
       range.selectNodeContents(node);
       const selection = window.getSelection();
@@ -554,6 +557,12 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
       selection?.addRange(range);
       document.dispatchEvent(new Event('selectionchange'));
     });
+  await page.waitForTimeout(80);
+  await expect(page.getByRole('button', { name: 'Highlight' })).toHaveCount(0);
+  await page.evaluate(() => {
+    window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse', button: 0 }));
+  });
+  await expect(page.getByRole('button', { name: 'Highlight' })).toBeVisible();
   await page.getByRole('button', { name: 'Highlight' }).click();
   await page.getByRole('menuitemradio', { name: 'Blue highlight' }).click();
   await expect(article.locator('mark.reader-mark')).toContainText(
@@ -642,6 +651,9 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
     .dblclick();
   const editor = sourceCard.getByRole('textbox', { name: 'Edit node content' });
   await expect(editor).toBeVisible();
+  await expect(editor).toHaveCSS('cursor', 'text');
+  await expect(editor).toHaveClass(/nowheel/);
+  await expect(sourceCard.getByRole('treeitem')).toHaveCSS('cursor', 'text');
   await editor.fill('Every value has one owner. (edited)');
   await editor.press('Control+Enter');
   await expect(sourceCard).toContainText('Every value has one owner. (edited)');

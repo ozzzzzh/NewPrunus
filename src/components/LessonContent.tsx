@@ -3,6 +3,7 @@ import { ExternalLink, Target } from 'lucide-react';
 import { useAppPreferences } from '../context/AppContext';
 import { cn } from '../lib/utils';
 import type { CourseLesson } from '../types';
+import { MarkdownBlocks, hasBlockMarkdown } from './MarkdownBlocks';
 import { RichText } from './RichText';
 
 /**
@@ -39,16 +40,27 @@ export function LessonContent({
                 </h3>
               </div>
               <div className="mt-4 space-y-5 text-[16px] leading-8 text-slate-300 sm:text-[16.5px]">
-                {section.paragraphs.map((paragraph, paragraphIndex) => (
-                  <p
-                    key={paragraphIndex}
-                    data-source-section={index}
-                    data-source-kind="paragraph"
-                    data-source-index={paragraphIndex}
-                  >
-                    <RichText text={paragraph} />
-                  </p>
-                ))}
+                {section.paragraphs.map((paragraph, paragraphIndex) =>
+                  hasBlockMarkdown(paragraph) ? (
+                    <div
+                      key={paragraphIndex}
+                      data-source-section={index}
+                      data-source-kind="paragraph"
+                      data-source-index={paragraphIndex}
+                    >
+                      <MarkdownBlocks text={paragraph} tone="lesson" />
+                    </div>
+                  ) : (
+                    <p
+                      key={paragraphIndex}
+                      data-source-section={index}
+                      data-source-kind="paragraph"
+                      data-source-index={paragraphIndex}
+                    >
+                      <RichText text={paragraph} />
+                    </p>
+                  ),
+                )}
               </div>
               {section.steps && section.steps.length > 0 ? (
                 <ol className="mt-5 space-y-3">
@@ -63,9 +75,13 @@ export function LessonContent({
                       <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border border-[var(--line)] text-[11px] font-semibold text-slate-300">
                         {stepIndex + 1}
                       </span>
-                      <span className="min-w-0">
-                        <RichText text={step} />
-                      </span>
+                      <div className="min-w-0">
+                        {hasBlockMarkdown(step) ? (
+                          <MarkdownBlocks text={step} tone="lesson" />
+                        ) : (
+                          <RichText text={step} />
+                        )}
+                      </div>
                     </li>
                   ))}
                 </ol>
@@ -79,7 +95,11 @@ export function LessonContent({
                       data-source-kind="bullet"
                       data-source-index={bulletIndex}
                     >
-                      <RichText text={bullet} />
+                      {hasBlockMarkdown(bullet) ? (
+                        <MarkdownBlocks text={bullet} tone="lesson" />
+                      ) : (
+                        <RichText text={bullet} />
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -94,7 +114,9 @@ export function LessonContent({
                       data-source-index={termIndex}
                       className="rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] p-3.5"
                     >
-                      <dt className="text-[13px] font-semibold text-slate-100">{entry.term}</dt>
+                      <dt className="text-[13px] font-semibold text-slate-100">
+                        <RichText text={entry.term} />
+                      </dt>
                       <dd className="mt-1 text-[13px] leading-6 text-slate-400">
                         <RichText text={entry.definition} />
                       </dd>
@@ -155,9 +177,13 @@ export function LessonContent({
                   data-source-index="0"
                   className="reading-quote mt-5"
                 >
-                  <p className="text-[15.5px] leading-7 text-slate-300">
-                    <RichText text={section.quote.text} />
-                  </p>
+                  {hasBlockMarkdown(section.quote.text) ? (
+                    <MarkdownBlocks text={section.quote.text} tone="quote" />
+                  ) : (
+                    <p className="text-[15.5px] leading-7 text-slate-300">
+                      <RichText text={section.quote.text} />
+                    </p>
+                  )}
                   {section.quote.source ? (
                     <footer className="mt-2 text-[12px] text-slate-500">
                       — <RichText text={section.quote.source} />
@@ -204,9 +230,15 @@ export function LessonContent({
                   <p className="text-[13px] font-semibold text-slate-100">
                     <RichText text={section.callout.title} />
                   </p>
-                  <p className="mt-1.5 text-[14px] leading-6 text-slate-400">
-                    <RichText text={section.callout.body} />
-                  </p>
+                  {hasBlockMarkdown(section.callout.body) ? (
+                    <div className="mt-1.5 text-[14px] leading-6 text-slate-400">
+                      <MarkdownBlocks text={section.callout.body} className="space-y-2" />
+                    </div>
+                  ) : (
+                    <p className="mt-1.5 text-[14px] leading-6 text-slate-400">
+                      <RichText text={section.callout.body} />
+                    </p>
+                  )}
                 </aside>
               ) : null}
               {section.code ? (
@@ -217,7 +249,9 @@ export function LessonContent({
                   className="mt-5 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-code-2)]"
                 >
                   <div className="flex items-center justify-between gap-3 border-b border-[var(--line-subtle)] px-4 py-2.5 text-[11px] text-slate-500">
-                    <span className="font-medium text-slate-400">{section.code.label}</span>
+                    <span className="font-medium text-slate-400">
+                      <RichText text={section.code.label} />
+                    </span>
                     <span className="font-mono uppercase tracking-[0.12em]">
                       {section.code.language}
                     </span>
@@ -235,16 +269,27 @@ export function LessonContent({
           data-source-section-index={0}
           className="mt-8 space-y-5 text-[16px] leading-8 text-slate-300 sm:text-[16.5px]"
         >
-          {lesson.paragraphs.map((paragraph, index) => (
-            <p
-              key={index}
-              data-source-section={0}
-              data-source-kind="paragraph"
-              data-source-index={index}
-            >
-              <RichText text={paragraph} />
-            </p>
-          ))}
+          {lesson.paragraphs.map((paragraph, index) =>
+            hasBlockMarkdown(paragraph) ? (
+              <div
+                key={index}
+                data-source-section={0}
+                data-source-kind="paragraph"
+                data-source-index={index}
+              >
+                <MarkdownBlocks text={paragraph} tone="lesson" />
+              </div>
+            ) : (
+              <p
+                key={index}
+                data-source-section={0}
+                data-source-kind="paragraph"
+                data-source-index={index}
+              >
+                <RichText text={paragraph} />
+              </p>
+            ),
+          )}
         </div>
       )}
 
@@ -278,15 +323,17 @@ export function LessonContent({
                         rel="noreferrer"
                         className="focus-ring group inline-flex items-baseline gap-1.5 text-sm font-medium text-slate-300 underline decoration-white/20 underline-offset-4 transition hover:text-white hover:decoration-white/60"
                       >
-                        {source.title}
+                        <RichText text={source.title} />
                         <ExternalLink className="h-3 w-3 shrink-0" strokeWidth={1.8} />
                       </a>
                     ) : (
-                      <span className="text-sm font-medium text-slate-300">{source.title}</span>
+                      <span className="text-sm font-medium text-slate-300">
+                        <RichText text={source.title} />
+                      </span>
                     )}
                     {source.locator ? (
                       <span className="rounded-full border border-[var(--line)] bg-[var(--surface-faint)] px-2 py-0.5 text-[10px] font-medium text-slate-400">
-                        {source.locator}
+                        <RichText text={source.locator} />
                       </span>
                     ) : null}
                     {source.kind === 'material' ? (
@@ -300,11 +347,11 @@ export function LessonContent({
                   </div>
                   {source.quote ? (
                     <p className="mt-1 max-w-4xl border-l-2 border-[var(--line)] pl-2.5 text-xs leading-5 text-slate-500">
-                      “{source.quote}”
+                      “<RichText text={source.quote} />”
                     </p>
                   ) : source.description ? (
                     <p className="line-clamp-2 mt-1 max-w-4xl text-xs leading-5 text-slate-500">
-                      {source.description}
+                      <RichText text={source.description} />
                     </p>
                   ) : null}
                 </li>

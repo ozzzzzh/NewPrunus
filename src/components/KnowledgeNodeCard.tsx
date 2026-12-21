@@ -307,7 +307,9 @@ export const KnowledgeNodeCard = memo(function KnowledgeNodeCard({
       role="treeitem"
       aria-selected={active}
       data-active={active ? 'true' : 'false'}
-      className={`group relative flex h-full w-full cursor-pointer flex-col overflow-visible rounded-2xl border bg-[var(--knowledge-card)] p-4 text-left transition-[background-color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
+      className={`group relative flex h-full w-full ${
+        editing ? 'cursor-text' : 'cursor-pointer'
+      } flex-col overflow-visible rounded-2xl border bg-[var(--knowledge-card)] p-4 text-left transition-[background-color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
         editing
           ? 'border-brand-500 ring-2 ring-brand-300/30 shadow-[var(--elev-2)]'
           : active
@@ -483,7 +485,10 @@ export const KnowledgeNodeCard = memo(function KnowledgeNodeCard({
         </div>
       ) : null}
 
-      <div className="custom-scroll min-h-0 flex-1 overflow-y-auto">
+      <div
+        className="custom-scroll nowheel nodrag nopan min-h-0 flex-1 overflow-y-auto"
+        onWheel={(event) => event.stopPropagation()}
+      >
         {editing ? (
           <div
             key="node-editor"
@@ -517,7 +522,7 @@ export const KnowledgeNodeCard = memo(function KnowledgeNodeCard({
               const text = event.clipboardData.getData('text/plain');
               if (text) document.execCommand('insertText', false, text);
             }}
-            className="nodrag nopan min-h-full whitespace-pre-wrap rounded-xl border border-brand-400/30 bg-[var(--surface-input)] p-2.5 text-[13px] leading-6 text-slate-200 outline-none ring-2 ring-brand-500/15"
+            className="nodrag nopan nowheel min-h-full cursor-text whitespace-pre-wrap rounded-xl border border-brand-400/30 bg-[var(--surface-input)] p-2.5 text-[13px] leading-6 text-slate-200 outline-none ring-2 ring-brand-500/15"
           />
         ) : (
           <div key="node-view" className="text-[13px] leading-6 text-slate-300">

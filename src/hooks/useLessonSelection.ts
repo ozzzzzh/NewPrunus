@@ -28,6 +28,9 @@ export function useLessonSelection(
     if (!article || !lessonId) return;
 
     let frame = 0;
+    let pointerSelecting = false;
+    let shiftSelecting = false;
+    const selectionKeys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'];
 
     const dismiss = () => {
       if (frame) window.cancelAnimationFrame(frame);
@@ -84,25 +87,62 @@ export function useLessonSelection(
     };
 
     const schedule = () => {
+      // Keep the toolbar hidden while a mouse/touch drag or Shift+Arrow
+      // selection is still in progress; show it once the gesture ends.
+      if (pointerSelecting || shiftSelecting) return;
       if (!frame) frame = window.requestAnimationFrame(update);
     };
 
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      pointerSelecting = true;
+      dismiss();
+    };
+
+    const onPointerEnd = () => {
+      if (!pointerSelecting) return;
+      pointerSelecting = false;
+      schedule();
+    };
+
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') dismiss();
+      if (event.key === 'Escape') {
+        dismiss();
+        return;
+      }
+      if (event.shiftKey && selectionKeys.includes(event.key)) {
+        shiftSelecting = true;
+        dismiss();
+      }
+    };
+
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.key === 'Shift' && shiftSelecting) {
+        shiftSelecting = false;
+      }
+      if (selectionKeys.includes(event.key) || event.key === 'Shift' || (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {
+        schedule();
+      }
     };
 
     document.addEventListener('selectionchange', schedule);
     document.addEventListener('keydown', onKeyDown);
-    article.addEventListener('pointerup', schedule);
-    article.addEventListener('keyup', schedule);
+    document.addEventListener('keyup', onKeyUp);
+    article.addEventListener('pointerdown', onPointerDown);
+    article.addEventListener('pointerup', onPointerEnd);
+    window.addEventListener('pointerup', onPointerEnd);
+    window.addEventListener('pointercancel', onPointerEnd);
     window.addEventListener('resize', schedule);
     window.addEventListener('scroll', schedule, true);
 
     return () => {
       document.removeEventListener('selectionchange', schedule);
       document.removeEventListener('keydown', onKeyDown);
-      article.removeEventListener('pointerup', schedule);
-      article.removeEventListener('keyup', schedule);
+      document.removeEventListener('keyup', onKeyUp);
+      article.removeEventListener('pointerdown', onPointerDown);
+      article.removeEventListener('pointerup', onPointerEnd);
+      window.removeEventListener('pointerup', onPointerEnd);
+      window.removeEventListener('pointercancel', onPointerEnd);
       window.removeEventListener('resize', schedule);
       window.removeEventListener('scroll', schedule, true);
       if (frame) window.cancelAnimationFrame(frame);
