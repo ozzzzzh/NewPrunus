@@ -28,18 +28,33 @@ export async function sendEmail({ to, subject, text, html }) {
     return { delivered: false };
   }
   const from = (process.env.MAIL_FROM ?? '').trim();
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${process.env.RESEND_API_KEY.trim()}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ from, to, subject, text, html }),
-  });
+  const endpoint = (process.env.RESEND_API_URL ?? 'https://api.resend.com/emails').trim();
+  const replyTo = (process.env.MAIL_REPLY_TO ?? '').trim();
+  let response;
+  try {
+    response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY.trim()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from,
+        to,
+        subject,
+        text,
+        html,
+        ...(replyTo ? { reply_to: replyTo } : {}),
+      }),
+    });
+  } catch (error) {
+    console.warn(`[email] provider unreachable: ${error?.message ?? error}`);
+    return { delivered: false, error: 'unreachable' };
+  }
   if (!response.ok) {
     const body = await response.text().catch(() => '');
     console.warn(`[email] provider error HTTP ${response.status}: ${body.slice(0, 200)}`);
-    return { delivered: false };
+    return { delivered: false, error: `http_${response.status}` };
   }
   return { delivered: true };
 }

@@ -237,6 +237,79 @@ describe('account, data and subscription API', () => {
     expect(getUsageSummary(user.id).courseLimit).toBe(10);
   });
 
+  it('sends verification email, blocks login until verified, and allows resending', async () => {
+    const sentEmails = [];
+    const emailServer = createServer(async (req, res) => {
+      let raw = '';
+      for await (const chunk of req) raw += chunk;
+      sentEmails.push(JSON.parse(raw));
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ id: `email-${sentEmails.length}` }));
+    });
+    const emailPort = await listen(emailServer);
+    const previous = {
+      REQUIRE_EMAIL_VERIFICATION: process.env.REQUIRE_EMAIL_VERIFICATION,
+      RESEND_API_KEY: process.env.RESEND_API_KEY,
+      MAIL_FROM: process.env.MAIL_FROM,
+      RESEND_API_URL: process.env.RESEND_API_URL,
+    };
+    Object.assign(process.env, {
+      REQUIRE_EMAIL_VERIFICATION: '1',
+      RESEND_API_KEY: 'test-resend-key',
+      MAIL_FROM: 'Skilltrail <no-reply@example.com>',
+      RESEND_API_URL: `http://127.0.0.1:${emailPort}/emails`,
+    });
+    try {
+      const register = await request('/api/auth/register', {
+        method: 'POST',
+        body: { name: 'Verify Tester', email: 'verify@example.com', password: 'supersecret' },
+      });
+      expect(register.response.status).toBe(201);
+      expect(register.data.requiresVerification).toBe(true);
+      expect(register.data.emailSent).toBe(true);
+      expect(register.cookie).toBeNull();
+      expect(sentEmails).toHaveLength(1);
+      expect(sentEmails[0].to).toBe('verify@example.com');
+      expect(sentEmails[0].from).toContain('no-reply@example.com');
+      const link = sentEmails[0].text.match(/verify-email\?token=([^\s]+)/)?.[1];
+      expect(link).toBeTruthy();
+
+      const blocked = await request('/api/auth/login', {
+        method: 'POST',
+        body: { email: 'verify@example.com', password: 'supersecret' },
+      });
+      expect(blocked.response.status).toBe(403);
+      expect(blocked.data.error.code).toBe('email_not_verified');
+
+      const resent = await request('/api/auth/resend-verification', {
+        method: 'POST',
+        body: { email: 'verify@example.com' },
+      });
+      expect(resent.response.status).toBe(200);
+      expect(resent.data.sent).toBe(true);
+      expect(sentEmails).toHaveLength(2);
+
+      const verified = await request('/api/auth/verify-email', {
+        method: 'POST',
+        body: { token: decodeURIComponent(link) },
+      });
+      expect(verified.response.status).toBe(200);
+
+      const login = await request('/api/auth/login', {
+        method: 'POST',
+        body: { email: 'verify@example.com', password: 'supersecret' },
+      });
+      expect(login.response.status).toBe(200);
+      expect(login.cookie).toContain('st_session=');
+    } finally {
+      for (const [key, value] of Object.entries(previous)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+      await close(emailServer);
+    }
+  });
+
   it('keeps guest checkout blocked and lets the demo endpoint create a session', async () => {
     const guestCheckout = await request('/api/billing/checkout', {
       method: 'POST',

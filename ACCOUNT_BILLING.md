@@ -15,9 +15,16 @@ later move to PostgreSQL only touches these modules.
   `st_session`). In HTTPS production set `SESSION_COOKIE_SECURE=true` and
   `APP_ORIGIN=https://your.domain`.
 - Passwords use scrypt (N=16384, r=8, p=1) with per-user random salts.
-- Email: set `RESEND_API_KEY` and `MAIL_FROM` to send verification/reset links.
-  Without email configuration accounts are auto-verified and action links are
+- Email: set `RESEND_API_KEY` and `MAIL_FROM` (a sender on a domain verified in
+  Resend, e.g. `Skilltrail <no-reply@example.com>`) to send verification/reset
+  links. Without both values, accounts are auto-verified and action links are
   written to the server journal (`journalctl -u skilltrail`) for operators.
+- When `REQUIRE_EMAIL_VERIFICATION=1` and email delivery is configured,
+  registration creates an unverified account and does **not** create a session:
+  the user must open the emailed link before signing in. Login rejects
+  unverified accounts and the Auth/Billing screens can resend the verification
+  email. Set `MAIL_REPLY_TO=support@example.com` if replies should reach the
+  forwarded support mailbox.
 - Rate limiting and email verification/login protections are built into the
   account, materials and community APIs.
 

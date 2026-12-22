@@ -244,9 +244,10 @@ function canCheckout(user) {
 
 async function sendMailSafely(send) {
   try {
-    await send();
+    return await send();
   } catch (error) {
     console.warn('[account-api] email delivery failed:', error?.message ?? error);
+    return { delivered: false, error: 'exception' };
   }
 }
 
@@ -265,8 +266,8 @@ async function handleRequest(req, res, pathname) {
       password: body.password,
       emailVerified: !needsVerification,
     });
-    createSession(user.id, req, res);
     let verificationToken = null;
+    let emailSent = false;
     if (needsVerification) {
       verificationToken = createEmailToken({
         userId: user.id,
@@ -274,13 +275,17 @@ async function handleRequest(req, res, pathname) {
         kind: 'verify',
         ttlMs: 24 * 60 * 60 * 1000,
       });
-      await sendMailSafely(() =>
+      const result = await sendMailSafely(() =>
         sendVerificationEmail({ to: user.email, token: verificationToken }),
       );
+      emailSent = Boolean(result?.delivered);
+    } else {
+      createSession(user.id, req, res);
     }
     sendJson(res, 201, {
       user: publicUser(user),
       requiresVerification: needsVerification,
+      ...(needsVerification ? { emailSent } : {}),
       ...(process.env.NODE_ENV !== 'production' && verificationToken
         ? { devVerificationToken: verificationToken }
         : {}),
@@ -357,19 +362,27 @@ async function handleRequest(req, res, pathname) {
     if (method !== 'POST') throw new HttpError(405, 'method_not_allowed', 'Use POST for this endpoint.');
     if (!enforceRateLimit(req, res, 'resend-verification', 10, 60 * 60 * 1000)) return;
     enforceSameOrigin(req);
-    const user = requireUser(req);
-    if (user.email_verified) {
-      sendJson(res, 200, { ok: true });
+    const body = await readJsonBody(req);
+    const sessionUser = getSessionUser(req);
+    const user =
+      sessionUser ||
+      (typeof body.email === 'string' && body.email.trim()
+        ? findUserByEmail(normalizeEmail(body.email))
+        : null);
+    if (user && !user.email_verified) {
+      const token = createEmailToken({
+        userId: user.id,
+        email: user.email,
+        kind: 'verify',
+        ttlMs: 24 * 60 * 60 * 1000,
+      });
+      const result = await sendMailSafely(() =>
+        sendVerificationEmail({ to: user.email, token }),
+      );
+      sendJson(res, 200, { ok: true, ...(emailDeliveryConfigured() ? { sent: Boolean(result?.delivered) } : {}) });
       return;
     }
-    const token = createEmailToken({
-      userId: user.id,
-      email: user.email,
-      kind: 'verify',
-      ttlMs: 24 * 60 * 60 * 1000,
-    });
-    await sendMailSafely(() => sendVerificationEmail({ to: user.email, token }));
-    sendJson(res, 200, { ok: true });
+    sendJson(res, 200, { ok: true, ...(emailDeliveryConfigured() ? { sent: false } : {}) });
     return;
   }
 

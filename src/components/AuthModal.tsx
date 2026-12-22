@@ -19,7 +19,12 @@ import {
   type AuthMode,
 } from '../context/AppContext';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
-import { accountErrorMessage, forgotPasswordRequest } from '../lib/account';
+import {
+  ApiError,
+  accountErrorMessage,
+  forgotPasswordRequest,
+  resendVerificationEmail,
+} from '../lib/account';
 import { cn } from '../lib/utils';
 import { LogoMark } from './Logo';
 
@@ -46,6 +51,7 @@ export function AuthModal() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [needsVerification, setNeedsVerification] = useState(false);
   const [submitting, setSubmitting] = useState<'form' | 'demo' | null>(null);
 
   const open = authMode !== null;
@@ -61,6 +67,7 @@ export function AuthModal() {
     setShowPassword(false);
     setError(null);
     setNotice(null);
+    setNeedsVerification(false);
     setSubmitting(null);
   }, [authMode, open]);
 
@@ -80,6 +87,7 @@ export function AuthModal() {
     setMode(next);
     setError(null);
     setNotice(null);
+    setNeedsVerification(false);
     setPassword('');
     setConfirm('');
     setShowPassword(false);
@@ -116,16 +124,36 @@ export function AuthModal() {
     }
 
     setSubmitting('form');
+    setNeedsVerification(false);
+    setNotice(null);
     try {
       if (mode === 'signup') await signUp(cleanName, cleanEmail, password);
       else await signIn(cleanEmail, password);
     } catch (caught) {
-      setError(
-        caught instanceof Error
-          ? t(caught.message)
-          : t('Something went wrong. Try again.'),
-      );
+      setNeedsVerification(caught instanceof ApiError && caught.code === 'email_not_verified');
+      setError(t(accountErrorMessage(caught)));
       setSubmitting(null);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (submitting) return;
+    const cleanEmail = email.trim().toLowerCase();
+    if (!EMAIL_PATTERN.test(cleanEmail)) {
+      setError(t('Enter a valid email address.'));
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await resendVerificationEmail(cleanEmail);
+      setNotice(
+        result.sent === false
+          ? t('Verification email could not be sent. Try resending it later.')
+          : t('Verification email sent. Check your inbox.'),
+      );
+    } catch (caught) {
+      setError(t(accountErrorMessage(caught)));
     }
   };
 
@@ -153,9 +181,7 @@ export function AuthModal() {
     try {
       await signInDemo();
     } catch (caught) {
-      setError(
-        caught instanceof Error ? t(caught.message) : t('Could not open the demo workspace.'),
-      );
+      setError(t(accountErrorMessage(caught)));
       setSubmitting(null);
     }
   };
@@ -293,7 +319,10 @@ export function AuthModal() {
                     type="email"
                     name="email"
                     value={email}
-                    onChange={(event) => setEmail(event.target.value)}
+                    onChange={(event) => {
+                      setEmail(event.target.value);
+                      if (needsVerification) setNeedsVerification(false);
+                    }}
                     placeholder="you@example.com"
                     autoComplete="email"
                     className={INPUT_CLASS}
@@ -375,10 +404,21 @@ export function AuthModal() {
               {error ? (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-xl border border-rose-400/25 bg-rose-500/10 px-3.5 py-3 text-sm text-rose-200"
+                  className="flex flex-col gap-2 rounded-xl border border-rose-400/25 bg-rose-500/10 px-3.5 py-3 text-sm text-rose-200"
                 >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{error}</span>
+                  <span className="flex items-start gap-2">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{error}</span>
+                  </span>
+                  {needsVerification ? (
+                    <button
+                      type="button"
+                      onClick={handleResendVerification}
+                      className="focus-ring ml-6 self-start rounded-lg border border-rose-300/30 px-2.5 py-1 text-xs font-medium text-rose-100 transition hover:bg-rose-500/10"
+                    >
+                      {t('Resend verification email')}
+                    </button>
+                  ) : null}
                 </div>
               ) : null}
 

@@ -587,51 +587,50 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(
     async (email: string, password: string) => {
-      try {
-        const { user: serverUser } = await signInAccount(email, password);
-        await completeAuth(
-          serverUser,
-          'signin',
-          tRef.current('Welcome back, {name}!', { name: serverUser.name.split(' ')[0] }),
-        );
-      } catch (error) {
-        throw new Error(accountErrorMessage(error));
-      }
+      const { user: serverUser } = await signInAccount(email, password);
+      await completeAuth(
+        serverUser,
+        'signin',
+        tRef.current('Welcome back, {name}!', { name: serverUser.name.split(' ')[0] }),
+      );
     },
     [completeAuth],
   );
 
   const signUp = useCallback(
     async (name: string, email: string, password: string) => {
-      try {
-        const { user: serverUser } = await signUpAccount(name, email, password);
-        await completeAuth(
-          serverUser,
-          'signup',
-          tRef.current('Welcome to Skilltrail, {name}!', {
-            name: serverUser.name.split(' ')[0],
-          }),
+      const result = await signUpAccount(name, email, password);
+      if (result.requiresVerification) {
+        setAuthMode(null);
+        notify(
+          tRef.current(
+            result.emailSent === false
+              ? 'Verification email could not be sent. Try resending it later.'
+              : 'Verification email sent. Check your inbox, then sign in.',
+          ),
         );
-      } catch (error) {
-        throw new Error(accountErrorMessage(error));
+        return;
       }
+      await completeAuth(
+        result.user,
+        'signup',
+        tRef.current('Welcome to Skilltrail, {name}!', {
+          name: result.user.name.split(' ')[0],
+        }),
+      );
     },
-    [completeAuth],
+    [completeAuth, notify],
   );
 
   const signInDemo = useCallback(async () => {
-    try {
-      const demoData = buildDemoData(languageRef.current);
-      const { user: serverUser } = await signInDemoAccount();
-      await completeAuth(
-        serverUser,
-        'demo',
-        tRef.current('Signed in to the demo workspace'),
-        demoData,
-      );
-    } catch (error) {
-      throw new Error(accountErrorMessage(error));
-    }
+    const demoData = buildDemoData(languageRef.current);
+    const { user: serverUser } = await signInDemoAccount();
+    await completeAuth(
+      serverUser,
+      'demo',
+      tRef.current('Signed in to the demo workspace'),
+      demoData,
+    );
   }, [completeAuth]);
 
   const signOut = useCallback(() => {

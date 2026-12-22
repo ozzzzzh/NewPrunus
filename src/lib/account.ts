@@ -146,11 +146,14 @@ export function signUpAccount(
   name: string,
   email: string,
   password: string,
-): Promise<{ user: AuthUser; requiresVerification?: boolean }> {
-  return apiRequest<{ user: AuthUser; requiresVerification?: boolean }>('/api/auth/register', {
-    method: 'POST',
-    body: JSON.stringify({ name, email, password }),
-  });
+): Promise<{ user: AuthUser; requiresVerification?: boolean; emailSent?: boolean }> {
+  return apiRequest<{ user: AuthUser; requiresVerification?: boolean; emailSent?: boolean }>(
+    '/api/auth/register',
+    {
+      method: 'POST',
+      body: JSON.stringify({ name, email, password }),
+    },
+  );
 }
 
 export function signInDemoAccount(): Promise<{ user: AuthUser }> {
@@ -223,8 +226,13 @@ export function verifyEmailToken(token: string): Promise<{ ok: boolean }> {
   });
 }
 
-export function resendVerificationEmail(): Promise<{ ok: boolean }> {
-  return apiRequest<{ ok: boolean }>('/api/auth/resend-verification', { method: 'POST' });
+export function resendVerificationEmail(
+  email?: string,
+): Promise<{ ok: boolean; sent?: boolean }> {
+  return apiRequest<{ ok: boolean; sent?: boolean }>('/api/auth/resend-verification', {
+    method: 'POST',
+    ...(email ? { body: JSON.stringify({ email }) } : {}),
+  });
 }
 
 export function resetPasswordRequest(token: string, password: string): Promise<{ ok: boolean }> {
