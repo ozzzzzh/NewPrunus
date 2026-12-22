@@ -299,11 +299,18 @@ export function PracticeTaskCard({ courseId, lesson }: { courseId: string; lesso
           <Target className="h-4 w-4" strokeWidth={1.9} />
         </span>
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-300">
-            {t('Practice task')}
-          </p>
-          <h3 className="mt-1 font-display text-lg font-semibold leading-6 text-white sm:text-xl">
-            <RichText text={task?.title || lesson.practice} />
+          {task ? (
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-300">
+              {t('Practice task')}
+            </p>
+          ) : null}
+          <h3
+            className={cn(
+              'font-display text-lg font-semibold leading-6 text-white sm:text-xl',
+              task && 'mt-1',
+            )}
+          >
+            <RichText text={task?.title || t('Practice task')} />
           </h3>
         </div>
       </div>
