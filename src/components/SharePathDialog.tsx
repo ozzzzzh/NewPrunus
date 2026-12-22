@@ -263,7 +263,7 @@ export function SharePathDialog({
                 type="button"
                 onClick={() => void publish()}
                 disabled={busy || !agreed || !contract}
-                className="btn-primary focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                className="btn-primary focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold text-white disabled:cursor-default disabled:opacity-50"
               >
                 {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Globe2 className="h-3.5 w-3.5" />}
                 {t('Publish to shared library')}

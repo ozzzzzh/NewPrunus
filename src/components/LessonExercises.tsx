@@ -106,8 +106,8 @@ export function LessonExercises({
             <button
               type="button"
               onClick={() => void generateMore()}
-              disabled={moreLoading}
-              className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-faint)] px-2.5 text-[11px] font-medium text-slate-300 transition hover:bg-[var(--surface-hover)] hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
+              aria-busy={moreLoading}
+              className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-faint)] px-2.5 text-[11px] font-medium text-slate-300 transition hover:bg-[var(--surface-hover)] hover:text-white"
             >
               {moreLoading ? (
                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -257,7 +257,7 @@ export function LessonExercises({
           type="button"
           onClick={() => setCurrent((value) => Math.max(0, value - 1))}
           disabled={current === 0}
-          className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-3.5 text-xs font-medium text-slate-200 transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-35"
+          className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-3.5 text-xs font-medium text-slate-200 transition hover:bg-[var(--surface-hover)] disabled:cursor-default disabled:opacity-35"
         >
           <ChevronLeft className="h-3.5 w-3.5" strokeWidth={2} />
           {t('Previous')}
@@ -286,7 +286,7 @@ export function LessonExercises({
             type="button"
             onClick={() => setSubmitted(true)}
             disabled={!allAnswered}
-            className="btn-primary focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+            className="btn-primary focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white disabled:cursor-default disabled:opacity-50"
           >
             <Check className="h-3.5 w-3.5" strokeWidth={2.2} />
             {t('Check answers')}
@@ -296,7 +296,7 @@ export function LessonExercises({
             type="button"
             onClick={() => setCurrent((value) => Math.min(total - 1, value + 1))}
             disabled={selected === null}
-            className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-3.5 text-xs font-medium text-slate-200 transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-35"
+            className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-3.5 text-xs font-medium text-slate-200 transition hover:bg-[var(--surface-hover)] disabled:cursor-default disabled:opacity-35"
           >
             {t('Next question')}
             <ChevronRight className="h-3.5 w-3.5" strokeWidth={2} />

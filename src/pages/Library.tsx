@@ -117,7 +117,7 @@ export function Library() {
           type="button"
           onClick={handleExport}
           disabled={!hasAny}
-          className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-3 font-medium text-slate-300 transition hover:bg-[var(--surface-hover)] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+          className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-3 font-medium text-slate-300 transition hover:bg-[var(--surface-hover)] hover:text-white disabled:cursor-default disabled:opacity-40"
         >
           <Download className="h-3.5 w-3.5" strokeWidth={1.9} />
           {t('Export data')}

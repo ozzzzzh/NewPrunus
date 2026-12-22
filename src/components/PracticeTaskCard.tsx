@@ -215,7 +215,6 @@ export function PracticeTaskCard({ courseId, lesson }: { courseId: string; lesso
   }, [lesson.id]);
 
   const task: PracticeTask | undefined = lesson.practiceTask;
-  const disabled = submitting || draft.trim().length === 0;
   const meta = submission ? verdictMeta(submission.verdict) : null;
   const VerdictIcon = meta?.icon;
 
@@ -406,8 +405,12 @@ export function PracticeTaskCard({ courseId, lesson }: { courseId: string; lesso
           <button
             type="button"
             onClick={submit}
-            disabled={disabled}
-            className="btn-primary focus-ring inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+            aria-busy={submitting}
+            aria-disabled={submitting || draft.trim().length === 0}
+            className={cn(
+              'btn-primary focus-ring inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-white',
+              (submitting || draft.trim().length === 0) && 'opacity-70',
+            )}
           >
             {submitting ? (
               <Loader2 className="h-4 w-4 animate-spin" />

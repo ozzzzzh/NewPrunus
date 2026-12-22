@@ -560,7 +560,7 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
               title={canRestoreCollapse ? t('Restore collapsed nodes') : t('Collapse other nodes')}
               aria-label={canRestoreCollapse ? t('Restore collapsed nodes') : t('Collapse other nodes')}
               aria-pressed={canRestoreCollapse}
-              className="focus-ring absolute bottom-4 right-16 z-20 grid h-11 w-11 place-items-center rounded-full border border-[var(--knowledge-border)] bg-[var(--knowledge-card)] text-slate-500 shadow-[var(--elev-2)] transition hover:border-brand-400/40 hover:text-brand-600 disabled:cursor-not-allowed disabled:opacity-40"
+              className="focus-ring absolute bottom-4 right-16 z-20 grid h-11 w-11 place-items-center rounded-full border border-[var(--knowledge-border)] bg-[var(--knowledge-card)] text-slate-500 shadow-[var(--elev-2)] transition hover:border-brand-400/40 hover:text-brand-600 disabled:cursor-default disabled:opacity-40"
             >
               {canRestoreCollapse ? (
                 <ChevronsUpDown className="h-5 w-5" />
@@ -613,7 +613,7 @@ export const KnowledgeCanvas = memo(function KnowledgeCanvas({
             type="submit"
             disabled={!input.trim() || loading || unavailable}
             aria-label={t('Send question')}
-            className="btn-primary focus-ring grid h-10 w-10 shrink-0 place-items-center rounded-xl disabled:cursor-not-allowed disabled:opacity-40"
+            className="btn-primary focus-ring grid h-10 w-10 shrink-0 place-items-center rounded-xl disabled:cursor-default disabled:opacity-40"
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           </button>

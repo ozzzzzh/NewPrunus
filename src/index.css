@@ -560,7 +560,7 @@ html[data-theme="light"] .reader-annotation-mark {
   font-size: 9px;
   font-weight: 600;
   line-height: 1;
-  cursor: help;
+  cursor: pointer;
   user-select: none;
 }
 
@@ -1002,7 +1002,7 @@ html[data-theme="light"] .theme-inverse {
 
 .btn-primary:disabled {
   opacity: 0.7;
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .btn-secondary {

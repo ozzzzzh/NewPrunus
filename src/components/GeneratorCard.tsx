@@ -564,14 +564,14 @@ export function GeneratorCard() {
               }
               if (error) setError(null);
             }}
-            disabled={loading || contractLoading || contractStep}
+            readOnly={loading || contractLoading}
             maxLength={140}
             placeholder={PLACEHOLDERS[language][type]}
             autoComplete="off"
             aria-invalid={Boolean(error)}
             aria-describedby={error ? 'generator-error' : undefined}
             className={cn(
-              'h-[62px] w-full rounded-2xl border bg-[var(--surface-input)] px-5 text-base text-white outline-none transition placeholder:text-slate-500 disabled:cursor-not-allowed disabled:opacity-70 sm:text-[17px]',
+              'h-[62px] w-full rounded-2xl border bg-[var(--surface-input)] px-5 text-base text-white outline-none transition placeholder:text-slate-500 read-only:opacity-70 sm:text-[17px]',
               error
                 ? 'border-rose-400/50 focus:border-rose-400 focus:ring-4 focus:ring-rose-500/10'
                 : 'border-[var(--line)] focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10',
@@ -697,7 +697,7 @@ export function GeneratorCard() {
           {!confirming && !contractStep ? (
             <button
               type="submit"
-              disabled={loading || contractLoading}
+              aria-busy={loading || contractLoading}
               aria-live="polite"
               className="btn-primary focus-ring relative flex h-12 w-full items-center justify-center gap-2.5 overflow-hidden rounded-xl text-base font-semibold text-white sm:ml-auto sm:w-auto sm:min-w-[200px] sm:px-6 sm:text-[15px]"
             >

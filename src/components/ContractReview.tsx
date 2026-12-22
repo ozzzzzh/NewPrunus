@@ -117,6 +117,7 @@ export function ContractReview({
   };
 
   const runAnalysis = async (docs: MaterialDoc[], contract: OutcomeContract) => {
+    if (analyzing) return;
     if (docs.length === 0) {
       setAnalysis(null);
       return;
@@ -278,8 +279,11 @@ export function ContractReview({
           <button
             type="button"
             onClick={() => void runAnalysis(materials, draft)}
-            disabled={busy || materials.length === 0 || !llmConfigured || analyzing}
-            className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-faint)] px-2.5 text-[11px] font-medium text-slate-300 transition hover:bg-[var(--surface-hover)] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+            aria-busy={analyzing}
+            className={cn(
+              'focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-faint)] px-2.5 text-[11px] font-medium text-slate-300 transition hover:bg-[var(--surface-hover)] hover:text-white',
+              analyzing && 'opacity-70',
+            )}
           >
             {analyzing ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -329,7 +333,7 @@ export function ContractReview({
                 type="button"
                 onClick={addCriterion}
                 disabled={busy || draft.criteria.length >= 5}
-                className="focus-ring inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-slate-400 transition hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                className="focus-ring inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-slate-400 transition hover:text-white disabled:cursor-default disabled:opacity-40"
               >
                 <Plus className="h-3 w-3" />
                 {t('Add criterion')}
@@ -470,7 +474,7 @@ export function ContractReview({
                 type="button"
                 onClick={() => setPanel(panel === 'text' ? 'none' : 'text')}
                 disabled={busy || materials.length >= MAX_MATERIALS}
-                className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-popover)] px-2.5 text-[11px] font-medium text-slate-300 transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+                className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-popover)] px-2.5 text-[11px] font-medium text-slate-300 transition hover:bg-[var(--surface-hover)] disabled:cursor-default disabled:opacity-40"
               >
                 <FileText className="h-3.5 w-3.5" />
                 {t('Paste text')}
@@ -479,7 +483,7 @@ export function ContractReview({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={busy || materials.length >= MAX_MATERIALS}
-                className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-popover)] px-2.5 text-[11px] font-medium text-slate-300 transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+                className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-popover)] px-2.5 text-[11px] font-medium text-slate-300 transition hover:bg-[var(--surface-hover)] disabled:cursor-default disabled:opacity-40"
               >
                 <FileUp className="h-3.5 w-3.5" />
                 {t('Upload file')}
@@ -488,7 +492,7 @@ export function ContractReview({
                 type="button"
                 onClick={() => setPanel(panel === 'url' ? 'none' : 'url')}
                 disabled={busy || materials.length >= MAX_MATERIALS}
-                className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-popover)] px-2.5 text-[11px] font-medium text-slate-300 transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+                className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-popover)] px-2.5 text-[11px] font-medium text-slate-300 transition hover:bg-[var(--surface-hover)] disabled:cursor-default disabled:opacity-40"
               >
                 <Link2 className="h-3.5 w-3.5" />
                 {t('Add link')}
@@ -662,9 +666,12 @@ export function ContractReview({
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <button
             type="button"
-            onClick={onRegenerate}
-            disabled={busy}
-            className="focus-ring inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-4 text-xs font-medium text-slate-300 transition hover:bg-[var(--surface-hover)] disabled:opacity-50"
+            onClick={() => {
+              if (busy) return;
+              onRegenerate();
+            }}
+            aria-busy={regenerating}
+            className="focus-ring inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-4 text-xs font-medium text-slate-300 transition hover:bg-[var(--surface-hover)]"
           >
             {regenerating ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -675,9 +682,14 @@ export function ContractReview({
           </button>
           <button
             type="button"
-            onClick={onConfirm}
-            disabled={busy || !draft.outcomeStatement.trim() || draft.criteria.every((c) => !c.text.trim())}
-            className="btn-primary focus-ring inline-flex h-10 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={() => {
+              if (busy || !draft.outcomeStatement.trim() || draft.criteria.every((c) => !c.text.trim())) {
+                return;
+              }
+              onConfirm();
+            }}
+            aria-busy={confirming}
+            className="btn-primary focus-ring inline-flex h-10 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold text-white"
           >
             {confirming ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             {t('Confirm and generate')}
