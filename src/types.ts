@@ -290,6 +290,12 @@ export interface PracticeSubmission {
   examiner?: 'ai' | 'local';
 }
 
+export interface LessonExerciseState {
+  answers: (number | null)[];
+  submitted: boolean;
+  currentIndex: number;
+}
+
 export interface PracticeReview {
   verdict: PracticeVerdict;
   score: number;
@@ -316,6 +322,8 @@ export interface CourseLesson {
   practiceSubmission?: PracticeSubmission;
   /** Auto-checkable questions generated from the lesson outline. */
   exercises?: LessonExercise[];
+  /** Saved answers and submission state for the post-lesson exercises. */
+  exerciseState?: LessonExerciseState;
   /** Suggested follow-up questions for the AI tutor. */
   followUpQuestions?: string[];
   /** Public reference sources used while generating this lesson. */

@@ -800,8 +800,10 @@ export function CourseView({ item }: { item: CourseItem }) {
                   {selectedLesson.exercises && selectedLesson.exercises.length > 0 ? (
                     <LessonExercises
                       key={selectedLesson.id}
+                      courseId={item.id}
                       lessonId={selectedLesson.id}
                       exercises={selectedLesson.exercises}
+                      savedState={selectedLesson.exerciseState}
                       onGenerateMore={generateMoreExercises}
                     />
                   ) : exercisesLoading ? (

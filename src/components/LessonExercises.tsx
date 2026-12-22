@@ -1,29 +1,100 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Lightbulb, ListChecks, Loader2, Plus, RotateCcw, X } from 'lucide-react';
-import { useAppPreferences } from '../context/AppContext';
+import { useAppActions, useAppPreferences } from '../context/AppContext';
 import { describeLlmError } from '../engine/llm';
 import { cn } from '../lib/utils';
-import type { LessonExercise } from '../types';
+import type { LessonExercise, LessonExerciseState } from '../types';
 import { RichText } from './RichText';
 
 const MORE_COUNT = 3;
 
+function normalizeSavedAnswers(
+  exercises: LessonExercise[],
+  saved: (number | null)[] | undefined,
+): (number | null)[] {
+  return exercises.map((exercise, index) => {
+    const value = saved?.[index];
+    return Number.isInteger(value) && Number(value) >= 0 && Number(value) < exercise.options.length
+      ? Number(value)
+      : null;
+  });
+}
+
 export function LessonExercises({
+  courseId,
   lessonId,
   exercises,
+  savedState,
   onGenerateMore,
 }: {
+  courseId: string;
   lessonId: string;
   exercises: LessonExercise[];
+  savedState?: LessonExerciseState;
   onGenerateMore?: () => Promise<void>;
 }) {
+  const { updateItem } = useAppActions();
   const { language, t } = useAppPreferences();
-  const [current, setCurrent] = useState(0);
-  const [answers, setAnswers] = useState<(number | null)[]>(() => exercises.map(() => null));
-  const [submitted, setSubmitted] = useState(false);
+  const initialAnswers = normalizeSavedAnswers(exercises, savedState?.answers);
+  const initialSubmitted =
+    Boolean(savedState?.submitted) &&
+    initialAnswers.length > 0 &&
+    initialAnswers.every((answer) => answer !== null);
+  const initialCurrent = Math.min(
+    Math.max(0, Math.trunc(Number(savedState?.currentIndex ?? 0)) || 0),
+    Math.max(0, exercises.length - 1),
+  );
+  const [current, setCurrent] = useState(initialCurrent);
+  const [answers, setAnswers] = useState<(number | null)[]>(initialAnswers);
+  const [submitted, setSubmitted] = useState(initialSubmitted);
   const [moreLoading, setMoreLoading] = useState(false);
   const [moreError, setMoreError] = useState<string | null>(null);
   const previousLengthRef = useRef(exercises.length);
+  const persistedStateRef = useRef(
+    JSON.stringify({
+      answers: initialAnswers,
+      submitted: initialSubmitted,
+      currentIndex: initialCurrent,
+    }),
+  );
+
+  useEffect(() => {
+    const state: LessonExerciseState = {
+      answers,
+      submitted,
+      currentIndex: current,
+    };
+    const serialized = JSON.stringify(state);
+    if (serialized === persistedStateRef.current) return;
+    persistedStateRef.current = serialized;
+    updateItem(courseId, (item) => {
+      if (item.type !== 'course') return item;
+      let changed = false;
+      const modules = item.modules.map((module) => ({
+        ...module,
+        lessons: module.lessons.map((lesson) => {
+          if (lesson.id !== lessonId) return lesson;
+          const existing = lesson.exerciseState;
+          if (
+            existing &&
+            existing.submitted === submitted &&
+            existing.currentIndex === current &&
+            Array.isArray(existing.answers) &&
+            existing.answers.length === answers.length &&
+            existing.answers.every((value, index) => value === answers[index])
+          ) {
+            return lesson;
+          }
+          changed = true;
+          return {
+            ...lesson,
+            exerciseState: { answers: [...answers], submitted, currentIndex: current },
+          };
+        }),
+      }));
+      return changed ? { ...item, modules } : item;
+    });
+  }, [answers, submitted, current, courseId, lessonId, updateItem]);
 
   useEffect(() => {
     const previousLength = previousLengthRef.current;

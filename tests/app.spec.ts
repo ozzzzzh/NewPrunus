@@ -872,6 +872,21 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
     ],
   });
 
+  // Answer all three questions, submit, and verify the result survives reopening the lesson.
+  await article
+    .getByRole('button', { name: /It is an explicit method call with a visible cost/ })
+    .click();
+  await article.getByRole('button', { name: 'Previous' }).click();
+  await article
+    .getByRole('button', { name: /At a boundary where independent ownership is genuinely needed/ })
+    .click();
+  await article.getByRole('button', { name: 'Previous' }).click();
+  await article.getByRole('button', { name: 'Next question' }).click();
+  await article.getByRole('button', { name: 'Next question' }).click();
+  await article.getByRole('button', { name: 'Check answers' }).click();
+  await expect(article.getByText('3 of 3 correct')).toBeVisible();
+  await expect(article.getByRole('button', { name: 'Redo exercises' }).first()).toBeVisible();
+
   await article.getByRole('button', { name: /Mark lesson complete/ }).click();
   await expect(
     article.getByRole('button', { name: /Completed — click to undo/ }),
@@ -913,6 +928,12 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
   await expect(page.locator('mark.reader-mark')).toContainText(
     'Cloning is a deliberate cost.',
   );
+  await expect(page.getByText('3 of 3 correct')).toBeVisible();
+  await expect(
+    page
+      .getByRole('button', { name: /It is an explicit method call with a visible cost/ })
+      .first(),
+  ).toHaveAttribute('aria-pressed', 'true');
   expect(detailRequests).toHaveLength(detailCountBeforeReload);
   expect(exerciseRequests).toHaveLength(exerciseCountBeforeReload);
 
