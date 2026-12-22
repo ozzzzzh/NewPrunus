@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import { ExternalLink, Target } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { useAppPreferences } from '../context/AppContext';
 import { cn } from '../lib/utils';
 import type { CourseLesson } from '../types';
 import { MarkdownBlocks, hasBlockMarkdown } from './MarkdownBlocks';
+import { PracticeTaskCard } from './PracticeTaskCard';
 import { RichText } from './RichText';
 
 /**
@@ -13,9 +14,11 @@ import { RichText } from './RichText';
  * stay memoized and re-render independently of the surrounding workspace.
  */
 export function LessonContent({
+  courseId,
   lesson,
   children,
 }: {
+  courseId: string;
   lesson: CourseLesson;
   children?: ReactNode;
 }) {
@@ -361,20 +364,7 @@ export function LessonContent({
         </section>
       ) : null}
 
-      <div
-        data-source-section={0}
-        data-source-kind="practice"
-        data-source-index="0"
-        className="mt-8 rounded-2xl border border-brand-400/20 bg-brand-500/[0.07] p-5"
-      >
-        <div className="flex items-center gap-2 text-sm font-semibold text-brand-100">
-          <Target className="h-4 w-4" strokeWidth={1.9} />
-          {t('Practice task')}
-        </div>
-        <p className="mt-2 text-sm leading-6 text-slate-300">
-          <RichText text={lesson.practice} />
-        </p>
-      </div>
+      <PracticeTaskCard courseId={courseId} lesson={lesson} />
 
       {children}
     </>

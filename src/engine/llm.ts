@@ -19,6 +19,8 @@ import type {
   MaterialExcerpt,
   OutcomeContract,
   GoalHints,
+  PracticeReview,
+  PracticeTask,
   QuizItem,
   Resource,
   RoadmapItem,
@@ -111,6 +113,7 @@ const STATUS_TIMEOUT_MS = 4000;
 // Longer than the server's maximum upstream timeout (180s), which stays in control.
 const GENERATE_TIMEOUT_MS = 190_000;
 const CHAT_TIMEOUT_MS = 60_000;
+const PRACTICE_REVIEW_TIMEOUT_MS = 70_000;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -381,6 +384,7 @@ export type GuideSectionRole = 'overview' | 'stage' | 'plan';
 export interface LessonDetail {
   paragraphs: string[];
   practice: string;
+  practiceTask?: PracticeTask;
   sections?: LessonSection[];
   sources?: LessonSource[];
 }
@@ -725,10 +729,32 @@ function parseLessonSection(value: unknown): LessonSection {
   return section;
 }
 
+function parsePracticeTask(value: unknown): PracticeTask | undefined {
+  if (!isRecord(value)) return undefined;
+  const title = typeof value.title === 'string' ? value.title.trim() : '';
+  const goal = typeof value.goal === 'string' ? value.goal.trim() : '';
+  const steps = isStringArray(value.steps)
+    ? value.steps.map((step) => step.trim()).filter(Boolean)
+    : [];
+  if (!goal || steps.length === 0) return undefined;
+  const example = typeof value.example === 'string' && value.example.trim() ? value.example : undefined;
+  const successCriteria = isStringArray(value.successCriteria)
+    ? value.successCriteria.map((entry) => entry.trim()).filter(Boolean)
+    : [];
+  return {
+    title: title || goal.slice(0, 80),
+    goal,
+    steps,
+    ...(example ? { example } : {}),
+    ...(successCriteria.length > 0 ? { successCriteria } : {}),
+  };
+}
+
 export function parseLessonDetail(value: unknown): LessonDetail {
   if (!isRecord(value) || typeof value.practice !== 'string' || !value.practice) {
     throw invalidDetail();
   }
+  const practiceTask = parsePracticeTask(value.practiceTask);
   let sections: LessonSection[] | undefined;
   if (Array.isArray(value.sections)) {
     if (value.sections.length === 0) throw invalidDetail();
@@ -773,6 +799,7 @@ export function parseLessonDetail(value: unknown): LessonDetail {
   return {
     paragraphs,
     practice: value.practice,
+    ...(practiceTask ? { practiceTask } : {}),
     ...(sections ? { sections } : {}),
     ...(sources.length > 0 ? { sources } : {}),
   };
@@ -1061,6 +1088,77 @@ export async function generateLessonExercises(
     );
   }
   return parseExerciseSet(response.data);
+}
+
+export interface PracticeReviewInput {
+  topic: string;
+  itemTitle: string;
+  language: UiLanguage;
+  level?: string;
+  lessonTitle: string;
+  lessonSummary?: string;
+  keyPoints?: string[];
+  practice: string;
+  practiceTask?: PracticeTask;
+  answer: string;
+}
+
+/** Ask the AI to grade a learner's practice submission against the task. */
+export async function reviewPracticeWithLlm(
+  input: PracticeReviewInput,
+  signal?: AbortSignal,
+): Promise<{ review: PracticeReview; model: string | null }> {
+  const response = await requestJson(
+    '/api/llm/practice-review',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(input),
+    },
+    PRACTICE_REVIEW_TIMEOUT_MS,
+    signal,
+  );
+  if (!response.ok) throw errorFromPayload(response.data, response.status);
+  if (!isRecord(response.data) || !isRecord(response.data.review)) {
+    throw new LlmClientError(
+      'The LLM service returned unexpected practice feedback.',
+      'invalid_response',
+      response.status,
+    );
+  }
+  const raw = response.data.review;
+  const verdict =
+    raw.verdict === 'correct' || raw.verdict === 'partial' || raw.verdict === 'incorrect'
+      ? raw.verdict
+      : 'partial';
+  const scoreRaw = Number(raw.score);
+  const score = Number.isFinite(scoreRaw)
+    ? Math.min(100, Math.max(0, Math.round(scoreRaw)))
+    : verdict === 'correct'
+      ? 85
+      : verdict === 'partial'
+        ? 60
+        : 30;
+  const feedback = typeof raw.feedback === 'string' ? raw.feedback.trim() : '';
+  if (!feedback) {
+    throw new LlmClientError(
+      'The LLM service returned empty practice feedback.',
+      'invalid_response',
+      response.status,
+    );
+  }
+  const strengths = isStringArray(raw.strengths) ? raw.strengths.filter(Boolean).slice(0, 4) : [];
+  const improvements = isStringArray(raw.improvements) ? raw.improvements.filter(Boolean).slice(0, 4) : [];
+  return {
+    review: {
+      verdict,
+      score,
+      feedback,
+      ...(strengths.length > 0 ? { strengths } : {}),
+      ...(improvements.length > 0 ? { improvements } : {}),
+    },
+    model: typeof response.data.model === 'string' ? response.data.model : null,
+  };
 }
 
 /** Ask the AI tutor a follow-up question about the current lesson. */

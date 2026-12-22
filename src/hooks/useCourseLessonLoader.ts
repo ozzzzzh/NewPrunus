@@ -106,6 +106,7 @@ export function useCourseLessonLoader({
                       sections: detail.sections ?? entry.sections,
                       sources: detail.sources ?? entry.sources,
                       practice: detail.practice,
+                      ...(detail.practiceTask ? { practiceTask: detail.practiceTask } : {}),
                       detailLoaded: true,
                     },
               ),

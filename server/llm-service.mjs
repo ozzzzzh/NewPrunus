@@ -1,5 +1,5 @@
-import { LlmServiceError } from './llm-config.mjs';
-import { buildMessages, buildOutlineMessages, validateDetailRequest, buildDetailMessages, validateExerciseRequest, buildExerciseMessages, validateChatRequest, buildChatMessages } from './llm-prompts.mjs';
+import { LlmOutputError, LlmServiceError } from './llm-config.mjs';
+import { buildMessages, buildOutlineMessages, validateDetailRequest, buildDetailMessages, validateExerciseRequest, buildExerciseMessages, validateChatRequest, buildChatMessages, validatePracticeReviewRequest, buildPracticeReviewMessages } from './llm-prompts.mjs';
 import { resolveLanguage } from './llm-language.mjs';
 import { cleanString, normalizeLlmItem, normalizeOutlineItem, normalizeDetailChunk, normalizeExerciseSet } from './llm-normalize.mjs';
 import { requestChatCompletionWithGrowth, requireConfiguredConfig, validateTopicAndType, normalizeBrief, generateJsonWithRepair } from './llm-client.mjs';
@@ -170,6 +170,58 @@ export async function generateExercisesWithLlm(input) {
     followUpQuestions: result.followUpQuestions,
     model: config.model,
   };
+}
+
+function normalizePracticeReview(payload) {
+  const raw =
+    payload && typeof payload === 'object' && !Array.isArray(payload) && payload.review && typeof payload.review === 'object'
+      ? payload.review
+      : payload;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new LlmOutputError('Practice feedback must be a JSON object.');
+  }
+  if (!['correct', 'partial', 'incorrect'].includes(raw.verdict)) {
+    throw new LlmOutputError('Practice feedback needs a valid verdict.');
+  }
+  const scoreValue = Number(raw.score);
+  if (!Number.isFinite(scoreValue)) {
+    throw new LlmOutputError('Practice feedback needs a numeric score.');
+  }
+  const feedback = cleanString(raw.feedback, 1200);
+  if (!feedback) {
+    throw new LlmOutputError('Practice feedback needs a short comment.');
+  }
+  const list = (value) =>
+    Array.isArray(value)
+      ? value
+          .filter((entry) => typeof entry === 'string' && entry.trim())
+          .map((entry) => entry.trim().slice(0, 300))
+          .slice(0, 4)
+      : [];
+  const strengths = list(raw.strengths);
+  const improvements = list(raw.improvements);
+  return {
+    verdict: raw.verdict,
+    score: Math.min(100, Math.max(0, Math.round(scoreValue))),
+    feedback,
+    ...(strengths.length > 0 ? { strengths } : {}),
+    ...(improvements.length > 0 ? { improvements } : {}),
+  };
+}
+
+/** Grade a practice-task submission against the lesson's structured task. */
+export async function reviewPracticeWithLlm(input) {
+  const config = requireConfiguredConfig();
+  const request = validatePracticeReviewRequest(input);
+  const messages = buildPracticeReviewMessages(request);
+  const review = await generateJsonWithRepair({
+    config,
+    messages,
+    normalize: normalizePracticeReview,
+    invalidLabel: 'practice feedback',
+    budgetMs: 60_000,
+  });
+  return { review, model: config.model };
 }
 
 /** Answer a follow-up question in the context of the current lesson. */

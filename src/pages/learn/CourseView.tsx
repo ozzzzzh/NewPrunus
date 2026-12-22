@@ -795,7 +795,7 @@ export function CourseView({ item }: { item: CourseItem }) {
                 </div>
               ) : null
             ) : (
-              <LessonContent lesson={selectedLesson}>
+              <LessonContent courseId={item.id} lesson={selectedLesson}>
                 <div className="mt-5 space-y-3">
                   {selectedLesson.exercises && selectedLesson.exercises.length > 0 ? (
                     <LessonExercises

@@ -6,6 +6,7 @@ import {
   generateOutlineWithLlm,
   generateWithLlm,
   getLlmStatus,
+  reviewPracticeWithLlm,
 } from './llm.mjs';
 import {
   analyzeMaterialsWithLlm,
@@ -34,6 +35,11 @@ const LLM_OPERATIONS = {
   '/api/llm/detail': { operation: 'detail', estimateTokens: 30_000, courseCharge: 0 },
   '/api/llm/exercises': { operation: 'exercises', estimateTokens: 15_000, courseCharge: 0 },
   '/api/llm/chat': { operation: 'chat', estimateTokens: 10_000, courseCharge: 0 },
+  '/api/llm/practice-review': {
+    operation: 'practice-review',
+    estimateTokens: 12_000,
+    courseCharge: 0,
+  },
   '/api/llm/generate': { operation: 'generate', estimateTokens: 80_000, courseCharge: 1 },
 };
 
@@ -233,6 +239,11 @@ export function createLlmApiMiddleware(options = {}) {
     if (pathname === '/api/llm/chat') {
       const { reply, model } = await generateChatReply(payload);
       return { reply, engine: 'llm', model };
+    }
+
+    if (pathname === '/api/llm/practice-review') {
+      const { review, model } = await reviewPracticeWithLlm(payload);
+      return { review, engine: 'llm', model };
     }
 
     const basics = validateOutlineBasics(payload);

@@ -147,6 +147,7 @@ export function buildSharedPathPayload(item: CourseItem): Record<string, unknown
         ...(lesson.sections?.length ? { sections: lesson.sections } : {}),
         paragraphs: lesson.paragraphs,
         practice: lesson.practice,
+        ...(lesson.practiceTask ? { practiceTask: lesson.practiceTask } : {}),
         ...(lesson.exercises?.length ? { exercises: lesson.exercises } : {}),
         ...(lesson.followUpQuestions?.length ? { followUpQuestions: lesson.followUpQuestions } : {}),
         ...(lesson.sources?.length ? { sources: sanitizeSourcesForShare(lesson.sources) } : {}),

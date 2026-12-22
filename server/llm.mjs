@@ -10,6 +10,8 @@ export {
   validateChatRequest,
   validateDetailRequest,
   validateExerciseRequest,
+  validatePracticeReviewRequest,
+  buildPracticeReviewMessages,
 } from './llm-prompts.mjs';
 export {
   extractJsonObject,
@@ -24,4 +26,5 @@ export {
   generateExercisesWithLlm,
   generateOutlineWithLlm,
   generateWithLlm,
+  reviewPracticeWithLlm,
 } from './llm-service.mjs';

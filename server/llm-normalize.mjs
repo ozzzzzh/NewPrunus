@@ -776,6 +776,29 @@ function normalizeLessonSections(value) {
   });
 }
 
+function normalizePracticeTask(value, practice) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const title = optionalLooseText(value.title, value.name);
+  const goal = optionalLooseText(value.goal, value.objective, value.description) || practice;
+  const steps = looseTextList(value.steps ?? value.instructions, {
+    maxItems: 8,
+    maxLength: 500,
+  });
+  if (!goal || steps.length === 0) return null;
+  const example = optionalLooseText(value.example, value.starter, value.hint);
+  const successCriteria = looseTextList(value.successCriteria ?? value.criteria, {
+    maxItems: 6,
+    maxLength: 300,
+  });
+  return {
+    title: title || goal.slice(0, 80),
+    goal,
+    steps,
+    ...(example ? { example } : {}),
+    ...(successCriteria.length > 0 ? { successCriteria } : {}),
+  };
+}
+
 export function normalizeDetailChunk(kind, payload, language = 'en') {
   const raw = unwrapDetailRecord(payload, kind);
 
@@ -783,8 +806,17 @@ export function normalizeDetailChunk(kind, payload, language = 'en') {
     // Some providers occasionally omit the practice field even when prompted.
     // Accept common aliases, then fall back to a concrete minimal exercise so a
     // single omission does not lose the generated lesson.
+    const rawPractice = optionalLooseText(
+      raw.practice,
+      raw.exercise,
+      raw.task,
+      raw.assignment,
+    );
+    const rawTask = raw.practiceTask ?? raw.practice_task ?? raw.task;
+    const practiceTask = normalizePracticeTask(rawTask, rawPractice || '');
     const practice =
-      optionalLooseText(raw.practice, raw.exercise, raw.task, raw.assignment, raw.practiceTask) ||
+      rawPractice ||
+      practiceTask?.goal ||
       (language === 'zh'
         ? '把本课的核心思路做成一个最小可运行示例，记录输入、输出以及一个边界条件的结果。'
         : 'Turn the main idea of this lesson into a minimal runnable example and record the input, output and result of one edge case.');
@@ -795,6 +827,7 @@ export function normalizeDetailChunk(kind, payload, language = 'en') {
         paragraphs: sections.flatMap((section) => section.paragraphs),
         sections,
         practice,
+        ...(practiceTask ? { practiceTask } : {}),
       };
     }
 
@@ -802,7 +835,7 @@ export function normalizeDetailChunk(kind, payload, language = 'en') {
     if (paragraphs.length === 0) {
       throw new LlmOutputError('"sections" or "paragraphs" needs at least one paragraph.');
     }
-    return { paragraphs, practice };
+    return { paragraphs, practice, ...(practiceTask ? { practiceTask } : {}) };
   }
 
   if (kind === 'node') {

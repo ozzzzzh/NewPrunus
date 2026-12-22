@@ -149,6 +149,23 @@ function sanitizeLesson(raw) {
   if (raw.detailLoaded === false) lesson.detailLoaded = false;
   if (raw.detailLoaded === true) lesson.detailLoaded = true;
   if (typeof raw.language === 'string') lesson.language = stringValue(raw.language, 8);
+  if (raw.practiceTask && typeof raw.practiceTask === 'object' && !Array.isArray(raw.practiceTask)) {
+    const task = raw.practiceTask;
+    const title = stringValue(task.title, 160);
+    const goal = stringValue(task.goal, 600);
+    const steps = stringList(task.steps, 8, 400);
+    if (goal && steps.length > 0) {
+      const example = stringValue(task.example, 1200);
+      const successCriteria = stringList(task.successCriteria, 6, 300);
+      lesson.practiceTask = {
+        title: title || goal.slice(0, 80),
+        goal,
+        steps,
+        ...(example ? { example } : {}),
+        ...(successCriteria.length > 0 ? { successCriteria } : {}),
+      };
+    }
+  }
   return lesson;
 }
 

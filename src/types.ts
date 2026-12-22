@@ -269,6 +269,35 @@ export interface LessonExercise {
   explanation: string;
 }
 
+export type PracticeVerdict = 'correct' | 'partial' | 'incorrect';
+
+export interface PracticeTask {
+  title: string;
+  goal: string;
+  steps: string[];
+  example?: string;
+  successCriteria?: string[];
+}
+
+export interface PracticeSubmission {
+  answer: string;
+  verdict: PracticeVerdict;
+  score: number;
+  feedback: string;
+  strengths?: string[];
+  improvements?: string[];
+  submittedAt: string;
+  examiner?: 'ai' | 'local';
+}
+
+export interface PracticeReview {
+  verdict: PracticeVerdict;
+  score: number;
+  feedback: string;
+  strengths?: string[];
+  improvements?: string[];
+}
+
 export interface CourseLesson {
   id: string;
   title: string;
@@ -281,6 +310,10 @@ export interface CourseLesson {
   /** Flattened paragraphs kept for older clients, tutor context and fallback rendering. */
   paragraphs: string[];
   practice: string;
+  /** Structured version of the practice task (title, goal, steps, example). */
+  practiceTask?: PracticeTask;
+  /** Latest learner submission and its feedback for this lesson. */
+  practiceSubmission?: PracticeSubmission;
   /** Auto-checkable questions generated from the lesson outline. */
   exercises?: LessonExercise[];
   /** Suggested follow-up questions for the AI tutor. */

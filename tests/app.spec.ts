@@ -399,6 +399,20 @@ const LLM_LESSON_DETAIL = {
       },
     ],
     practice: 'Write three small functions that take ownership, borrow, and clone.',
+    practiceTask: {
+      title: 'Explain ownership with one example',
+      goal: 'Explain the single-owner rule and show one short Rust move example.',
+      steps: [
+        'State the ownership rule in your own words',
+        'Show a tiny Rust snippet where ownership moves',
+        'Explain what happens when the owner goes out of scope',
+      ],
+      example: 'let a = String::from("hi");\nlet b = a; // a can no longer be used',
+      successCriteria: [
+        'Names the single-owner rule',
+        'Shows one move example',
+      ],
+    },
     sources: [
       {
         title: 'The Rust Programming Language — Understanding Ownership',
@@ -565,6 +579,26 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
   await expect(
     article.getByRole('link', { name: /The Rust Programming Language/ }),
   ).toBeVisible();
+
+  const practice = article.locator('[data-source-kind="practice"]').first();
+  await practice.scrollIntoViewIfNeeded();
+  await expect(
+    practice.getByRole('heading', { name: 'Explain ownership with one example' }),
+  ).toBeVisible();
+  await expect(practice.getByText('Goal', { exact: true })).toBeVisible();
+  await expect(practice.getByText('Steps', { exact: true })).toBeVisible();
+  await expect(practice.getByText('Example', { exact: true })).toBeVisible();
+  await expect(practice.getByText('Success criteria', { exact: true })).toBeVisible();
+  await practice
+    .getByLabel('Your answer')
+    .fill(
+      'The single-owner rule says every value has exactly one owner. For example, let a = String::from("hi"); let b = a; this is a move example: ownership transfers from a to b and a can no longer be used. When b goes out of scope the value is dropped, so there is no double free and memory stays safe.',
+    );
+  await practice.getByRole('button', { name: 'Check my answer' }).click();
+  const practiceFeedback = practice.getByRole('status');
+  await expect(practiceFeedback).toContainText('Correct');
+  await expect(practiceFeedback).toContainText('Nice work — this meets the goal.');
+  await expect(practiceFeedback).toContainText(/\/ 100/);
 
   await article
     .locator('p')
