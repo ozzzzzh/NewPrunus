@@ -12,9 +12,30 @@ import {
   generateContractsWithLlm,
   sanitizeMaterials,
 } from './llm-contract.mjs';
+import { getSessionUser } from './auth.mjs';
+import { getEntitlement } from './billing.mjs';
+import { QuotaError, reserveUsage, settleUsage } from './usage.mjs';
+import {
+  createUsageStore,
+  runWithUsageStore,
+} from './llm-usage-context.mjs';
 
 const MAX_BODY_BYTES = 512 * 1024;
 const LEARNING_TYPES = new Set(['course', 'roadmap', 'guide', 'quiz']);
+
+const LLM_OPERATIONS = {
+  '/api/llm/contract': { operation: 'contract', estimateTokens: 5_000, courseCharge: 0 },
+  '/api/llm/material-analysis': {
+    operation: 'material-analysis',
+    estimateTokens: 20_000,
+    courseCharge: 0,
+  },
+  '/api/llm/outline': { operation: 'outline', estimateTokens: 40_000, courseCharge: 1 },
+  '/api/llm/detail': { operation: 'detail', estimateTokens: 30_000, courseCharge: 0 },
+  '/api/llm/exercises': { operation: 'exercises', estimateTokens: 15_000, courseCharge: 0 },
+  '/api/llm/chat': { operation: 'chat', estimateTokens: 10_000, courseCharge: 0 },
+  '/api/llm/generate': { operation: 'generate', estimateTokens: 80_000, courseCharge: 1 },
+};
 
 class BodyError extends Error {
   constructor(message, status) {
@@ -114,16 +135,42 @@ async function readRequestJson(req, res) {
   }
 }
 
+function hasMaterials(payload) {
+  return Array.isArray(payload?.materials) && payload.materials.length > 0;
+}
+
+function validateOutlineBasics(payload) {
+  const topic =
+    typeof payload?.topic === 'string' ? payload.topic.trim().replace(/\s+/g, ' ') : '';
+  const type = payload?.type;
+  if (!topic || topic.length > 140) {
+    throw new LlmServiceError(
+      'topic must be a non-empty string with at most 140 characters.',
+      { code: 'invalid_topic', status: 400 },
+    );
+  }
+  if (!LEARNING_TYPES.has(type)) {
+    throw new LlmServiceError('type must be one of: course, roadmap, guide, quiz.', {
+      code: 'invalid_type',
+      status: 400,
+    });
+  }
+  return {
+    topic,
+    type,
+    language:
+      typeof payload?.language === 'string' && payload.language.trim()
+        ? payload.language.trim()
+        : 'auto',
+    brief: payload?.brief,
+  };
+}
+
 /**
- * Connect/Express-compatible middleware exposing:
- *   GET  /api/llm/status   -> whether an external LLM is configured
- *   POST /api/llm/generate -> full LearningItem (kept for API consumers)
- *   POST /api/llm/outline  -> outline-only LearningItem (progressive flow)
- *   POST /api/llm/detail   -> one generated lesson / milestone / section / question
- *   POST /api/llm/exercises -> post-lesson question set + follow-up questions
- *   POST /api/llm/chat     -> AI tutor reply grounded in the current lesson
+ * Connect/Express-compatible middleware exposing the AI proxy.
  *
- * The API key never leaves the server.
+ * All cost-bearing endpoints require a signed-in account and enforce the
+ * server-side plan quota. Tests may opt out with `{ requireAuth: false }`.
  */
 export function llmApiPlugin() {
   return {
@@ -137,7 +184,71 @@ export function llmApiPlugin() {
   };
 }
 
-export function createLlmApiMiddleware() {
+export function createLlmApiMiddleware(options = {}) {
+  const requireAuth = options.requireAuth !== false;
+  const meteringEnabled = options.metering !== false && requireAuth;
+  const resolveUser = options.resolveUser ?? getSessionUser;
+  const activeByUser = new Map();
+  let globalActive = 0;
+
+  async function executeRoute(pathname, payload) {
+    if (pathname === '/api/llm/contract') {
+      const { contracts, model } = await generateContractsWithLlm({
+        topic: payload?.topic,
+        language: typeof payload?.language === 'string' ? payload.language : 'auto',
+        hints: payload?.hints,
+      });
+      return { contracts, engine: 'llm', model };
+    }
+
+    if (pathname === '/api/llm/material-analysis') {
+      if (
+        !Array.isArray(payload?.materials) ||
+        sanitizeMaterials(payload.materials).length === 0
+      ) {
+        throw new LlmServiceError('Provide at least one readable material.', {
+          code: 'invalid_materials',
+          status: 400,
+        });
+      }
+      const { analysis, model } = await analyzeMaterialsWithLlm({
+        topic: payload?.topic,
+        language: typeof payload?.language === 'string' ? payload.language : 'auto',
+        contract: payload?.contract,
+        materials: payload.materials,
+      });
+      return { analysis, engine: 'llm', model };
+    }
+
+    if (pathname === '/api/llm/detail') {
+      const { detail, model } = await generateDetailWithLlm(payload);
+      return { detail, engine: 'llm', model };
+    }
+
+    if (pathname === '/api/llm/exercises') {
+      const { exercises, followUpQuestions, model } = await generateExercisesWithLlm(payload);
+      return { exercises, followUpQuestions, engine: 'llm', model };
+    }
+
+    if (pathname === '/api/llm/chat') {
+      const { reply, model } = await generateChatReply(payload);
+      return { reply, engine: 'llm', model };
+    }
+
+    const basics = validateOutlineBasics(payload);
+    if (pathname === '/api/llm/generate') {
+      const { item, model } = await generateWithLlm(basics);
+      return { item, engine: 'llm', model };
+    }
+    const { item, model } = await generateOutlineWithLlm({
+      ...basics,
+      contract: payload?.contract,
+      goalHints: payload?.goalHints,
+      materials: payload?.materials,
+    });
+    return { item, engine: 'llm', model };
+  }
+
   return async function llmApiMiddleware(req, res, next) {
     const pathname = getPathname(req);
     if (!pathname.startsWith('/api/')) {
@@ -157,124 +268,129 @@ export function createLlmApiMiddleware() {
         return;
       }
 
-      if (
-        pathname === '/api/llm/generate' ||
-        pathname === '/api/llm/outline' ||
-        pathname === '/api/llm/contract' ||
-        pathname === '/api/llm/material-analysis' ||
-        pathname === '/api/llm/detail' ||
-        pathname === '/api/llm/exercises' ||
-        pathname === '/api/llm/chat'
-      ) {
-        if (req.method !== 'POST') {
-          sendError(res, 405, 'method_not_allowed', 'Use POST for this endpoint.', {
-            Allow: 'POST',
-          });
-          return;
-        }
-
-        const parsed = await readRequestJson(req, res);
-        if (!parsed.ok) return;
-        const payload = parsed.payload;
-
-        if (pathname === '/api/llm/contract') {
-          const { contracts, model } = await generateContractsWithLlm({
-            topic: payload?.topic,
-            language: typeof payload?.language === 'string' ? payload.language : 'auto',
-            hints: payload?.hints,
-          });
-          sendJson(res, 200, { contracts, engine: 'llm', model });
-          return;
-        }
-
-        if (pathname === '/api/llm/material-analysis') {
-          if (!Array.isArray(payload?.materials) || sanitizeMaterials(payload.materials).length === 0) {
-            sendError(res, 400, 'invalid_materials', 'Provide at least one readable material.');
-            return;
-          }
-          const { analysis, model } = await analyzeMaterialsWithLlm({
-            topic: payload?.topic,
-            language: typeof payload?.language === 'string' ? payload.language : 'auto',
-            contract: payload?.contract,
-            materials: payload.materials,
-          });
-          sendJson(res, 200, { analysis, engine: 'llm', model });
-          return;
-        }
-
-        if (pathname === '/api/llm/detail') {
-          const { detail, model } = await generateDetailWithLlm(payload);
-          sendJson(res, 200, { detail, engine: 'llm', model });
-          return;
-        }
-
-        if (pathname === '/api/llm/exercises') {
-          const { exercises, followUpQuestions, model } = await generateExercisesWithLlm(payload);
-          sendJson(res, 200, { exercises, followUpQuestions, engine: 'llm', model });
-          return;
-        }
-
-        if (pathname === '/api/llm/chat') {
-          const { reply, model } = await generateChatReply(payload);
-          sendJson(res, 200, { reply, engine: 'llm', model });
-          return;
-        }
-
-        const topic =
-          typeof payload?.topic === 'string' ? payload.topic.trim().replace(/\s+/g, ' ') : '';
-        const type = payload?.type;
-        const language =
-          typeof payload?.language === 'string' && payload.language.trim()
-            ? payload.language.trim()
-            : 'auto';
-
-        if (!topic || topic.length > 140) {
-          sendError(
-            res,
-            400,
-            'invalid_topic',
-            'topic must be a non-empty string with at most 140 characters.',
-          );
-          return;
-        }
-        if (!LEARNING_TYPES.has(type)) {
-          sendError(
-            res,
-            400,
-            'invalid_type',
-            'type must be one of: course, roadmap, guide, quiz.',
-          );
-          return;
-        }
-
-        const brief = payload?.brief;
-
-        if (pathname === '/api/llm/generate') {
-          const { item, model } = await generateWithLlm({ topic, type, language, brief });
-          sendJson(res, 200, { item, engine: 'llm', model });
-          return;
-        }
-
-        const { item, model } = await generateOutlineWithLlm({
-          topic,
-          type,
-          language,
-          brief,
-          contract: payload?.contract,
-          goalHints: payload?.goalHints,
-          materials: payload?.materials,
+      const operation = LLM_OPERATIONS[pathname];
+      if (!operation) {
+        sendError(res, 404, 'not_found', 'Unknown API route.');
+        return;
+      }
+      if (req.method !== 'POST') {
+        sendError(res, 405, 'method_not_allowed', 'Use POST for this endpoint.', {
+          Allow: 'POST',
         });
-        sendJson(res, 200, { item, engine: 'llm', model });
         return;
       }
 
-      sendError(res, 404, 'not_found', 'Unknown API route.');
+      let user = null;
+      if (requireAuth) {
+        user = await resolveUser(req);
+        if (!user) {
+          sendError(res, 401, 'auth_required', 'Sign in to use AI generation.');
+          return;
+        }
+      }
+
+      const parsed = await readRequestJson(req, res);
+      if (!parsed.ok) return;
+      const payload = parsed.payload;
+
+      const entitlement = user ? getEntitlement(user.id) : null;
+      const plan = entitlement?.plan ?? null;
+      if (plan && hasMaterials(payload) && !plan.limits.allowMaterials) {
+        sendError(
+          res,
+          403,
+          'plan_upgrade_required',
+          'Reference materials are not included in your current plan. Upgrade to use them.',
+        );
+        return;
+      }
+
+      const globalLimit = Math.max(
+        1,
+        Number(process.env.LLM_MAX_CONCURRENT) || 12,
+      );
+      let reservation = null;
+      let concurrencyCounted = false;
+      if (meteringEnabled && user && plan) {
+        const userActive = activeByUser.get(user.id) ?? 0;
+        if (userActive >= plan.limits.maxConcurrent || globalActive >= globalLimit) {
+          sendError(
+            res,
+            429,
+            'concurrency_limited',
+            'A previous AI request is still running. Wait for it to finish and try again.',
+            { 'Retry-After': '5' },
+          );
+          return;
+        }
+        try {
+          reservation = reserveUsage(user.id, plan, {
+            operation: operation.operation,
+            tokens: operation.estimateTokens,
+            courseCharge: operation.courseCharge,
+          });
+        } catch (error) {
+          if (error instanceof QuotaError) {
+            sendError(res, error.status, error.code, error.message, { 'Retry-After': '60' });
+            return;
+          }
+          throw error;
+        }
+        activeByUser.set(user.id, userActive + 1);
+        globalActive += 1;
+        concurrencyCounted = true;
+      }
+
+      const usageStore = createUsageStore();
+      const startedAt = Date.now();
+      let result;
+      let failure = null;
+      try {
+        result = await runWithUsageStore(usageStore, () =>
+          executeRoute(pathname, payload),
+        );
+      } catch (error) {
+        failure = error;
+      } finally {
+        if (meteringEnabled && user) {
+          try {
+            settleUsage({
+              reservation,
+              status: failure ? 'error' : 'success',
+              calls: usageStore.calls,
+              errorCode:
+                failure instanceof LlmServiceError
+                  ? failure.code
+                  : failure
+                    ? 'internal_error'
+                    : null,
+              durationMs: Date.now() - startedAt,
+              countCourse: !failure && operation.courseCharge > 0,
+            });
+          } catch (settleError) {
+            console.error('[llm-api] failed to settle usage:', settleError);
+          }
+        }
+        if (concurrencyCounted && user) {
+          const remaining = (activeByUser.get(user.id) ?? 1) - 1;
+          if (remaining <= 0) activeByUser.delete(user.id);
+          else activeByUser.set(user.id, remaining);
+          globalActive = Math.max(0, globalActive - 1);
+        }
+      }
+
+      if (failure) throw failure;
+      sendJson(res, 200, result);
     } catch (error) {
       if (error instanceof LlmServiceError) {
         if (error.status >= 500) {
           console.warn(`[llm-api] ${error.code}: ${error.message}`);
         }
         sendError(res, error.status, error.code, error.message);
+        return;
+      }
+      if (error instanceof BodyError) {
+        sendError(res, error.status, 'invalid_request', error.message);
         return;
       }
       console.error('[llm-api] unexpected error:', error);

@@ -77,7 +77,26 @@ const LLM_ERROR_MESSAGE_KEYS: Record<string, string> = {
   llm_rejected: 'The LLM provider rejected the request.',
   llm_empty: 'The LLM returned an unusable response.',
   llm_bad_response: 'The LLM returned an unusable response.',
+  auth_required: 'Sign in to use AI generation.',
+  quota_exceeded:
+    'Your monthly AI quota is used up. Upgrade your plan or wait for the next period.',
+  course_limit_reached:
+    'You have used all courses in this month’s plan. Upgrade to keep generating.',
+  plan_upgrade_required:
+    'This feature is not included in your current plan. Upgrade to use it.',
+  concurrency_limited:
+    'A previous AI request is still running. Wait for it to finish and try again.',
+  rate_limited: 'Too many requests. Try again in a moment.',
 };
+
+export function isAccountGateLlmError(error: unknown): boolean {
+  return (
+    error instanceof LlmClientError &&
+    ['auth_required', 'quota_exceeded', 'course_limit_reached', 'plan_upgrade_required', 'concurrency_limited'].includes(
+      error.code,
+    )
+  );
+}
 
 /** Human-friendly reason for a failed LLM call, localized for toasts and inline errors. */
 export function describeLlmError(error: unknown, language: UiLanguage): string {

@@ -9,23 +9,27 @@ import {
   type Context,
   type ReactNode,
 } from 'react';
-import {
-  authenticate,
-  ensureDemoAccount,
-  registerUser,
-  toAuthUser,
-} from '../lib/auth';
+import { clearCachedUser, loadCachedUser, saveCachedUser } from '../lib/auth';
 import {
   GUEST_ID,
   emptyData,
-  getSessionUserId,
   loadUserData,
-  loadUsers,
   mergeUserData,
+  mergeUserDataLatest,
   saveUserData,
-  setSessionUserId,
-  type StoredUser,
 } from '../lib/storage';
+import {
+  ApiError,
+  accountErrorMessage,
+  fetchAccountOverview,
+  fetchRemoteUserData,
+  saveRemoteUserData,
+  signInAccount,
+  signInDemoAccount,
+  signOutAccount,
+  signUpAccount,
+} from '../lib/account';
+import { buildDemoData } from '../lib/seed';
 import { upgradeCuratedChineseItems } from '../lib/contentUpgrade';
 import {
   captureCourseEdit,
@@ -41,6 +45,7 @@ import {
   type Translator,
 } from '../i18n';
 import type {
+  AccountOverview,
   ActivityEvent,
   ActivityKind,
   AuthUser,
@@ -72,6 +77,7 @@ export interface AppDataValue {
   user: AuthUser | null;
   data: UserData;
   authMode: AuthMode | null;
+  account: AccountOverview | null;
 }
 
 export interface AppPreferencesValue {
@@ -91,6 +97,7 @@ export interface AppActionsValue {
   signUp: (name: string, email: string, password: string) => Promise<void>;
   signInDemo: () => Promise<void>;
   signOut: () => void;
+  refreshAccount: () => Promise<AccountOverview | null>;
   addItem: (item: LearningItem) => void;
   updateItem: (
     itemId: string,
@@ -211,6 +218,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [data, setData] = useState<UserData>(emptyData);
+  const [account, setAccount] = useState<AccountOverview | null>(null);
   const [authMode, setAuthMode] = useState<AuthMode | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved');
@@ -220,6 +228,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const dataRef = useRef(data);
   const userRef = useRef(user);
+  const serverVersionRef = useRef(0);
+  const remoteSaveSeqRef = useRef(0);
   const languageRef = useRef(language);
   const tRef = useRef<Translator>((text, vars) => translate(language, text, vars));
   dataRef.current = data;
@@ -286,28 +296,55 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Restore the session and make sure the demo account exists.
+  // Restore the server session (HttpOnly cookie) and sync the account workspace.
   useEffect(() => {
     let cancelled = false;
 
     (async () => {
       try {
-        await ensureDemoAccount(languageRef.current);
+        const overview = await fetchAccountOverview();
+        if (cancelled) return;
+        setAccount(overview);
+        if (overview.user) {
+          saveCachedUser(overview.user);
+          let remote = { data: emptyData(), version: 0 };
+          try {
+            remote = await fetchRemoteUserData();
+          } catch {
+            // Offline data still comes from the local cache below.
+          }
+          const cached = loadUserData(overview.user.id);
+          const merged = upgradeCuratedChineseItems(
+            mergeUserDataLatest(remote.data, cached),
+          );
+          serverVersionRef.current = remote.version;
+          setUser(overview.user);
+          setData(merged);
+          saveUserData(overview.user.id, merged);
+          if (JSON.stringify(merged) !== JSON.stringify(remote.data)) {
+            try {
+              const saved = await saveRemoteUserData(merged, remote.version);
+              serverVersionRef.current = saved.version;
+            } catch {
+              // The normal save loop will retry and merge conflicts.
+            }
+          }
+        } else {
+          setUser(null);
+          setData(upgradeCuratedChineseItems(loadUserData(GUEST_ID)));
+        }
       } catch {
-        // Ignore seeding errors; the guest workspace should still open.
+        const cachedUser = loadCachedUser();
+        if (cachedUser) {
+          setUser(cachedUser);
+          setData(upgradeCuratedChineseItems(loadUserData(cachedUser.id)));
+        } else {
+          setUser(null);
+          setData(upgradeCuratedChineseItems(loadUserData(GUEST_ID)));
+        }
+      } finally {
+        if (!cancelled) setReady(true);
       }
-      if (cancelled) return;
-
-      const sessionId = getSessionUserId();
-      let sessionUser: AuthUser | null = null;
-      if (sessionId) {
-        const stored = loadUsers().find((entry) => entry.id === sessionId);
-        if (stored) sessionUser = toAuthUser(stored);
-      }
-
-      setUser(sessionUser);
-      setData(upgradeCuratedChineseItems(loadUserData(sessionUser ? sessionUser.id : GUEST_ID)));
-      setReady(true);
     })();
 
     return () => {
@@ -315,35 +352,104 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const pushRemoteSave = useCallback(
+    async (userId: string, snapshot: UserData, quiet = false) => {
+      if (!userRef.current || userRef.current.id !== userId) return;
+      const seq = ++remoteSaveSeqRef.current;
+      setSaveStatus('saving');
+      try {
+        const saved = await saveRemoteUserData(snapshot, serverVersionRef.current);
+        serverVersionRef.current = saved.version;
+        if (seq === remoteSaveSeqRef.current) {
+          setSaveStatus('saved');
+          setStorageError(null);
+          lastSaveFailedRef.current = false;
+        }
+      } catch (error) {
+        if (error instanceof ApiError && error.code === 'version_conflict') {
+          const payload = error.payload as { data?: UserData; version?: number } | null;
+          const serverData =
+            payload?.data && Array.isArray(payload.data.items) ? payload.data : emptyData();
+          const merged = upgradeCuratedChineseItems(
+            mergeUserDataLatest(serverData, snapshot),
+          );
+          serverVersionRef.current = Number(payload?.version ?? 0);
+          setData(merged);
+          saveUserData(userId, merged);
+          try {
+            const retried = await saveRemoteUserData(merged, serverVersionRef.current);
+            serverVersionRef.current = retried.version;
+            if (seq === remoteSaveSeqRef.current) {
+              setSaveStatus('saved');
+              setStorageError(null);
+              lastSaveFailedRef.current = false;
+            }
+          } catch (retryError) {
+            const message = tRef.current(accountErrorMessage(retryError));
+            setSaveStatus('error');
+            setStorageError(message);
+          }
+          return;
+        }
+        const message =
+          error instanceof ApiError && error.status === 401
+            ? tRef.current('Your session expired. Sign in again to sync your progress.')
+            : tRef.current(accountErrorMessage(error));
+        setSaveStatus('error');
+        setStorageError(message);
+        if (!quiet) {
+          const now = Date.now();
+          if (
+            !lastSaveFailedRef.current ||
+            now - lastStorageNoticeRef.current > STORAGE_NOTICE_COOLDOWN_MS
+          ) {
+            lastStorageNoticeRef.current = now;
+            notify(message);
+          }
+        }
+        lastSaveFailedRef.current = true;
+      }
+    },
+    [notify],
+  );
+
   const persistNow = useCallback(
     (userId: string, snapshot: UserData, quiet = false) => {
       const result = saveUserData(userId, snapshot);
-      if (result.ok) {
+      if (!result.ok) {
+        setSaveStatus('error');
+        const message =
+          result.reason === 'quota'
+            ? 'Browser storage is full. Export your data and remove old items.'
+            : result.reason === 'unavailable'
+              ? 'Browser storage is unavailable. Progress will only last for this tab.'
+              : 'Could not save your progress to this browser.';
+        const localized = tRef.current(message);
+        setStorageError(localized);
+        if (!quiet) {
+          const now = Date.now();
+          if (
+            !lastSaveFailedRef.current ||
+            now - lastStorageNoticeRef.current > STORAGE_NOTICE_COOLDOWN_MS
+          ) {
+            lastStorageNoticeRef.current = now;
+            notify(localized);
+          }
+        }
+        lastSaveFailedRef.current = true;
+        return false;
+      }
+      if (userId !== GUEST_ID && userRef.current?.id === userId) {
+        setSaveStatus('saving');
+        void pushRemoteSave(userId, snapshot, quiet);
+      } else {
         setSaveStatus('saved');
         setStorageError(null);
         lastSaveFailedRef.current = false;
-        return true;
       }
-      setSaveStatus('error');
-      const message =
-        result.reason === 'quota'
-          ? 'Browser storage is full. Export your data and remove old items.'
-          : result.reason === 'unavailable'
-            ? 'Browser storage is unavailable. Progress will only last for this tab.'
-            : 'Could not save your progress to this browser.';
-      const localized = tRef.current(message);
-      setStorageError(localized);
-      if (!quiet) {
-        const now = Date.now();
-        if (!lastSaveFailedRef.current || now - lastStorageNoticeRef.current > STORAGE_NOTICE_COOLDOWN_MS) {
-          lastStorageNoticeRef.current = now;
-          notify(localized);
-        }
-      }
-      lastSaveFailedRef.current = true;
-      return false;
+      return true;
     },
-    [notify],
+    [notify, pushRemoteSave],
   );
 
   const cancelPendingSave = useCallback(() => {
@@ -404,68 +510,178 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const openAuth = useCallback((mode: AuthMode = 'signin') => setAuthMode(mode), []);
   const closeAuth = useCallback(() => setAuthMode(null), []);
 
+  const refreshAccount = useCallback(async () => {
+    try {
+      const overview = await fetchAccountOverview();
+      setAccount(overview);
+      if (overview.user) saveCachedUser(overview.user);
+      return overview;
+    } catch (error) {
+      notify(tRef.current(accountErrorMessage(error)));
+      return null;
+    }
+  }, [notify]);
+
   const completeAuth = useCallback(
-    (stored: StoredUser, welcome: string) => {
-      const existingUser = userRef.current;
-      const accountData = loadUserData(stored.id);
-      const merged = upgradeCuratedChineseItems(
-        existingUser ? accountData : mergeUserData(accountData, dataRef.current),
-      );
+    async (
+      serverUser: AuthUser,
+      mode: 'signin' | 'signup' | 'demo',
+      welcome: string,
+      seedData?: UserData,
+    ) => {
+      let remote = { data: emptyData(), version: 0 };
+      let overview: AccountOverview | null = null;
+      try {
+        remote = await fetchRemoteUserData();
+      } catch {
+        // Fall back to local cache if the data endpoint is briefly unavailable.
+      }
+      try {
+        overview = await fetchAccountOverview();
+      } catch {
+        // The account can be refreshed after the workspace is displayed.
+      }
+      const cached = loadUserData(serverUser.id);
+      const guestSnapshot = dataRef.current;
+      let base: UserData;
+      if (mode === 'signup' || mode === 'demo') {
+        base = mergeUserDataLatest(remote.data, seedData ?? guestSnapshot);
+      } else {
+        base = mergeUserDataLatest(remote.data, cached);
+      }
+      const merged = upgradeCuratedChineseItems(base);
 
       cancelPendingSave();
       courseHistoryRef.current.clear();
-      if (!existingUser) {
+      if (mode === 'signup' || mode === 'demo') {
         // Guest work now belongs to the account.
         saveUserData(GUEST_ID, emptyData());
       }
-      persistNow(stored.id, merged, true);
-      setSessionUserId(stored.id);
-      setUser(toAuthUser(stored));
+      saveUserData(serverUser.id, merged);
+      saveCachedUser(serverUser);
+      serverVersionRef.current = remote.version;
+      if (JSON.stringify(merged) !== JSON.stringify(remote.data)) {
+        try {
+          const saved = await saveRemoteUserData(merged, remote.version);
+          serverVersionRef.current = saved.version;
+        } catch (error) {
+          notify(tRef.current(accountErrorMessage(error)));
+        }
+      }
+      setUser(serverUser);
       setData(merged);
+      if (overview) {
+        setAccount(overview);
+      } else {
+        try {
+          setAccount(await fetchAccountOverview());
+        } catch {
+          setAccount(null);
+        }
+      }
       setAuthMode(null);
       notify(welcome);
     },
-    [cancelPendingSave, notify, persistNow],
+    [cancelPendingSave, notify],
   );
 
   const signIn = useCallback(
     async (email: string, password: string) => {
-      const stored = await authenticate(email, password);
-      if (!stored) throw new Error(tRef.current('Incorrect email or password. Try again.'));
-      completeAuth(
-        stored,
-        tRef.current('Welcome back, {name}!', { name: stored.name.split(' ')[0] }),
-      );
+      try {
+        const { user: serverUser } = await signInAccount(email, password);
+        await completeAuth(
+          serverUser,
+          'signin',
+          tRef.current('Welcome back, {name}!', { name: serverUser.name.split(' ')[0] }),
+        );
+      } catch (error) {
+        throw new Error(accountErrorMessage(error));
+      }
     },
     [completeAuth],
   );
 
   const signUp = useCallback(
     async (name: string, email: string, password: string) => {
-      const stored = await registerUser(name, email, password);
-      completeAuth(
-        stored,
-        tRef.current('Welcome to Skilltrail, {name}!', { name: stored.name.split(' ')[0] }),
-      );
+      try {
+        const { user: serverUser } = await signUpAccount(name, email, password);
+        await completeAuth(
+          serverUser,
+          'signup',
+          tRef.current('Welcome to Skilltrail, {name}!', {
+            name: serverUser.name.split(' ')[0],
+          }),
+        );
+      } catch (error) {
+        throw new Error(accountErrorMessage(error));
+      }
     },
     [completeAuth],
   );
 
   const signInDemo = useCallback(async () => {
-    const stored = await ensureDemoAccount(languageRef.current);
-    completeAuth(stored, tRef.current('Signed in to the demo workspace'));
+    try {
+      const demoData = buildDemoData(languageRef.current);
+      const { user: serverUser } = await signInDemoAccount();
+      await completeAuth(
+        serverUser,
+        'demo',
+        tRef.current('Signed in to the demo workspace'),
+        demoData,
+      );
+    } catch (error) {
+      throw new Error(accountErrorMessage(error));
+    }
   }, [completeAuth]);
 
   const signOut = useCallback(() => {
     flushPendingSave();
     cancelPendingSave();
     courseHistoryRef.current.clear();
-    setSessionUserId(null);
+    clearCachedUser();
+    serverVersionRef.current = 0;
+    void signOutAccount().catch(() => {
+      // The browser session cookie is cleared on the next request anyway.
+    });
     setUser(null);
     setData(upgradeCuratedChineseItems(loadUserData(GUEST_ID)));
     setAuthMode(null);
+    void fetchAccountOverview()
+      .then((overview) => setAccount(overview))
+      .catch(() => setAccount(null));
     notify(tRef.current('Signed out'));
   }, [cancelPendingSave, flushPendingSave, notify]);
+
+  // Keep plan/usage state fresh so quota warnings and the account badge track
+  // server-side metering without forcing the user to reload.
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    const refresh = async () => {
+      try {
+        const overview = await fetchAccountOverview();
+        if (cancelled) return;
+        setAccount(overview);
+        if (overview.user) {
+          saveCachedUser(overview.user);
+        } else {
+          setUser(null);
+          clearCachedUser();
+          setData(upgradeCuratedChineseItems(loadUserData(GUEST_ID)));
+          setAuthMode(null);
+        }
+      } catch {
+        // Keep the last known plan/usage while offline.
+      }
+    };
+    const timer = window.setInterval(refresh, 30_000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [user]);
 
   const addItem = useCallback((item: LearningItem) => {
     setData((previous) => ({
@@ -727,8 +943,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const dataValue = useMemo<AppDataValue>(
-    () => ({ ready, user, data, authMode }),
-    [ready, user, data, authMode],
+    () => ({ ready, user, data, authMode, account }),
+    [ready, user, data, authMode, account],
   );
   const preferencesValue = useMemo<AppPreferencesValue>(
     () => ({
@@ -750,6 +966,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       signUp,
       signInDemo,
       signOut,
+      refreshAccount,
       addItem,
       updateItem,
       undoItemEdit,
@@ -769,6 +986,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       signUp,
       signInDemo,
       signOut,
+      refreshAccount,
       addItem,
       updateItem,
       undoItemEdit,

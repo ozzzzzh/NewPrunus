@@ -5,9 +5,11 @@ import { useAppActions, useAppPreferences } from '../context/AppContext';
 import { generateLocalLearningItem } from '../engine/local';
 import { GenerationProgress } from './GenerationProgress';
 import {
+  LlmClientError,
   describeLlmError,
   generateContractsWithLlm,
   generateOutlineWithLlm,
+  isAccountGateLlmError,
   refreshLlmStatus,
   type LlmStatus,
 } from '../engine/llm';
@@ -130,7 +132,7 @@ function EnginePill({ status, className }: { status: LlmStatus | null; className
 }
 
 export function GeneratorCard() {
-  const { addItem, notify } = useAppActions();
+  const { addItem, notify, refreshAccount, openAuth } = useAppActions();
   const { language, t } = useAppPreferences();
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -325,6 +327,17 @@ export function GeneratorCard() {
         usedLlm = true;
       } catch (caught) {
         if (controller.signal.aborted) return;
+        if (isAccountGateLlmError(caught)) {
+          window.clearInterval(interval);
+          setLoading(false);
+          setUsingLlm(false);
+          setPhase(0);
+          setError(describeLlmError(caught, language));
+          if (caught instanceof LlmClientError && caught.code === 'auth_required') {
+            openAuth('signin');
+          }
+          return;
+        }
         fallbackMessage = t('LLM fallback: {reason}. Local engine used.', {
           reason: describeLlmError(caught, language).replace(/[.。]$/, ''),
         });
@@ -388,6 +401,7 @@ export function GeneratorCard() {
 
     requestRef.current = null;
     addItem(item);
+    void refreshAccount();
 
     if (fallbackMessage) {
       notify(fallbackMessage);
@@ -426,19 +440,29 @@ export function GeneratorCard() {
     setContractError(null);
     setContractLoading(true);
     let drafts: OutcomeContract[] = [];
+    let blockedByAccount = false;
     try {
       if (status?.configured) {
         try {
           const result = await generateContractsWithLlm(value, language, hints);
           drafts = result.contracts;
         } catch (caught) {
-          notify(
-            t('LLM fallback: {reason}. Local engine used.', {
-              reason: describeLlmError(caught, language).replace(/[.。]$/, ''),
-            }),
-          );
+          if (isAccountGateLlmError(caught)) {
+            blockedByAccount = true;
+            setContractError(describeLlmError(caught, language));
+            if (caught instanceof LlmClientError && caught.code === 'auth_required') {
+              openAuth('signin');
+            }
+          } else {
+            notify(
+              t('LLM fallback: {reason}. Local engine used.', {
+                reason: describeLlmError(caught, language).replace(/[.。]$/, ''),
+              }),
+            );
+          }
         }
       }
+      if (blockedByAccount) return;
       if (drafts.length === 0) drafts = buildLocalContracts(value, language, hints);
       setContracts(drafts);
       setContractIndex(0);

@@ -9,6 +9,9 @@ import {
   reportSharedPath,
   updateSharedPath,
 } from './community-store.mjs';
+import { getSessionUser } from './auth.mjs';
+import { getEntitlement } from './billing.mjs';
+import { clientIp as resolveClientIp } from './rate-limit.mjs';
 
 const MAX_BODY_BYTES = 600 * 1024;
 const RATE_WINDOW_MS = 60 * 60 * 1000;
@@ -17,6 +20,7 @@ const RATE_LIMITS = {
   feedback: 60,
   report: 30,
   write: 60,
+  reuse: 240,
 };
 const rateBuckets = new Map();
 
@@ -82,9 +86,30 @@ function readJsonBody(req) {
 }
 
 function clientIp(req) {
-  const forwarded = req.headers?.['x-forwarded-for'];
-  if (typeof forwarded === 'string' && forwarded.trim()) return forwarded.split(',')[0].trim();
-  return req.socket?.remoteAddress ?? 'unknown';
+  return resolveClientIp(req);
+}
+
+function requireCommunityUser(req, res) {
+  const user = getSessionUser(req);
+  if (!user) {
+    sendError(res, 401, 'auth_required', 'Sign in to use this shared library action.');
+    return null;
+  }
+  return user;
+}
+
+function canShare(user, res) {
+  const { plan } = getEntitlement(user.id);
+  if (!plan.limits.allowCommunityShare) {
+    sendError(
+      res,
+      403,
+      'plan_upgrade_required',
+      'Publishing to the shared library is not included in your current plan.',
+    );
+    return false;
+  }
+  return true;
 }
 
 function checkRateLimit(req, bucketName) {
@@ -110,13 +135,20 @@ async function handleCommunity(req, res, pathname) {
       return;
     }
     if (method === 'POST') {
+      const user = requireCommunityUser(req, res);
+      if (!user) return;
+      if (!canShare(user, res)) return;
       if (!checkRateLimit(req, 'publish')) {
         sendError(res, 429, 'rate_limited', 'Too many publishes from this address. Try again later.');
         return;
       }
       const body = await readJsonBody(req);
-      const authorName = typeof body.authorName === 'string' ? body.authorName : '';
-      const result = publishPath({ path: body.path ?? body, authorName });
+      const authorName =
+        (typeof body.authorName === 'string' && body.authorName.trim()) || user.name;
+      const result = publishPath(
+        { path: body.path ?? body, authorName },
+        { ownerUserId: user.id },
+      );
       sendJson(res, 201, result);
       return;
     }
@@ -137,6 +169,10 @@ async function handleCommunity(req, res, pathname) {
       sendError(res, 405, 'method_not_allowed', 'Use POST for this endpoint.');
       return;
     }
+    if (!checkRateLimit(req, 'reuse')) {
+      sendError(res, 429, 'rate_limited', 'Too many reuse requests. Try again later.');
+      return;
+    }
     sendJson(res, 200, incrementPathReuse(id));
     return;
   }
@@ -146,12 +182,14 @@ async function handleCommunity(req, res, pathname) {
       sendError(res, 405, 'method_not_allowed', 'Use POST for this endpoint.');
       return;
     }
+    const user = requireCommunityUser(req, res);
+    if (!user) return;
     if (!checkRateLimit(req, 'feedback')) {
       sendError(res, 429, 'rate_limited', 'Too many feedback submissions. Try again later.');
       return;
     }
     const body = await readJsonBody(req);
-    const summary = addPathFeedback(id, body);
+    const summary = addPathFeedback(id, body, { userId: user.id });
     sendJson(res, 201, { feedback: summary });
     return;
   }
@@ -161,12 +199,14 @@ async function handleCommunity(req, res, pathname) {
       sendError(res, 405, 'method_not_allowed', 'Use POST for this endpoint.');
       return;
     }
+    const user = requireCommunityUser(req, res);
+    if (!user) return;
     if (!checkRateLimit(req, 'report')) {
       sendError(res, 429, 'rate_limited', 'Too many reports. Try again later.');
       return;
     }
     const body = await readJsonBody(req);
-    sendJson(res, 200, reportSharedPath(id, body?.reason));
+    sendJson(res, 200, reportSharedPath(id, body?.reason, { userId: user.id }));
     return;
   }
 
@@ -175,22 +215,31 @@ async function handleCommunity(req, res, pathname) {
     return;
   }
   if (method === 'PUT' || method === 'DELETE') {
+    const user = requireCommunityUser(req, res);
+    if (!user) return;
     if (!checkRateLimit(req, 'write')) {
       sendError(res, 429, 'rate_limited', 'Too many changes. Try again later.');
       return;
     }
-    const token = req.headers?.['x-owner-token'];
-    if (typeof token !== 'string' || !token) {
-      sendError(res, 403, 'forbidden', 'An owner token is required for this action.');
-      return;
-    }
+    const token = typeof req.headers?.['x-owner-token'] === 'string' ? req.headers['x-owner-token'] : '';
     if (method === 'DELETE') {
-      sendJson(res, 200, deleteSharedPath(id, token));
+      sendJson(res, 200, deleteSharedPath(id, token, { userId: user.id }));
       return;
     }
+    if (!canShare(user, res)) return;
     const body = await readJsonBody(req);
-    const authorName = typeof body.authorName === 'string' ? body.authorName : '';
-    sendJson(res, 200, updateSharedPath(id, token, { path: body.path ?? body, authorName }));
+    const authorName =
+      (typeof body.authorName === 'string' && body.authorName.trim()) || user.name;
+    sendJson(
+      res,
+      200,
+      updateSharedPath(
+        id,
+        token,
+        { path: body.path ?? body, authorName },
+        { userId: user.id },
+      ),
+    );
     return;
   }
   sendError(res, 405, 'method_not_allowed', 'Use GET, PUT or DELETE for this endpoint.');

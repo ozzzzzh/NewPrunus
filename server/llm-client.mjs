@@ -1,5 +1,6 @@
 import { LEARNING_TYPES, LlmOutputError, LlmServiceError, getLlmConfig } from './llm-config.mjs';
 import { cleanString, extractJsonObject } from './llm-normalize.mjs';
+import { estimateTokensFromText, recordProviderUsage } from './llm-usage-context.mjs';
 
 function extractMessageContent(data) {
   const choice = data && Array.isArray(data.choices) ? data.choices[0] : null;
@@ -20,6 +21,34 @@ function extractMessageContent(data) {
 
 function chatCompletionsUrl(baseUrl) {
   return /\/chat\/completions$/.test(baseUrl) ? baseUrl : `${baseUrl}/chat/completions`;
+}
+
+function finiteTokenCount(value) {
+  const number = Number(value);
+  return Number.isFinite(number) && number >= 0 ? number : null;
+}
+
+function recordUsageFromProvider(data, config, messages, content) {
+  const raw = data && typeof data === 'object' && data.usage && typeof data.usage === 'object'
+    ? data.usage
+    : null;
+  const inputTokens =
+    finiteTokenCount(raw?.prompt_tokens) ?? finiteTokenCount(raw?.input_tokens);
+  const outputTokens =
+    finiteTokenCount(raw?.completion_tokens) ?? finiteTokenCount(raw?.output_tokens);
+  const cacheHitTokens =
+    finiteTokenCount(raw?.prompt_cache_hit_tokens) ??
+    finiteTokenCount(raw?.prompt_tokens_details?.cached_tokens) ??
+    finiteTokenCount(raw?.input_tokens_details?.cached_tokens) ??
+    0;
+  const estimated = inputTokens === null && outputTokens === null;
+  recordProviderUsage({
+    inputTokens: inputTokens ?? estimateTokensFromText(messages),
+    outputTokens: outputTokens ?? estimateTokensFromText(content),
+    cacheHitTokens,
+    estimated,
+    model: typeof data?.model === 'string' && data.model ? data.model : config.model,
+  });
 }
 
 async function requestChatCompletion(messages, config, options = { jsonMode: true, minimal: false }) {
@@ -110,6 +139,9 @@ async function requestChatCompletion(messages, config, options = { jsonMode: tru
   }
 
   if (data?.choices?.[0]?.finish_reason === 'length') {
+    // Usage is still recorded: the provider charged for the truncated reply.
+    const contentForUsage = extractMessageContent(data);
+    recordUsageFromProvider(data, config, messages, contentForUsage);
     throw new LlmServiceError('The LLM response was cut off before it finished.', {
       code: 'llm_truncated',
       status: 502,
@@ -117,6 +149,7 @@ async function requestChatCompletion(messages, config, options = { jsonMode: tru
   }
 
   const content = extractMessageContent(data);
+  recordUsageFromProvider(data, config, messages, content);
   if (!content.trim()) {
     throw new LlmServiceError('The LLM provider returned an empty response.', {
       code: 'llm_empty',

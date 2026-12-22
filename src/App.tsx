@@ -6,6 +6,7 @@ import { LogoMark } from './components/Logo';
 import { Toast } from './components/Toast';
 import {
   AppProvider,
+  useAppData,
   useAppPreferences,
   useAppReady,
   useAppStorage,
@@ -30,6 +31,14 @@ const Community = lazy(() =>
 );
 const CommunityPath = lazy(() =>
   import('./pages/Community').then((module) => ({ default: module.CommunityPath })),
+);
+const Pricing = lazy(() => import('./pages/Pricing').then((module) => ({ default: module.Pricing })));
+const Billing = lazy(() => import('./pages/Billing').then((module) => ({ default: module.Billing })));
+const VerifyEmailPage = lazy(() =>
+  import('./pages/AccountAction').then((module) => ({ default: module.VerifyEmailPage })),
+);
+const ResetPasswordPage = lazy(() =>
+  import('./pages/AccountAction').then((module) => ({ default: module.ResetPasswordPage })),
 );
 
 function ScrollToTop() {
@@ -90,9 +99,10 @@ function RouteFallback({ t }: { t: Translator }) {
 
 function Footer() {
   const { language, t } = useAppPreferences();
+  const { user } = useAppData();
   const { saveStatus, storageError } = useAppStorage();
-  const statusLabel =
-    storageError ?? (saveStatus === 'saving' ? t('Saving…') : t('Saved to this browser'));
+  const savedLabel = user ? t('Saved to your account') : t('Saved to this browser');
+  const statusLabel = storageError ?? (saveStatus === 'saving' ? t('Saving…') : savedLabel);
   const buildLabel = new Date(__APP_BUILD_TIME__).toLocaleString(
     language === 'zh' ? 'zh-CN' : 'en-US',
     { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' },
@@ -102,7 +112,9 @@ function Footer() {
       <div className="mx-auto flex max-w-[1600px] flex-col gap-1.5 px-4 py-7 text-xs leading-5 text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
         <p>{t('Skilltrail — turn any goal into a learning path.')}</p>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span>{t('Built with React + Tailwind CSS. Progress stays in this browser.')}</span>
+          <span>
+            {t('Built with React + Tailwind CSS. Progress syncs to your account when signed in.')}
+          </span>
           <span
             title={t('Built {time}', { time: buildLabel })}
             className="rounded-md border border-[var(--line-subtle)] bg-[var(--surface-faint)] px-2 py-0.5 font-mono text-[10px] text-slate-500"
@@ -153,6 +165,24 @@ function AppShell() {
             <Route path="/community" element={<Community />} />
             <Route path="/community/:id" element={<CommunityPath />} />
             <Route path="/library" element={<Library />} />
+            <Route path="/pricing" element={<Pricing />} />
+            <Route path="/billing" element={<Billing />} />
+            <Route
+              path="/verify-email"
+              element={
+                <Suspense fallback={<RouteFallback t={t} />}>
+                  <VerifyEmailPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/reset-password"
+              element={
+                <Suspense fallback={<RouteFallback t={t} />}>
+                  <ResetPasswordPage />
+                </Suspense>
+              }
+            />
             <Route path="/learn/:id" element={<Learn />} />
             <Route path="*" element={<NotFound />} />
           </Routes>

@@ -1,6 +1,7 @@
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { Moon, Sun } from 'lucide-react';
 import { useAppActions, useAppData, useAppPreferences } from '../context/AppContext';
+import { planDisplayName } from '../lib/account';
 import { cn } from '../lib/utils';
 import { Logo } from './Logo';
 
@@ -11,7 +12,7 @@ interface NavItem {
 }
 
 export function Header() {
-  const { user } = useAppData();
+  const { user, account } = useAppData();
   const { openAuth, signOut } = useAppActions();
   const { language, toggleLanguage, theme, toggleTheme, t } = useAppPreferences();
 
@@ -20,6 +21,7 @@ export function Header() {
     { to: '/explore', label: t('Explore') },
     { to: '/community', label: t('Shared paths') },
     { to: '/library', label: t('Library') },
+    { to: '/pricing', label: t('Pricing') },
   ];
 
   return (
@@ -80,6 +82,15 @@ export function Header() {
               <span className="hidden max-w-[140px] truncate px-2 text-sm text-slate-400 md:block">
                 {user.name}
               </span>
+              {account?.plan ? (
+                <Link
+                  to="/billing"
+                  title={t('Plan and usage')}
+                  className="focus-ring hidden items-center rounded-full border border-brand-400/20 bg-brand-500/10 px-2.5 py-1 text-[11px] font-medium text-brand-200 transition hover:bg-brand-500/15 sm:inline-flex"
+                >
+                  {planDisplayName(account.plan, language)}
+                </Link>
+              ) : null}
               <button
                 type="button"
                 onClick={signOut}

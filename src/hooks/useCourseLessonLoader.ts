@@ -40,7 +40,7 @@ export function useCourseLessonLoader({
   loaded,
   hasExercises,
 }: LessonLoaderArgs) {
-  const { updateItem } = useAppActions();
+  const { updateItem, refreshAccount } = useAppActions();
   const { language } = useAppPreferences();
   const contentLanguage = item.language ?? language;
   const itemRef = useRef(item);
@@ -112,6 +112,7 @@ export function useCourseLessonLoader({
             })),
           };
         });
+        void refreshAccount();
       })
       .catch((caught) => {
         if (caught instanceof LlmClientError && caught.code === 'cancelled') return;
@@ -126,6 +127,7 @@ export function useCourseLessonLoader({
     contentLanguage,
     detailRetryTick,
     updateItem,
+    refreshAccount,
   ]);
 
   useEffect(() => {
@@ -164,6 +166,7 @@ export function useCourseLessonLoader({
             })),
           };
         });
+        void refreshAccount();
       })
       .catch((caught) => {
         if (caught instanceof LlmClientError && caught.code === 'cancelled') return;
@@ -181,6 +184,7 @@ export function useCourseLessonLoader({
     contentLanguage,
     exercisesRetryTick,
     updateItem,
+    refreshAccount,
   ]);
 
   const currentDetailError = detailError?.lessonId === lessonId ? detailError.message : null;

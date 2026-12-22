@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createLlmApiMiddleware } from './llm-api.mjs';
+import { createAccountApiMiddleware } from './account-api.mjs';
 import { createCommunityApiMiddleware } from './community-api.mjs';
 import { createMaterialsApiMiddleware } from './materials-api.mjs';
 import { getLlmStatus, loadEnv } from './llm.mjs';
@@ -16,8 +17,17 @@ const host = process.env.HOST || '127.0.0.1';
 
 const app = express();
 app.disable('x-powered-by');
+if ((process.env.TRUST_PROXY ?? '0').trim() === '1') app.set('trust proxy', 1);
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
 app.use(createCommunityApiMiddleware());
 app.use(createMaterialsApiMiddleware());
+app.use(createAccountApiMiddleware());
 app.use(createLlmApiMiddleware());
 
 if (existsSync(join(distDir, 'index.html'))) {

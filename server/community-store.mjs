@@ -1,10 +1,9 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getDb } from './db.mjs';
 import { sanitizeContractContext } from './llm-contract.mjs';
-
-const STORE_VERSION = 1;
 
 export class CommunityError extends Error {
   constructor(status, code, message) {
@@ -15,33 +14,84 @@ export class CommunityError extends Error {
   }
 }
 
-function storeFile() {
+function legacyStoreFile() {
   const dir = process.env.COMMUNITY_DATA_DIR
     ? resolve(process.env.COMMUNITY_DATA_DIR)
     : resolve(dirname(fileURLToPath(import.meta.url)), '..', 'data');
   return join(dir, 'community.json');
 }
 
-function loadStore() {
-  const file = storeFile();
-  if (!existsSync(file)) return { version: STORE_VERSION, paths: [] };
+function parseJsonArray(value) {
   try {
-    const parsed = JSON.parse(readFileSync(file, 'utf8'));
-    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.paths)) {
-      return { version: STORE_VERSION, paths: [] };
-    }
-    return { version: STORE_VERSION, paths: parsed.paths };
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return { version: STORE_VERSION, paths: [] };
+    return [];
   }
 }
 
-function saveStore(store) {
-  const file = storeFile();
-  mkdirSync(dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
-  writeFileSync(tmp, JSON.stringify(store, null, 2), 'utf8');
-  renameSync(tmp, file);
+function parseJsonObject(value, fallback = {}) {
+  try {
+    const parsed = JSON.parse(value);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function rowToRecord(row) {
+  return {
+    id: row.id,
+    ownerUserId: row.owner_user_id || null,
+    ownerTokenHash: row.owner_token_hash,
+    version: row.version,
+    payload: parseJsonObject(row.payload, {}),
+    reuseCount: row.reuse_count ?? 0,
+    feedback: parseJsonArray(row.feedback),
+    reports: parseJsonArray(row.reports),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+/**
+ * One-time best-effort import of the legacy data/community.json file into the
+ * SQLite community table. The legacy file is left untouched as a backup.
+ */
+export function migrateLegacyCommunityStore() {
+  const db = getDb();
+  const existing = db.prepare('SELECT COUNT(*) AS count FROM community_paths').get();
+  if (Number(existing?.count ?? 0) > 0) return;
+  const file = legacyStoreFile();
+  if (!existsSync(file)) return;
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    return;
+  }
+  if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.paths)) return;
+  const insert = db.prepare(
+    `INSERT OR IGNORE INTO community_paths (
+      id, owner_user_id, owner_token_hash, version, payload, reuse_count,
+      feedback, reports, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  for (const record of parsed.paths) {
+    if (!record || typeof record.id !== 'string' || !record.payload) continue;
+    insert.run(
+      record.id,
+      record.ownerUserId ?? null,
+      String(record.ownerTokenHash ?? ''),
+      Number.isInteger(record.version) ? record.version : 1,
+      JSON.stringify(record.payload),
+      Number(record.reuseCount ?? 0) || 0,
+      JSON.stringify(Array.isArray(record.feedback) ? record.feedback : []),
+      JSON.stringify(Array.isArray(record.reports) ? record.reports : []),
+      record.createdAt ?? new Date().toISOString(),
+      record.updatedAt ?? new Date().toISOString(),
+    );
+  }
 }
 
 function hashToken(token) {
@@ -234,22 +284,28 @@ function summarizeFeedback(feedback) {
 }
 
 function requireRecord(id) {
-  const store = loadStore();
-  const record = store.paths.find((entry) => entry.id === id);
-  if (!record) throw new CommunityError(404, 'not_found', 'That shared path could not be found.');
-  return { store, record };
+  migrateLegacyCommunityStore();
+  const row = getDb().prepare('SELECT * FROM community_paths WHERE id = ?').get(id);
+  if (!row) throw new CommunityError(404, 'not_found', 'That shared path could not be found.');
+  return { record: rowToRecord(row) };
 }
 
-function verifyOwner(record, token) {
-  if (!token || hashToken(token) !== record.ownerTokenHash) {
+function verifyOwner(record, token, userId = null) {
+  const tokenValid = Boolean(token) && hashToken(token) === record.ownerTokenHash;
+  const userValid = Boolean(userId) && Boolean(record.ownerUserId) && record.ownerUserId === userId;
+  if (!tokenValid && !userValid) {
     throw new CommunityError(403, 'forbidden', 'Only the author can change this shared path.');
   }
 }
 
 export function listSharedPaths(query = '') {
-  const store = loadStore();
+  migrateLegacyCommunityStore();
+  const rows = getDb()
+    .prepare('SELECT * FROM community_paths ORDER BY updated_at DESC LIMIT 2000')
+    .all();
   const q = String(query ?? '').trim().toLowerCase();
-  return store.paths
+  return rows
+    .map((row) => rowToRecord(row))
     .map((record) => ({ record, summary: buildSummary(record) }))
     .filter(({ summary }) => {
       if (!q) return true;
@@ -280,7 +336,8 @@ export function getSharedPath(id) {
   };
 }
 
-export function publishPath(input) {
+export function publishPath(input, options = {}) {
+  migrateLegacyCommunityStore();
   const payload = sanitizeSharedPayload(input?.path ?? input);
   const authorName = stringValue(input?.authorName ?? input?.path?.authorName, 60) || undefined;
   if (authorName) payload.authorName = authorName;
@@ -289,6 +346,7 @@ export function publishPath(input) {
   const record = {
     id: `path-${randomUUID()}`,
     ownerTokenHash: hashToken(ownerToken),
+    ...(options?.ownerUserId ? { ownerUserId: String(options.ownerUserId) } : {}),
     version: 1,
     createdAt: now,
     updatedAt: now,
@@ -297,45 +355,66 @@ export function publishPath(input) {
     reports: [],
     payload,
   };
-  const store = loadStore();
-  if (store.paths.length >= 2000) {
+  const db = getDb();
+  const count = Number(
+    db.prepare('SELECT COUNT(*) AS count FROM community_paths').get()?.count ?? 0,
+  );
+  if (count >= 2000) {
     throw new CommunityError(507, 'store_full', 'The shared path library is full.');
   }
-  store.paths.push(record);
-  saveStore(store);
+  db.prepare(
+    `INSERT INTO community_paths (
+      id, owner_user_id, owner_token_hash, version, payload, reuse_count,
+      feedback, reports, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    record.id,
+    record.ownerUserId ?? null,
+    record.ownerTokenHash,
+    record.version,
+    JSON.stringify(record.payload),
+    record.reuseCount,
+    JSON.stringify(record.feedback),
+    JSON.stringify(record.reports),
+    record.createdAt,
+    record.updatedAt,
+  );
   return { ...buildSummary(record), ownerToken };
 }
 
-export function updateSharedPath(id, ownerToken, input) {
-  const { store, record } = requireRecord(id);
-  verifyOwner(record, ownerToken);
+export function updateSharedPath(id, ownerToken, input, options = {}) {
+  const { record } = requireRecord(id);
+  verifyOwner(record, ownerToken, options?.userId ?? null);
   const payload = sanitizeSharedPayload(input?.path ?? input);
   const authorName = stringValue(input?.authorName ?? input?.path?.authorName, 60) || undefined;
   if (authorName) payload.authorName = authorName;
   record.payload = payload;
   record.version += 1;
   record.updatedAt = new Date().toISOString();
-  saveStore(store);
+  getDb()
+    .prepare('UPDATE community_paths SET payload = ?, version = ?, updated_at = ? WHERE id = ?')
+    .run(JSON.stringify(record.payload), record.version, record.updatedAt, id);
   return buildSummary(record);
 }
 
-export function deleteSharedPath(id, ownerToken) {
-  const { store, record } = requireRecord(id);
-  verifyOwner(record, ownerToken);
-  store.paths = store.paths.filter((entry) => entry.id !== id);
-  saveStore(store);
+export function deleteSharedPath(id, ownerToken, options = {}) {
+  const { record } = requireRecord(id);
+  verifyOwner(record, ownerToken, options?.userId ?? null);
+  getDb().prepare('DELETE FROM community_paths WHERE id = ?').run(id);
   return { id };
 }
 
 export function incrementPathReuse(id) {
-  const { store, record } = requireRecord(id);
+  const { record } = requireRecord(id);
   record.reuseCount = (record.reuseCount ?? 0) + 1;
-  saveStore(store);
+  getDb()
+    .prepare('UPDATE community_paths SET reuse_count = ? WHERE id = ?')
+    .run(record.reuseCount, id);
   return { reuseCount: record.reuseCount };
 }
 
-export function addPathFeedback(id, input) {
-  const { store, record } = requireRecord(id);
+export function addPathFeedback(id, input, options = {}) {
+  const { record } = requireRecord(id);
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new CommunityError(400, 'invalid_feedback', 'Feedback must be an object.');
   }
@@ -345,6 +424,7 @@ export function addPathFeedback(id, input) {
   const clarity = Math.min(5, Math.max(1, Math.round(Number(input.clarity) || 3)));
   const entry = {
     id: `feedback-${randomUUID()}`,
+    ...(options?.userId ? { userId: String(options.userId) } : {}),
     version: Number.isInteger(Number(input.version)) ? Math.max(1, Number(input.version)) : record.version,
     reused: Boolean(input.reused),
     completed: Boolean(input.completed),
@@ -359,17 +439,22 @@ export function addPathFeedback(id, input) {
   if (!Array.isArray(record.feedback)) record.feedback = [];
   if (record.feedback.length >= 500) throw new CommunityError(429, 'too_many_feedback', 'This path has too much feedback.');
   record.feedback.push(entry);
-  saveStore(store);
+  getDb()
+    .prepare('UPDATE community_paths SET feedback = ? WHERE id = ?')
+    .run(JSON.stringify(record.feedback), id);
   return summarizeFeedback(record.feedback);
 }
 
-export function reportSharedPath(id, reason) {
-  const { store, record } = requireRecord(id);
+export function reportSharedPath(id, reason, options = {}) {
+  const { record } = requireRecord(id);
   if (!Array.isArray(record.reports)) record.reports = [];
   record.reports.push({
     at: new Date().toISOString(),
+    ...(options?.userId ? { userId: String(options.userId) } : {}),
     reason: stringValue(reason, 300) || 'reported',
   });
-  saveStore(store);
+  getDb()
+    .prepare('UPDATE community_paths SET reports = ? WHERE id = ?')
+    .run(JSON.stringify(record.reports), id);
   return { ok: true };
 }

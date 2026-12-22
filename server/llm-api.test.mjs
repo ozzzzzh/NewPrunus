@@ -80,7 +80,9 @@ beforeAll(async () => {
   const providerPort = await listen(providerServer);
   providerUrl = `http://127.0.0.1:${providerPort}/v1`;
 
-  const middleware = createLlmApiMiddleware();
+  // These tests exercise the LLM transport/normalization pipeline; auth and
+  // quota behavior are covered by the account API tests.
+  const middleware = createLlmApiMiddleware({ requireAuth: false });
   middlewareServer = createServer((req, res) => {
     void middleware(req, res, () => {
       res.statusCode = 404;

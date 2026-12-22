@@ -1,5 +1,7 @@
 import dns from 'node:dns/promises';
 import net from 'node:net';
+import { getSessionUser } from './auth.mjs';
+import { rateLimit } from './rate-limit.mjs';
 
 const MAX_BODY_BYTES = 16 * 1024;
 const MAX_REDIRECTS = 3;
@@ -230,6 +232,16 @@ export function createMaterialsApiMiddleware() {
     }
     if (req.method !== 'POST') {
       sendError(res, 405, 'method_not_allowed', 'Use POST for this endpoint.');
+      return;
+    }
+    const user = getSessionUser(req);
+    if (!user) {
+      sendError(res, 401, 'auth_required', 'Sign in to fetch reference materials.');
+      return;
+    }
+    const limit = rateLimit(`materials:${user.id}`, { limit: 40, windowMs: 60 * 60 * 1000 });
+    if (!limit.allowed) {
+      sendError(res, 429, 'rate_limited', 'Too many material requests. Try again later.');
       return;
     }
     await handleUrlExtract(req, res);

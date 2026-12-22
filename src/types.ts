@@ -493,6 +493,75 @@ export interface AuthUser {
   name: string;
   email: string;
   createdAt: string;
+  emailVerified?: boolean;
+  role?: string;
+}
+
+export interface PlanLimits {
+  coursesPerMonth: number;
+  tokensPerMonth: number;
+  maxConcurrent: number;
+  allowMaterials: boolean;
+  allowCommunityShare: boolean;
+}
+
+export interface PlanInfo {
+  id: string;
+  name: string;
+  nameZh?: string;
+  priceCents: number;
+  currency: string;
+  interval: 'month';
+  limits: PlanLimits;
+}
+
+export interface SubscriptionInfo {
+  id: string;
+  planId: string;
+  status: string;
+  provider: string;
+  currentPeriodStart: string;
+  currentPeriodEnd: string;
+  cancelAtPeriodEnd: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UsageSummary {
+  periodStart: string;
+  periodEnd: string;
+  tokensUsed: number;
+  tokensReserved: number;
+  tokenLimit: number;
+  tokensRemaining: number;
+  coursesUsed: number;
+  coursesReserved: number;
+  courseLimit: number;
+  coursesRemaining: number;
+}
+
+export interface OrderSummary {
+  id: string;
+  planId: string;
+  provider: string;
+  amountCents: number;
+  currency: string;
+  status: string;
+  createdAt: string;
+  paidAt: string | null;
+}
+
+export interface AccountOverview {
+  user: AuthUser | null;
+  plan: PlanInfo;
+  subscription: SubscriptionInfo | null;
+  usage: UsageSummary | null;
+  plans: PlanInfo[];
+  billingMode: 'mock' | 'stripe' | 'disabled' | string;
+  emailConfigured: boolean;
+  requireEmailVerification: boolean;
+  stripeConfigured?: boolean;
+  orders?: OrderSummary[];
 }
 
 /* ------------------------------ Content packs ----------------------------- */

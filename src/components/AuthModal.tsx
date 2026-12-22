@@ -19,7 +19,7 @@ import {
   type AuthMode,
 } from '../context/AppContext';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
-import { DEMO_EMAIL, DEMO_PASSWORD } from '../lib/seed';
+import { accountErrorMessage, forgotPasswordRequest } from '../lib/account';
 import { cn } from '../lib/utils';
 import { LogoMark } from './Logo';
 
@@ -45,6 +45,7 @@ export function AuthModal() {
   const [confirm, setConfirm] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState<'form' | 'demo' | null>(null);
 
   const open = authMode !== null;
@@ -59,6 +60,7 @@ export function AuthModal() {
     setConfirm('');
     setShowPassword(false);
     setError(null);
+    setNotice(null);
     setSubmitting(null);
   }, [authMode, open]);
 
@@ -77,6 +79,7 @@ export function AuthModal() {
     if (submitting) return;
     setMode(next);
     setError(null);
+    setNotice(null);
     setPassword('');
     setConfirm('');
     setShowPassword(false);
@@ -123,6 +126,23 @@ export function AuthModal() {
           : t('Something went wrong. Try again.'),
       );
       setSubmitting(null);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    if (submitting) return;
+    const cleanEmail = email.trim().toLowerCase();
+    if (!EMAIL_PATTERN.test(cleanEmail)) {
+      setError(t('Enter a valid email address.'));
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    try {
+      await forgotPasswordRequest(cleanEmail);
+      setNotice(t('If an account exists for that email, a reset link has been sent.'));
+    } catch (caught) {
+      setError(t(accountErrorMessage(caught)));
     }
   };
 
@@ -190,7 +210,7 @@ export function AuthModal() {
             </div>
 
             <p className="relative text-xs leading-5 text-slate-500">
-              {t('Accounts and progress are stored locally in this browser. No email is sent and nothing leaves this device.')}
+              {t('Accounts and progress sync securely with the Skilltrail server.')}
             </p>
           </div>
 
@@ -288,7 +308,15 @@ export function AuthModal() {
                     <span className="font-normal text-slate-500">
                       {t('At least 8 characters')}
                     </span>
-                  ) : null}
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleForgotPassword}
+                      className="focus-ring font-normal text-brand-300 transition hover:text-brand-200"
+                    >
+                      {t('Forgot password?')}
+                    </button>
+                  )}
                 </span>
                 <div className="relative">
                   <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-500" />
@@ -332,6 +360,16 @@ export function AuthModal() {
                     />
                   </div>
                 </label>
+              ) : null}
+
+              {notice ? (
+                <div
+                  role="status"
+                  className="flex items-start gap-2 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3.5 py-3 text-sm text-emerald-200"
+                >
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{notice}</span>
+                </div>
               ) : null}
 
               {error ? (
@@ -383,7 +421,7 @@ export function AuthModal() {
               {t('Explore the demo workspace')}
             </button>
             <p className="mt-2.5 text-center text-xs leading-5 text-slate-500">
-              {t('Demo login:')} {DEMO_EMAIL} / {DEMO_PASSWORD}
+              {t('Demo workspaces are temporary and separate from your account.')}
             </p>
           </div>
         </div>

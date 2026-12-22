@@ -1,5 +1,28 @@
 import { expect, test, type Page } from '@playwright/test';
 
+async function signUpTestUser(page: Page, name: string, email: string) {
+  await page.getByRole('button', { name: 'Get started' }).click();
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel(/^Password/).fill('supersecret');
+  await page.getByLabel('Confirm password', { exact: true }).fill('supersecret');
+  await page.locator('form').getByRole('button', { name: 'Create account', exact: true }).click();
+  await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
+}
+
+async function upgradeToBasicViaTestCheckout(page: Page) {
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('link', { name: 'Pricing' })
+    .click();
+  await page.getByRole('button', { name: 'Choose Basic' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Test payment' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Pay now (test)' }).click();
+  await expect(page).toHaveURL(/\/billing$/);
+  await expect(page.getByRole('heading', { name: 'Billing and usage' })).toBeVisible();
+}
+
 async function mockLlmStatus(page: Page, model = 'mock-tutor') {
   await page.route('**/api/llm/status', (route) =>
     route.fulfill({
@@ -485,6 +508,7 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
   });
 
   await page.goto('/');
+  await signUpTestUser(page, 'Outline Tester', 'outline@example.com');
   await expect(page.getByText('LLM mock-tutor')).toBeVisible();
 
   await page.getByLabel('Learning goal').fill('Rust ownership');
@@ -952,6 +976,7 @@ test('falls back to local generation when the external LLM request fails', async
   );
 
   await page.goto('/');
+  await signUpTestUser(page, 'Fallback Tester', 'fallback@example.com');
   await expect(page.getByText('LLM broken-model')).toBeVisible();
 
   await page.getByLabel('Learning goal').fill('Rust ownership');
@@ -1086,6 +1111,9 @@ test('loads quiz questions one at a time as the learner advances', async ({ page
 
 test('reviews a contract, attaches material, shares, reuses and collects feedback', async ({ page }) => {
   await page.goto('/');
+  await signUpTestUser(page, 'Ada', 'ada-share@example.com');
+  await upgradeToBasicViaTestCheckout(page);
+  await page.goto('/');
   await page.getByLabel('Learning goal').fill('Rust ownership');
   await page.getByRole('button', { name: 'Generate learning plan' }).click();
   await expect(page.getByText('Review the learning contract')).toBeVisible();
@@ -1145,4 +1173,30 @@ test('reviews a contract, attaches material, shares, reuses and collects feedbac
   await expect(page.getByText('Thanks — your feedback helps the next learner.')).toBeVisible();
   await expect(page.getByText(/1 responses · 1 completed/)).toBeVisible();
   await expect(page.getByText('Clear milestones and useful acceptance criteria')).toBeVisible();
+});
+
+test('upgrades a plan through test checkout and persists the account subscription', async ({ page }) => {
+  await page.goto('/');
+  await signUpTestUser(page, 'Billing Tester', 'billing@example.com');
+
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('link', { name: 'Pricing' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Plans for steady learning' })).toBeVisible();
+  await expect(page.getByText('Test payment mode is enabled. No real charges will be made.')).toBeVisible();
+  await page.getByRole('button', { name: 'Choose Basic' }).click();
+  const checkoutDialog = page.getByRole('dialog', { name: 'Test payment' });
+  await expect(checkoutDialog).toBeVisible();
+  await checkoutDialog.getByRole('button', { name: 'Pay now (test)' }).click();
+
+  await expect(page).toHaveURL(/\/billing$/);
+  await expect(page.getByRole('heading', { name: 'Billing and usage' })).toBeVisible();
+  await expect(page.getByText('Basic', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Current plan')).toBeVisible();
+  await expect(page.getByText('0 / 3,000,000')).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Billing and usage' })).toBeVisible();
+  await expect(page.getByText('Basic', { exact: true }).first()).toBeVisible();
 });

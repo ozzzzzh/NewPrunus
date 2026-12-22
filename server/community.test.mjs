@@ -1,7 +1,8 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { closeAllDatabases, getDb } from './db.mjs';
 import {
   CommunityError,
   addPathFeedback,
@@ -74,14 +75,20 @@ function pathPayload(overrides = {}) {
 let dataDir;
 const originalDataDir = process.env.COMMUNITY_DATA_DIR;
 
+const originalDatabase = process.env.SKILLTRAIL_DB;
+
 beforeEach(() => {
   dataDir = mkdtempSync(join(tmpdir(), 'skilltrail-community-test-'));
   process.env.COMMUNITY_DATA_DIR = dataDir;
+  process.env.SKILLTRAIL_DB = join(dataDir, 'community-test.sqlite');
 });
 
 afterEach(() => {
+  closeAllDatabases();
   if (originalDataDir === undefined) delete process.env.COMMUNITY_DATA_DIR;
   else process.env.COMMUNITY_DATA_DIR = originalDataDir;
+  if (originalDatabase === undefined) delete process.env.SKILLTRAIL_DB;
+  else process.env.SKILLTRAIL_DB = originalDatabase;
   if (dataDir.startsWith(tmpdir()) && dataDir.includes('skilltrail-community-test-')) {
     rmSync(dataDir, { recursive: true, force: true });
   }
@@ -110,10 +117,13 @@ describe('community path store', () => {
     expect(detail.modules[0].lessons[0]).not.toHaveProperty('highlightColors');
     expect(detail.modules[0].lessons[0].sources[0]).not.toHaveProperty('quote');
 
-    const stored = JSON.parse(readFileSync(join(dataDir, 'community.json'), 'utf8'));
-    expect(stored.paths[0].payload).not.toHaveProperty('progress');
-    expect(stored.paths[0].payload).not.toHaveProperty('knowledgeTree');
-    expect(stored.paths[0].ownerTokenHash).not.toContain(published.ownerToken);
+    const row = getDb()
+      .prepare('SELECT payload, owner_token_hash FROM community_paths LIMIT 1')
+      .get();
+    const storedPayload = JSON.parse(row.payload);
+    expect(storedPayload).not.toHaveProperty('progress');
+    expect(storedPayload).not.toHaveProperty('knowledgeTree');
+    expect(row.owner_token_hash).not.toContain(published.ownerToken);
   });
 
   it('requires the owner token to update or delete and aggregates feedback', () => {
@@ -147,6 +157,5 @@ describe('community path store', () => {
     expect(() => deleteSharedPath(published.id, 'wrong-token')).toThrow(CommunityError);
     deleteSharedPath(published.id, published.ownerToken);
     expect(listSharedPaths()).toHaveLength(0);
-    expect(existsSync(join(dataDir, 'community.json'))).toBe(true);
   });
 });

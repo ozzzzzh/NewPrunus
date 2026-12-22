@@ -1,9 +1,4 @@
-import type { ActivityEvent, AuthUser, LearningItem, UserData } from '../types';
-
-export interface StoredUser extends AuthUser {
-  salt: string;
-  passwordHash: string;
-}
+import type { ActivityEvent, LearningItem, UserData } from '../types';
 
 export type StorageWriteFailure = 'unavailable' | 'quota' | 'unknown';
 export type StorageWriteResult = { ok: true } | { ok: false; reason: StorageWriteFailure };
@@ -11,8 +6,6 @@ export type StorageWriteResult = { ok: true } | { ok: false; reason: StorageWrit
 const PREFIX = 'skilltrail.v1';
 export const STORAGE_SCHEMA_VERSION = 2;
 const KEYS = {
-  users: `${PREFIX}.users`,
-  session: `${PREFIX}.session`,
   data: (userId: string) => `${PREFIX}.data.${userId}`,
 };
 
@@ -66,47 +59,6 @@ function writeJson(key: string, value: unknown): StorageWriteResult {
       return { ok: false, reason: 'quota' };
     }
     return { ok: false, reason: 'unknown' };
-  }
-}
-
-/* ---------------------------------- Users --------------------------------- */
-
-export function loadUsers(): StoredUser[] {
-  const value = readJson<unknown>(KEYS.users, []);
-  if (!Array.isArray(value)) return [];
-  return value.filter(
-    (entry): entry is StoredUser =>
-      Boolean(entry) &&
-      typeof entry === 'object' &&
-      typeof (entry as StoredUser).id === 'string' &&
-      typeof (entry as StoredUser).email === 'string',
-  );
-}
-
-export function saveUsers(users: StoredUser[]): void {
-  writeJson(KEYS.users, users);
-}
-
-export function findUserByEmail(email: string): StoredUser | undefined {
-  const normalized = email.trim().toLowerCase();
-  return loadUsers().find((user) => user.email === normalized);
-}
-
-/* --------------------------------- Session -------------------------------- */
-
-export function getSessionUserId(): string | null {
-  const value = readJson<string | null>(KEYS.session, null);
-  return typeof value === 'string' && value !== GUEST_ID ? value : null;
-}
-
-export function setSessionUserId(userId: string | null): void {
-  const storage = getStorage();
-  if (!storage) return;
-  try {
-    if (userId) writeJson(KEYS.session, userId);
-    else storage.removeItem(KEYS.session);
-  } catch {
-    // Session persistence is best-effort; the in-memory session still works.
   }
 }
 
@@ -272,5 +224,44 @@ export function mergeUserData(base: UserData, extra: UserData): UserData {
       ...base.activity,
       ...extra.activity.filter((event) => !eventIds.has(event.id)),
     ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()),
+  };
+}
+
+function itemTimestamp(item: LearningItem): number {
+  const raw = item.updatedAt || item.lastAccessedAt || item.createdAt || '';
+  const parsed = Date.parse(raw);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+/**
+ * Sync merge: for the same item keep the copy with the newer updatedAt, while
+ * retaining items that only exist on one side. Used when local cache and the
+ * server disagree (for example after a conflict or an offline edit).
+ */
+export function mergeUserDataLatest(base: UserData, extra: UserData): UserData {
+  if (extra.items.length === 0 && extra.activity.length === 0) return base;
+  const extraById = new Map(extra.items.map((item) => [item.id, item]));
+  const mergedItems = base.items.map((item) => {
+    const incoming = extraById.get(item.id);
+    if (!incoming) return item;
+    extraById.delete(item.id);
+    return itemTimestamp(incoming) > itemTimestamp(item) ? incoming : item;
+  });
+  const baseIds = new Set(base.items.map((item) => item.id));
+  for (const item of extra.items) {
+    if (!baseIds.has(item.id)) mergedItems.push(item);
+  }
+  const activityById = new Map<string, ActivityEvent>();
+  for (const event of [...base.activity, ...extra.activity]) {
+    const existing = activityById.get(event.id);
+    if (!existing || new Date(event.at).getTime() > new Date(existing.at).getTime()) {
+      activityById.set(event.id, event);
+    }
+  }
+  return {
+    items: mergedItems,
+    activity: [...activityById.values()].sort(
+      (a, b) => new Date(b.at).getTime() - new Date(a.at).getTime(),
+    ),
   };
 }
