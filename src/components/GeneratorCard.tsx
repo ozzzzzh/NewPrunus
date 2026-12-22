@@ -571,7 +571,7 @@ export function GeneratorCard() {
             aria-invalid={Boolean(error)}
             aria-describedby={error ? 'generator-error' : undefined}
             className={cn(
-              'h-[62px] w-full rounded-2xl border bg-[var(--surface-input)] px-5 text-base text-white outline-none transition placeholder:text-slate-500 disabled:cursor-wait disabled:opacity-70 sm:text-[17px]',
+              'h-[62px] w-full rounded-2xl border bg-[var(--surface-input)] px-5 text-base text-white outline-none transition placeholder:text-slate-500 disabled:cursor-not-allowed disabled:opacity-70 sm:text-[17px]',
               error
                 ? 'border-rose-400/50 focus:border-rose-400 focus:ring-4 focus:ring-rose-500/10'
                 : 'border-[var(--line)] focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10',

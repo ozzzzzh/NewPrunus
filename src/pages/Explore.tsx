@@ -225,7 +225,7 @@ export function Explore() {
                     type="button"
                     onClick={() => void start(pack)}
                     disabled={Boolean(busy)}
-                    className="btn-primary focus-ring flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white disabled:cursor-wait disabled:opacity-70"
+                    className="btn-primary focus-ring flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
                   >
                     {busy === courseKey ? (
                       <Loader2 className="h-4 w-4 animate-spin" />

@@ -107,7 +107,7 @@ export function LessonExercises({
               type="button"
               onClick={() => void generateMore()}
               disabled={moreLoading}
-              className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-faint)] px-2.5 text-[11px] font-medium text-slate-300 transition hover:bg-[var(--surface-hover)] hover:text-white disabled:cursor-wait disabled:opacity-60"
+              className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-faint)] px-2.5 text-[11px] font-medium text-slate-300 transition hover:bg-[var(--surface-hover)] hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
             >
               {moreLoading ? (
                 <Loader2 className="h-3 w-3 animate-spin" />

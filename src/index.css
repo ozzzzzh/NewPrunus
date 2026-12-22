@@ -1002,7 +1002,7 @@ html[data-theme="light"] .theme-inverse {
 
 .btn-primary:disabled {
   opacity: 0.7;
-  cursor: wait;
+  cursor: not-allowed;
 }
 
 .btn-secondary {
