@@ -80,6 +80,7 @@ test('keeps primary navigation and account actions visible in the header', async
   await expect(nav.getByRole('link', { name: 'Dashboard', exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Explore', exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Library', exact: true })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Shared paths', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Get started' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open menu' })).toHaveCount(0);
@@ -1206,10 +1207,7 @@ test('reviews a contract, attaches material, shares, reuses and collects feedbac
   await expect(dialog.getByText('Published as version 1')).toBeVisible();
   await dialog.getByRole('button', { name: 'Close' }).click();
 
-  await page
-    .getByRole('navigation', { name: 'Primary' })
-    .getByRole('link', { name: 'Shared paths' })
-    .click();
+  await page.goto('/community');
   await expect(page).toHaveURL(/\/community$/);
   await expect(page.getByRole('heading', { name: 'Learn from paths other people finished' })).toBeVisible();
   const pathLink = page.getByRole('link', { name: /Rust Ownership/ }).first();
