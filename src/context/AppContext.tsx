@@ -28,6 +28,7 @@ import {
   signInDemoAccount,
   signOutAccount,
   signUpAccount,
+  updateAccountProfile,
 } from '../lib/account';
 import { buildDemoData } from '../lib/seed';
 import { upgradeCuratedChineseItems } from '../lib/contentUpgrade';
@@ -51,6 +52,7 @@ import type {
   AuthUser,
   CourseItem,
   GuideItem,
+  StudyPlanSettings,
   LearningItem,
   QuizItem,
   RoadmapItem,
@@ -98,6 +100,8 @@ export interface AppActionsValue {
   signInDemo: () => Promise<void>;
   signOut: () => void;
   refreshAccount: () => Promise<AccountOverview | null>;
+  updateProfile: (input: { name?: string; avatar?: string | null }) => Promise<void>;
+  setStudyPlan: (settings: StudyPlanSettings) => void;
   addItem: (item: LearningItem) => void;
   updateItem: (
     itemId: string,
@@ -514,13 +518,38 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const overview = await fetchAccountOverview();
       setAccount(overview);
-      if (overview.user) saveCachedUser(overview.user);
+      if (overview.user) {
+        saveCachedUser(overview.user);
+        setUser((current) =>
+          current && current.id === overview.user!.id ? { ...current, ...overview.user } : current,
+        );
+      }
       return overview;
     } catch (error) {
       notify(tRef.current(accountErrorMessage(error)));
       return null;
     }
   }, [notify]);
+
+  const updateProfile = useCallback(
+    async (input: { name?: string; avatar?: string | null }) => {
+      const { user: updated } = await updateAccountProfile(input);
+      saveCachedUser(updated);
+      setUser(updated);
+      setAccount((current) => (current ? { ...current, user: updated } : current));
+    },
+    [],
+  );
+
+  const setStudyPlan = useCallback((settings: StudyPlanSettings) => {
+    setData((current) => ({
+      ...current,
+      studyPlan: {
+        dailyMinutes: Math.min(240, Math.max(10, Math.round(settings.dailyMinutes / 5) * 5)),
+        daysPerWeek: Math.min(7, Math.max(1, Math.round(settings.daysPerWeek))),
+      },
+    }));
+  }, []);
 
   const completeAuth = useCallback(
     async (
@@ -966,6 +995,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       signInDemo,
       signOut,
       refreshAccount,
+      updateProfile,
+      setStudyPlan,
       addItem,
       updateItem,
       undoItemEdit,
@@ -986,6 +1017,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       signInDemo,
       signOut,
       refreshAccount,
+      updateProfile,
+      setStudyPlan,
       addItem,
       updateItem,
       undoItemEdit,

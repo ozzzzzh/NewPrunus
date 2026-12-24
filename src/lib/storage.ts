@@ -89,7 +89,18 @@ export function normalizeStoredData(raw: unknown): UserData {
   const activity = Array.isArray(raw.activity)
     ? (raw.activity.filter(isStoredActivity) as ActivityEvent[])
     : [];
-  return { items, activity };
+  let studyPlan: UserData['studyPlan'];
+  if (isRecord(raw.studyPlan)) {
+    const dailyMinutes = Number(raw.studyPlan.dailyMinutes);
+    const daysPerWeek = Number(raw.studyPlan.daysPerWeek);
+    if (Number.isFinite(dailyMinutes) && Number.isFinite(daysPerWeek)) {
+      studyPlan = {
+        dailyMinutes: Math.min(240, Math.max(10, Math.round(dailyMinutes / 5) * 5)),
+        daysPerWeek: Math.min(7, Math.max(1, Math.round(daysPerWeek))),
+      };
+    }
+  }
+  return { items, activity, ...(studyPlan ? { studyPlan } : {}) };
 }
 
 function isStoredLearningItem(value: unknown): value is LearningItem {
@@ -188,6 +199,7 @@ export function saveUserData(userId: string, data: UserData): StorageWriteResult
     version: STORAGE_SCHEMA_VERSION,
     items: data.items,
     activity: data.activity,
+    ...(data.studyPlan ? { studyPlan: data.studyPlan } : {}),
   });
 }
 
@@ -213,17 +225,21 @@ export function clearUserData(userId: string): void {
 
 /** Merge guest work into an account without duplicating items or events. */
 export function mergeUserData(base: UserData, extra: UserData): UserData {
-  if (extra.items.length === 0 && extra.activity.length === 0) return base;
+  if (extra.items.length === 0 && extra.activity.length === 0 && !extra.studyPlan) return base;
 
   const itemIds = new Set(base.items.map((item) => item.id));
   const eventIds = new Set(base.activity.map((event) => event.id));
 
   return {
+    ...base,
     items: [...base.items, ...extra.items.filter((item) => !itemIds.has(item.id))],
     activity: [
       ...base.activity,
       ...extra.activity.filter((event) => !eventIds.has(event.id)),
     ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()),
+    ...((base.studyPlan ?? extra.studyPlan)
+      ? { studyPlan: base.studyPlan ?? extra.studyPlan }
+      : {}),
   };
 }
 
@@ -239,7 +255,7 @@ function itemTimestamp(item: LearningItem): number {
  * server disagree (for example after a conflict or an offline edit).
  */
 export function mergeUserDataLatest(base: UserData, extra: UserData): UserData {
-  if (extra.items.length === 0 && extra.activity.length === 0) return base;
+  if (extra.items.length === 0 && extra.activity.length === 0 && !extra.studyPlan) return base;
   const extraById = new Map(extra.items.map((item) => [item.id, item]));
   const mergedItems = base.items.map((item) => {
     const incoming = extraById.get(item.id);
@@ -259,9 +275,13 @@ export function mergeUserDataLatest(base: UserData, extra: UserData): UserData {
     }
   }
   return {
+    ...base,
     items: mergedItems,
     activity: [...activityById.values()].sort(
       (a, b) => new Date(b.at).getTime() - new Date(a.at).getTime(),
     ),
+    ...((base.studyPlan ?? extra.studyPlan)
+      ? { studyPlan: base.studyPlan ?? extra.studyPlan }
+      : {}),
   };
 }

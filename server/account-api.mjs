@@ -16,6 +16,7 @@ import {
   invalidateUserSessions,
   normalizeEmail,
   publicUser,
+  validateName,
   validatePassword,
   verifyPassword,
 } from './auth.mjs';
@@ -447,6 +448,41 @@ async function handleRequest(req, res, pathname) {
   if (pathname === '/api/account/overview') {
     if (method !== 'GET') throw new HttpError(405, 'method_not_allowed', 'Use GET for this endpoint.');
     sendJson(res, 200, buildOverview(getSessionUser(req)));
+    return;
+  }
+
+  if (pathname === '/api/account/profile') {
+    if (method !== 'PATCH') throw new HttpError(405, 'method_not_allowed', 'Use PATCH for this endpoint.');
+    enforceSameOrigin(req);
+    const user = requireUser(req);
+    const body = await readJsonBody(req);
+    const updates = [];
+    const values = [];
+    if (body.name !== undefined) {
+      updates.push('name = ?');
+      values.push(validateName(body.name));
+    }
+    if (body.avatar !== undefined) {
+      let avatar = null;
+      if (typeof body.avatar === 'string' && body.avatar.trim()) {
+        const clean = body.avatar.trim();
+        if (!/^[a-z0-9_-]{1,32}$/.test(clean)) {
+          throw new HttpError(400, 'invalid_avatar', 'Choose a supported avatar.');
+        }
+        avatar = clean;
+      }
+      updates.push('avatar = ?');
+      values.push(avatar);
+    }
+    if (updates.length === 0) {
+      throw new HttpError(400, 'invalid_profile', 'Provide a name or avatar to update.');
+    }
+    updates.push('updated_at = ?');
+    values.push(new Date().toISOString(), user.id);
+    getDb()
+      .prepare(`UPDATE users SET ${updates.join(', ')} WHERE id = ?`)
+      .run(...values);
+    sendJson(res, 200, { user: publicUser(findUserById(user.id)) });
     return;
   }
 

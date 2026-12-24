@@ -524,15 +524,25 @@ export interface ActivityEvent {
   at: string;
 }
 
+export interface StudyPlanSettings {
+  /** Target focused learning minutes per study day. */
+  dailyMinutes: number;
+  /** Study days per week (1-7). */
+  daysPerWeek: number;
+}
+
 export interface UserData {
   items: LearningItem[];
   activity: ActivityEvent[];
+  /** Personal study intensity, synced with the account workspace. */
+  studyPlan?: StudyPlanSettings;
 }
 
 export interface AuthUser {
   id: string;
   name: string;
   email: string;
+  avatar?: string | null;
   createdAt: string;
   emailVerified?: boolean;
   role?: string;

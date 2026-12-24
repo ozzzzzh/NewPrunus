@@ -4,6 +4,7 @@ import { useAppActions, useAppData, useAppPreferences } from '../context/AppCont
 import { planDisplayName } from '../lib/account';
 import { cn } from '../lib/utils';
 import { Logo } from './Logo';
+import { UserAvatar } from './UserAvatar';
 
 interface NavItem {
   to: string;
@@ -21,6 +22,8 @@ export function Header() {
     { to: '/explore', label: t('Explore') },
     { to: '/community', label: t('Shared paths') },
     { to: '/library', label: t('Library') },
+    { to: '/progress', label: t('Progress') },
+    { to: '/profile', label: t('Profile') },
     { to: '/pricing', label: t('Pricing') },
   ];
 
@@ -79,9 +82,13 @@ export function Header() {
 
           {user ? (
             <>
-              <span className="hidden max-w-[140px] truncate px-2 text-sm text-slate-400 md:block">
-                {user.name}
-              </span>
+              <Link
+                to="/profile"
+                className="focus-ring hidden items-center gap-2 rounded-full py-1 pl-1 pr-2 text-sm text-slate-400 transition hover:text-white md:inline-flex"
+              >
+                <UserAvatar name={user.name} avatar={user.avatar} className="h-7 w-7 text-[11px]" />
+                <span className="max-w-[140px] truncate">{user.name}</span>
+              </Link>
               {account?.plan ? (
                 <Link
                   to="/billing"

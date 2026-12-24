@@ -226,6 +226,15 @@ export function verifyEmailToken(token: string): Promise<{ ok: boolean }> {
   });
 }
 
+export function updateAccountProfile(
+  input: { name?: string; avatar?: string | null },
+): Promise<{ user: AuthUser }> {
+  return apiRequest<{ user: AuthUser }>('/api/account/profile', {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
 export function resendVerificationEmail(
   email?: string,
 ): Promise<{ ok: boolean; sent?: boolean }> {

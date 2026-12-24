@@ -211,10 +211,18 @@ test('demo workspace opens with seeded progress and signs out cleanly', async ({
   await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
   await page.getByRole('button', { name: /Explore the demo workspace/ }).click();
 
-  await expect(page.getByText('Active paths')).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'Pick up where you left off' }),
   ).toBeVisible();
+  // Calendar and statistics moved off the landing page to the dedicated Progress page.
+  await expect(page.getByText('Active paths')).toHaveCount(0);
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('link', { name: 'Progress', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/progress$/);
+  await expect(page.getByText('Active paths')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Weekly rhythm' })).toBeVisible();
 
   await expect(page.getByText('Alex Morgan', { exact: true }).first()).toBeVisible();
   await page
@@ -1254,4 +1262,95 @@ test('upgrades a plan through test checkout and persists the account subscriptio
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Billing and usage' })).toBeVisible();
   await expect(page.getByText('Basic', { exact: true }).first()).toBeVisible();
+});
+
+test('guided tour, profile plan, progress page and legal footer work together', async ({ page }) => {
+  await page.goto('/');
+
+  // Landing page introduces the guided course and links legal documents from the footer.
+  await expect(page.getByRole('button', { name: 'Start the 5-minute tour' })).toBeVisible();
+  const footer = page.locator('footer');
+  await expect(footer.getByRole('link', { name: 'Privacy Policy' })).toBeVisible();
+  await expect(footer.getByRole('link', { name: 'Cookie Policy' })).toBeVisible();
+  await expect(footer.getByRole('link', { name: 'Terms of Service' })).toBeVisible();
+  await expect(page.getByText(/We use essential cookies and local storage/)).toBeVisible();
+  await page.getByRole('button', { name: 'Understood' }).click();
+  await expect(page.getByText(/We use essential cookies and local storage/)).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText(/We use essential cookies and local storage/)).toHaveCount(0);
+
+  // Starting the tour adds a real structured course with lessons, practice and exercises.
+  await page.getByRole('button', { name: 'Start the 5-minute tour' }).click();
+  await expect(page).toHaveURL(/\/learn\/course-onboarding-skilltrail/);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'The 5-minute Skilltrail tour' }),
+  ).toBeVisible();
+  await expect(page.getByText('Practice task', { exact: true })).toBeVisible();
+  await expect(page.getByText('Goal', { exact: true })).toBeVisible();
+
+  // Create an account from the tour; guest work (the onboarding course) moves with it.
+  await signUpTestUser(page, 'Guided Learner', 'guided-profile@example.com');
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('link', { name: 'Dashboard', exact: true })
+    .click();
+  await expect(page.getByRole('button', { name: 'Start the 5-minute tour' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Pick up where you left off' })).toBeVisible();
+  await expect(page.getByText('Active paths')).toHaveCount(0);
+
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('link', { name: 'Profile', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page.getByRole('heading', { name: 'Your learning space' })).toBeVisible();
+
+  // Edit nickname and avatar, then adjust the study intensity slider.
+  await page.getByLabel('Nickname').fill('Mia Chen');
+  await page.getByRole('button', { name: 'Avatar Fox' }).click();
+  await page.getByRole('button', { name: 'Save profile' }).click();
+  await expect(page.getByText('Mia Chen', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Today’s plan').first()).toBeVisible();
+  await expect(page.getByText('3 units · 15 min').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Previous month' })).toBeVisible();
+
+  const slider = page.getByRole('slider', { name: 'Daily study intensity' });
+  await expect(slider).toHaveValue('30');
+  await slider.focus();
+  for (let index = 0; index < 6; index += 1) await slider.press('ArrowRight');
+  await expect(slider).toHaveValue('60');
+  await expect(page.getByText('60 min/day')).toBeVisible();
+
+  // Profile, avatar and study plan survive a full reload via the account sync.
+  await page.waitForTimeout(700);
+  await page.reload();
+  await expect(page.getByLabel('Nickname')).toHaveValue('Mia Chen');
+  await expect(page.getByRole('button', { name: 'Avatar Fox' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByRole('slider', { name: 'Daily study intensity' })).toHaveValue('60');
+  await expect(page.getByText('60 min/day')).toBeVisible();
+
+  // Statistics and calendar live on Progress now.
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('link', { name: 'Progress', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/progress$/);
+  await expect(page.getByRole('heading', { name: 'Your progress & calendar' })).toBeVisible();
+  await expect(page.getByText('Active paths')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Weekly rhythm' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Recent activity' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Previous month' })).toBeVisible();
+
+  // Footer legal links open the policy pages.
+  await page.locator('footer').getByRole('link', { name: 'Cookie Policy' }).click();
+  await expect(page).toHaveURL(/\/cookies$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Cookie Policy' })).toBeVisible();
+  await expect(page.getByText(/support@myprunus\.com/).first()).toBeVisible();
+  await page.goto('/privacy');
+  await expect(page.getByRole('heading', { level: 1, name: 'Privacy Policy' })).toBeVisible();
+  await page.goto('/terms');
+  await expect(page.getByRole('heading', { level: 1, name: 'Terms of Service' })).toBeVisible();
 });

@@ -22,6 +22,9 @@ export function loadCachedUser(): AuthUser | null {
       id: record.id,
       name: record.name,
       email: record.email,
+      ...(typeof record.avatar === 'string' || record.avatar === null
+        ? { avatar: record.avatar }
+        : {}),
       createdAt: record.createdAt,
       ...(typeof record.emailVerified === 'boolean'
         ? { emailVerified: record.emailVerified }

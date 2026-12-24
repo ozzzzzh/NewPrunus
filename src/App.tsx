@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthModal } from './components/AuthModal';
+import { CookieNotice } from './components/CookieNotice';
 import { Header } from './components/Header';
 import { LogoMark } from './components/Logo';
 import { Toast } from './components/Toast';
@@ -34,6 +35,17 @@ const CommunityPath = lazy(() =>
 );
 const Pricing = lazy(() => import('./pages/Pricing').then((module) => ({ default: module.Pricing })));
 const Billing = lazy(() => import('./pages/Billing').then((module) => ({ default: module.Billing })));
+const Profile = lazy(() => import('./pages/Profile').then((module) => ({ default: module.Profile })));
+const Progress = lazy(() => import('./pages/Progress').then((module) => ({ default: module.Progress })));
+const PrivacyPolicy = lazy(() =>
+  import('./pages/Legal').then((module) => ({ default: module.PrivacyPolicy })),
+);
+const CookiePolicy = lazy(() =>
+  import('./pages/Legal').then((module) => ({ default: module.CookiePolicy })),
+);
+const TermsOfService = lazy(() =>
+  import('./pages/Legal').then((module) => ({ default: module.TermsOfService })),
+);
 const VerifyEmailPage = lazy(() =>
   import('./pages/AccountAction').then((module) => ({ default: module.VerifyEmailPage })),
 );
@@ -109,8 +121,21 @@ function Footer() {
   );
   return (
     <footer className="mt-auto border-t border-[var(--line-subtle)]">
-      <div className="mx-auto flex max-w-[1600px] flex-col gap-1.5 px-4 py-7 text-xs leading-5 text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-        <p>{t('Skilltrail — turn any goal into a learning path.')}</p>
+      <div className="mx-auto flex max-w-[1600px] flex-col gap-2.5 px-4 py-7 text-xs leading-5 text-slate-500 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p>{t('Skilltrail — turn any goal into a learning path.')}</p>
+          <nav aria-label={t('Legal')} className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <Link to="/privacy" className="transition hover:text-slate-200">
+              {t('Privacy Policy')}
+            </Link>
+            <Link to="/cookies" className="transition hover:text-slate-200">
+              {t('Cookie Policy')}
+            </Link>
+            <Link to="/terms" className="transition hover:text-slate-200">
+              {t('Terms of Service')}
+            </Link>
+          </nav>
+        </div>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span>
             {t('Built with React + Tailwind CSS. Progress syncs to your account when signed in.')}
@@ -167,6 +192,11 @@ function AppShell() {
             <Route path="/library" element={<Library />} />
             <Route path="/pricing" element={<Pricing />} />
             <Route path="/billing" element={<Billing />} />
+            <Route path="/profile" element={<Profile />} />
+            <Route path="/progress" element={<Progress />} />
+            <Route path="/privacy" element={<PrivacyPolicy />} />
+            <Route path="/cookies" element={<CookiePolicy />} />
+            <Route path="/terms" element={<TermsOfService />} />
             <Route
               path="/verify-email"
               element={
@@ -188,6 +218,7 @@ function AppShell() {
           </Routes>
         </Suspense>
       </main>
+      <CookieNotice />
       <Footer />
       <AuthModal />
       <Toast />

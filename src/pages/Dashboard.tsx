@@ -3,43 +3,32 @@ import {
   ArrowRight,
   ArrowUpRight,
   BookOpen,
-  CheckCircle2,
-  Clock,
-  Flame,
-  Layers,
+  CalendarDays,
   Sparkles,
   Target,
-  TrendingUp,
+  Timer,
 } from 'lucide-react';
 import { GeneratorCard } from '../components/GeneratorCard';
 import { LearningCard } from '../components/LearningCard';
-import { ProgressRing } from '../components/Progress';
+import { OnboardingCard } from '../components/OnboardingCard';
 import { useAppActions, useAppData, useAppPreferences } from '../context/AppContext';
 import { CURATED_PACKS } from '../data/packs';
 import { getPackDisplay } from '../data/packs/zhMeta';
 import {
   cn,
-  formatRelativeTime,
-  getActivePaths,
-  getMinutesInvested,
-  getRecentDaysActivity,
-  getStepsCompleted,
-  getStreak,
   getSupportedData,
-  getTodaySteps,
   greetingFor,
   isItemComplete,
-  sortActivity,
   sortByRecent,
 } from '../lib/utils';
-import { ACTIVITY_META, CATEGORY_META } from '../lib/visuals';
+import { CATEGORY_META } from '../lib/visuals';
 import type { TopicPack } from '../types';
 
 const STARTER_IDS = ['frontend', 'sql', 'search'];
 
-const STARTERS = STARTER_IDS.map((id) => CURATED_PACKS.find((pack) => pack.id === id)).filter(
-  (pack): pack is TopicPack => Boolean(pack),
-);
+export const STARTERS = STARTER_IDS.map((id) =>
+  CURATED_PACKS.find((pack) => pack.id === id),
+).filter((pack): pack is TopicPack => Boolean(pack));
 
 const FEATURES = [
   {
@@ -50,7 +39,7 @@ const FEATURES = [
   {
     Icon: Target,
     title: 'Progress that sticks',
-    text: 'Every lesson and quiz score saves automatically.',
+    text: 'Every lesson, practice answer and quiz score saves automatically.',
   },
   {
     Icon: Sparkles,
@@ -67,52 +56,11 @@ export function Dashboard() {
   const firstName = user ? user.name.split(' ')[0] : t('explorer');
   const supportedData = getSupportedData(data);
   const hasData = supportedData.items.length > 0;
-  const locale = language === 'zh' ? 'zh-CN' : 'en-US';
 
   const sorted = sortByRecent(supportedData.items);
   const inProgress = sorted.filter((item) => !isItemComplete(item));
   const continueItems = (inProgress.length > 0 ? inProgress : sorted).slice(0, 3);
-
-  const minutesInvested = getMinutesInvested(supportedData);
-  const hoursInvested = (minutesInvested / 60).toFixed(1).replace(/\.0$/, '');
-  const stepsCompleted = getStepsCompleted(supportedData);
-  const activePaths = getActivePaths(supportedData);
-  const streak = getStreak(supportedData.activity, now);
-
-  const days = getRecentDaysActivity(supportedData.activity, 7, now, locale);
-  const weekTotal = days.reduce((sum, day) => sum + day.count, 0);
-  const maxCount = Math.max(1, ...days.map((day) => day.count));
-  const todaySteps = getTodaySteps(supportedData.activity, now);
-  const dailyGoal = Math.min(100, Math.round((todaySteps / 3) * 100));
-  const recentActivity = sortActivity(supportedData.activity).slice(0, 5);
   const greeting = t(greetingFor(now));
-
-  const statItems = [
-    {
-      label: t('Active paths'),
-      value: String(activePaths),
-      Icon: Layers,
-      tint: 'bg-brand-500/10 text-brand-300',
-    },
-    {
-      label: t('Steps completed'),
-      value: String(stepsCompleted),
-      Icon: CheckCircle2,
-      tint: 'bg-brand-500/10 text-brand-300',
-    },
-    {
-      label: t('Day streak'),
-      value: String(streak),
-      Icon: Flame,
-      tint: 'bg-brand-500/10 text-brand-300',
-    },
-    {
-      label: t('Hours invested'),
-      value: t('{hours}h', { hours: hoursInvested }),
-      Icon: Clock,
-      tint: 'bg-brand-500/10 text-brand-300',
-    },
-  ];
 
   return (
     <div className="mx-auto max-w-[1600px] px-4 pb-24 pt-8 sm:px-6 sm:pt-10 lg:px-8">
@@ -149,39 +97,17 @@ export function Dashboard() {
         <GeneratorCard />
       </div>
 
-      {hasData ? (
-        <>
-          <div
-            className="mt-8 grid animate-fade-up grid-cols-2 gap-y-5 border-y border-[var(--line)] py-5 sm:grid-cols-4"
-            style={{ animationDelay: '120ms' }}
-          >
-            {statItems.map((stat, index) => (
-              <div
-                key={stat.label}
-                className={cn(
-                  'flex items-center gap-3',
-                  index > 0 && 'sm:border-l sm:border-[var(--line)] sm:pl-6',
-                )}
-              >
-                <span className={cn('grid h-8 w-8 shrink-0 place-items-center rounded-lg', stat.tint)}>
-                  <stat.Icon className="h-4 w-4" strokeWidth={1.9} />
-                </span>
-                <div className="min-w-0">
-                  <span className="block text-xs font-medium text-slate-500">{stat.label}</span>
-                  <p className="mt-0.5 font-display text-2xl font-bold leading-tight tracking-tight text-white">
-                    {stat.value}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
+      <div className="animate-fade-up" style={{ animationDelay: '110ms' }}>
+        <OnboardingCard />
+      </div>
 
-          <div
-            className="mt-10 grid animate-fade-up items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]"
-            style={{ animationDelay: '160ms' }}
-          >
-            <section className="soft-card rounded-3xl p-5 sm:p-6">
-              <div className="flex items-end justify-between gap-4">
+      {hasData ? (
+        <div
+          className="mt-8 grid animate-fade-up items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]"
+          style={{ animationDelay: '150ms' }}
+        >
+          <section className="soft-card rounded-3xl p-5 sm:p-6">
+            <div className="flex items-end justify-between gap-4">
               <div>
                 <h2 className="font-display text-xl font-bold tracking-tight text-white sm:text-2xl">
                   {inProgress.length > 0
@@ -209,158 +135,43 @@ export function Dashboard() {
             </div>
           </section>
 
-          <div className="flex flex-col gap-4">
-            <section className="soft-card rounded-3xl p-5">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="grid h-8 w-8 place-items-center rounded-xl bg-brand-500/10 text-brand-300">
-                      <TrendingUp className="h-4 w-4" strokeWidth={1.9} />
-                    </span>
-                    <h3 className="text-lg font-bold tracking-tight text-white">
-                      {t('Weekly rhythm')}
-                    </h3>
-                  </div>
-                  <p className="mt-1.5 text-sm text-slate-400">
-                    {weekTotal > 0
-                      ? t(
-                          weekTotal === 1
-                            ? '1 learning step logged in the last 7 days'
-                            : '{count} learning steps logged in the last 7 days',
-                          { count: weekTotal },
-                        )
-                      : t('No steps logged yet — finish a lesson or quiz to start the chart.')}
-                  </p>
-                </div>
-                <div className="flex items-center gap-3 rounded-2xl border border-[var(--line-subtle)] bg-[var(--surface-faint)] px-3 py-2">
-                  <ProgressRing
-                    value={dailyGoal}
-                    size={44}
-                    stroke={4}
-                    tone="brand"
-                    label={t('{done} of {total} daily steps complete', {
-                      done: todaySteps,
-                      total: 3,
-                    })}
-                  >
-                    <span className="text-[10px] font-semibold text-white">{todaySteps}/3</span>
-                  </ProgressRing>
-                  <div>
-                    <p className="text-xs font-medium text-slate-200">{t("Today's goal")}</p>
-                    <p className="text-[11px] text-slate-500">{t('3 steps a day')}</p>
-                  </div>
-                </div>
-              </div>
-
-              <div
-                className="mt-6 flex items-end gap-2 sm:gap-3"
-                aria-label={t('Activity over the last seven days')}
-              >
-                {days.map((day) => {
-                  const height =
-                    day.count === 0 ? 4 : Math.max(12, Math.round((day.count / maxCount) * 100));
-                  return (
-                    <div key={day.key} className="flex min-w-0 flex-1 flex-col items-center gap-2">
-                      <div className="flex h-[104px] w-full items-end justify-center">
-                        <div
-                          title={t('{date}: {count} steps', {
-                            date: day.fullLabel,
-                            count: day.count,
-                          })}
-                          className={cn(
-                            'w-full max-w-[28px] rounded-t-md transition-all duration-700',
-                            day.count === 0
-                              ? 'bg-[var(--surface-subtle)]'
-                              : day.isToday
-                                ? 'bg-gradient-to-t from-brand-600 to-brand-300 shadow-[var(--elev-1)]'
-                                : 'bg-gradient-to-t from-brand-800 to-brand-400/80',
-                          )}
-                          style={{ height: `${height}%` }}
-                        />
-                      </div>
-                      <div className="flex flex-col items-center gap-1">
-                        <span
-                          className={cn(
-                            'text-[10px] font-medium leading-none',
-                            day.count > 0 ? 'text-slate-400' : 'text-slate-600',
-                          )}
-                        >
-                          {day.count}
-                        </span>
-                        <span
-                          className={cn(
-                            'text-[11px] leading-none',
-                            day.isToday ? 'font-semibold text-brand-200' : 'text-slate-500',
-                          )}
-                        >
-                          {day.label}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-
-            <section className="soft-card rounded-3xl p-5">
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="text-lg font-bold tracking-tight text-white">
-                  {t('Recent activity')}
-                </h3>
-                {streak > 0 ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/15 bg-amber-500/[0.07] px-2.5 py-1 text-[11px] font-medium text-amber-200">
-                    <Flame className="h-3 w-3" />
-                    {t('{count}-day streak', { count: streak })}
-                  </span>
-                ) : null}
-              </div>
-
-              {recentActivity.length > 0 ? (
-                <ul className="mt-3 space-y-0.5">
-                  {recentActivity.map((event) => {
-                    const meta = ACTIVITY_META[event.kind];
-                    const Icon = meta.Icon;
-                    return (
-                      <li key={event.id}>
-                        <Link
-                          to={`/learn/${event.itemId}`}
-                          className="focus-ring -mx-2 flex items-center gap-3 rounded-2xl px-2 py-2.5 transition hover:bg-[var(--surface-faint)]"
-                        >
-                          <span
-                            className={cn(
-                              'grid h-8 w-8 shrink-0 place-items-center rounded-xl',
-                              meta.bg,
-                              meta.text,
-                            )}
-                          >
-                            <Icon className="h-4 w-4" strokeWidth={1.9} />
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm text-slate-200">
-                              {event.label}
-                            </span>
-                            <span className="mt-0.5 flex items-center gap-2 text-[11px] text-slate-500">
-                              <span>{t(meta.label)}</span>
-                              <span>{formatRelativeTime(event.at, now, language)}</span>
-                            </span>
-                          </span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <div className="mt-5 rounded-2xl border border-dashed border-[var(--line)] px-4 py-8 text-center">
-                  <p className="text-sm text-slate-400">{t('No activity yet.')}</p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    {t('Finish a lesson or a quiz and it will show up here.')}
-                  </p>
-                </div>
-              )}
-            </section>
-          </div>
-          </div>
-        </>
+          <aside className="flex flex-col gap-3">
+            <Link
+              to="/profile"
+              className="soft-card group rounded-2xl p-4 transition hover:border-brand-400/30"
+            >
+              <span className="flex items-center justify-between gap-3">
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-500/10 text-brand-300">
+                  <Timer className="h-4 w-4" strokeWidth={1.9} />
+                </span>
+                <ArrowRight className="h-4 w-4 text-slate-600 transition group-hover:text-brand-300" />
+              </span>
+              <span className="mt-3 block text-sm font-semibold text-white">
+                {t('Plan your learning rhythm')}
+              </span>
+              <span className="mt-1 block text-xs leading-5 text-slate-400">
+                {t('Set how much to study each day and see what to open next.')}
+              </span>
+            </Link>
+            <Link
+              to="/progress"
+              className="soft-card group rounded-2xl p-4 transition hover:border-brand-400/30"
+            >
+              <span className="flex items-center justify-between gap-3">
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-500/10 text-brand-300">
+                  <CalendarDays className="h-4 w-4" strokeWidth={1.9} />
+                </span>
+                <ArrowRight className="h-4 w-4 text-slate-600 transition group-hover:text-brand-300" />
+              </span>
+              <span className="mt-3 block text-sm font-semibold text-white">
+                {t('View progress & calendar')}
+              </span>
+              <span className="mt-1 block text-xs leading-5 text-slate-400">
+                {t('Monthly check-ins, weekly rhythm and recent activity live here.')}
+              </span>
+            </Link>
+          </aside>
+        </div>
       ) : (
         <>
           <section className="mt-10 animate-fade-up" style={{ animationDelay: '130ms' }}>

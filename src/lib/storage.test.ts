@@ -65,6 +65,17 @@ describe('normalizeStoredData', () => {
     expect(data.items).toHaveLength(1);
   });
 
+  it('preserves and normalizes the study plan across merges', () => {
+    const data = normalizeStoredData({
+      items: [],
+      activity: [],
+      studyPlan: { dailyMinutes: 47, daysPerWeek: 9 },
+    });
+    expect(data.studyPlan).toEqual({ dailyMinutes: 45, daysPerWeek: 7 });
+    const merged = mergeUserData(emptyData(), data);
+    expect(merged.studyPlan).toEqual({ dailyMinutes: 45, daysPerWeek: 7 });
+  });
+
   it('returns empty workspaces for non-object input', () => {
     expect(normalizeStoredData(null)).toEqual(emptyData());
     expect(normalizeStoredData('nope')).toEqual(emptyData());

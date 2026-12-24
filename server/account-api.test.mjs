@@ -130,6 +130,34 @@ describe('account, data and subscription API', () => {
     expect(after.data.user).toBeNull();
   });
 
+  it('updates nickname and avatar and returns them in the account overview', async () => {
+    const register = await request('/api/auth/register', {
+      method: 'POST',
+      body: { name: 'Grace Hopper', email: 'grace@example.com', password: 'supersecret' },
+    });
+    expect(register.response.status).toBe(201);
+    const cookie = register.cookie;
+
+    const invalidAvatar = await request('/api/account/profile', {
+      method: 'PATCH',
+      cookie,
+      body: { avatar: '<script>' },
+    });
+    expect(invalidAvatar.response.status).toBe(400);
+    expect(invalidAvatar.data.error.code).toBe('invalid_avatar');
+
+    const updated = await request('/api/account/profile', {
+      method: 'PATCH',
+      cookie,
+      body: { name: 'Rear Admiral Grace', avatar: 'owl' },
+    });
+    expect(updated.response.status).toBe(200);
+    expect(updated.data.user).toMatchObject({ name: 'Rear Admiral Grace', avatar: 'owl' });
+
+    const overview = await request('/api/account/overview', { cookie });
+    expect(overview.data.user).toMatchObject({ name: 'Rear Admiral Grace', avatar: 'owl' });
+  });
+
   it('syncs workspace data with optimistic concurrency', async () => {
     const register = await request('/api/auth/register', {
       method: 'POST',

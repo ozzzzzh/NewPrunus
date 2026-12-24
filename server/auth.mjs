@@ -108,6 +108,7 @@ export function publicUser(row) {
     id: row.id,
     name: row.name,
     email: row.email,
+    avatar: row.avatar ?? null,
     emailVerified: Boolean(row.email_verified),
     role: row.role ?? 'user',
     createdAt: row.created_at,

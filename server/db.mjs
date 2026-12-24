@@ -59,6 +59,7 @@ function migrate(db) {
       name TEXT NOT NULL,
       password_hash TEXT NOT NULL,
       email_verified INTEGER NOT NULL DEFAULT 0,
+      avatar TEXT,
       role TEXT NOT NULL DEFAULT 'user',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
@@ -187,6 +188,12 @@ function migrate(db) {
     CREATE INDEX IF NOT EXISTS idx_community_paths_updated
       ON community_paths(updated_at);
   `);
+
+  // Forward-compatible migration for databases created by older builds.
+  const userColumns = db.prepare('PRAGMA table_info(users)').all();
+  if (!userColumns.some((column) => column.name === 'avatar')) {
+    db.exec('ALTER TABLE users ADD COLUMN avatar TEXT');
+  }
 }
 
 export function runInTransaction(db, fn) {

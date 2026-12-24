@@ -29,6 +29,7 @@ export function getSupportedData(data: UserData): UserData {
   if (items.length === data.items.length) return data;
   const ids = new Set(items.map((item) => item.id));
   return {
+    ...data,
     items,
     activity: data.activity.filter((event) => ids.has(event.itemId)),
   };
