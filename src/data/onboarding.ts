@@ -2,7 +2,7 @@ import type { CourseItem, CourseLesson, OutcomeContract, UiLanguage } from '../t
 
 export const ONBOARDING_COURSE_ID = 'course-onboarding-skilltrail';
 
-function buildContract(language: UiLanguage, now: string): OutcomeContract {
+function buildContract(language: UiLanguage): OutcomeContract {
   const zh = language === 'zh';
   return {
     id: 'contract-onboarding-skilltrail',
@@ -380,7 +380,7 @@ export function buildOnboardingCourse(language: UiLanguage, now = new Date().toI
     createdAt: now,
     updatedAt: now,
     lastAccessedAt: now,
-    outcomeContract: buildContract(language, now),
+    outcomeContract: buildContract(language),
     modules: [
       {
         id: 'onboarding-module-main',
