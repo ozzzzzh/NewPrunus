@@ -22,24 +22,24 @@ export function OnboardingCard() {
   const lessons = course.modules.flatMap((module) => module.lessons);
 
   return (
-    <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface-faint)] p-5 sm:p-6">
+    <section className="rounded-[20px] border border-[var(--folio-hairline)] bg-[var(--folio-paper)] p-5 shadow-[var(--folio-shadow-1)] sm:p-6">
       <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
         <div className="max-w-2xl">
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--line)] bg-transparent px-2.5 py-1 text-[11px] font-medium text-slate-300">
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--folio-hairline)] bg-transparent px-2.5 py-1 text-xs font-medium text-[var(--folio-muted)]">
             <Compass className="h-3.5 w-3.5" />
             {t('Guided tour')}
           </span>
-          <h2 className="mt-3 font-display text-[19px] font-semibold tracking-tight text-white">
+          <h2 className="folio-serif mt-3 text-[19px] font-semibold tracking-tight text-[var(--folio-ink)]">
             {t('New here? Learn the loop in 5 minutes')}
           </h2>
-          <p className="mt-2 text-sm leading-6 text-slate-300">
+          <p className="mt-2 text-[13px] leading-6 text-[var(--folio-muted)]">
             {t(
               'A guided starter course: generate a course, annotate and ask AI, practice with feedback and plan your day.',
             )}
           </p>
-          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-400">
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[var(--folio-muted)]">
             <span className="inline-flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-slate-400" />
+              <Sparkles className="h-3.5 w-3.5 text-[var(--folio-muted)]" />
               {t('{count} short lessons', { count: lessons.length })}
             </span>
             <span>{t('{minutes} min', { minutes: course.estimatedMinutes })}</span>
@@ -47,10 +47,10 @@ export function OnboardingCard() {
           </div>
         </div>
         <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center lg:flex-col lg:items-stretch">
-          <div className="hidden max-w-xs rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] p-3 text-xs leading-5 text-slate-400 lg:block">
+          <div className="hidden max-w-xs rounded-xl border border-[var(--folio-hairline)] bg-[var(--folio-paper-2)] p-3 text-xs leading-5 text-[var(--folio-muted)] lg:block">
             {lessons.map((lesson, index) => (
               <p key={lesson.id} className="flex items-start gap-2 py-0.5">
-                <span className="font-mono text-xs text-slate-500">
+                <span className="font-mono text-xs text-[var(--folio-muted)]">
                   {String(index + 1).padStart(2, '0')}
                 </span>
                 <span>{lesson.title}</span>
@@ -60,10 +60,10 @@ export function OnboardingCard() {
           <button
             type="button"
             onClick={start}
-            className="btn-secondary focus-ring inline-flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold text-slate-100"
+            className="btn-secondary focus-ring inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-[13px] font-semibold"
           >
             {t('Start the 5-minute tour')}
-            <ArrowRight className="h-4 w-4" />
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
       </div>

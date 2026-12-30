@@ -72,6 +72,38 @@ test('validates an empty goal and fills a suggested topic', async ({ page }) => 
   await expect(input).toHaveAttribute('placeholder', 'e.g. JavaScript fundamentals');
 });
 
+test('folio stacks switch papers by pointer and keyboard with one primary CTA', async ({ page }) => {
+  for (const topic of ['Alpha topic', 'Beta topic']) {
+    await page.goto('/');
+    await page.getByLabel('Learning goal').fill(topic);
+    await page.getByRole('button', { name: 'Generate learning plan' }).click();
+    await page.getByRole('button', { name: 'Confirm and generate' }).click();
+    await expect(page).toHaveURL(/\/learn\/course-/);
+  }
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Other courses' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Not started', exact: true })).toBeVisible();
+
+  // The newest course is the front cover; the other one is an identifiable back strip.
+  await expect(page.getByRole('article', { name: /Not started: Beta topic/i })).toBeVisible();
+  const backStrip = page.getByRole('button', { name: /Alpha topic/i });
+  await expect(backStrip).toBeVisible();
+  await backStrip.click();
+
+  const alphaArticle = page.getByRole('article', { name: /Not started: Alpha topic/i });
+  await expect(alphaArticle).toBeVisible();
+  const alphaAction = alphaArticle.getByRole('link', { name: 'Start', exact: true });
+  await expect(alphaAction).toHaveClass(/folio-paper-btn/);
+  await expect(alphaArticle.locator('.btn-primary')).toHaveCount(0);
+  await expect(page.locator('.dashboard-folio .btn-primary')).toHaveCount(1);
+
+  // Arrow keys move to the next paper and focus its paper-slip action.
+  await page.keyboard.press('ArrowRight');
+  const betaArticle = page.getByRole('article', { name: /Not started: Beta topic/i });
+  await expect(betaArticle).toBeVisible();
+  await expect(betaArticle.getByRole('link', { name: 'Start', exact: true })).toBeFocused();
+});
+
 test('starts in day mode, toggles to dark and remembers the choice', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -239,7 +271,10 @@ test('demo workspace opens with seeded progress and signs out cleanly', async ({
   const quizRow = page.locator('article').filter({ hasText: 'PostgreSQL Performance Tuning' });
   await expect(quizRow.getByText('Best 60%')).toBeVisible();
   await expect(quizRow.getByText(/attempt|10m/)).toHaveCount(0);
-  await expect(quizRow.getByText('Continue')).toHaveCount(0);
+  // Selected folio covers expose one paper-slip action, never a second solid button.
+  const quizAction = quizRow.getByRole('link', { name: 'Continue', exact: true });
+  await expect(quizAction).toHaveClass(/folio-paper-btn/);
+  await expect(quizAction).not.toHaveClass(/btn-primary/);
   await expect(page.getByText('Python', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Last 7 days' })).toBeVisible();
   await expect(page.getByText('Today')).toBeVisible();

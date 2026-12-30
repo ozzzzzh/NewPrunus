@@ -22,7 +22,7 @@ interface NavItem {
 }
 
 const menuItemClass =
-  'focus-ring flex min-h-9 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] text-slate-300 transition hover:bg-[var(--surface-hover)] hover:text-white';
+  'folio-menu-item focus-ring flex min-h-9 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] transition';
 
 export function Header() {
   const { user, account } = useAppData();
@@ -97,13 +97,13 @@ export function Header() {
                 aria-expanded={menuOpen}
                 aria-label={t('Account menu')}
                 onClick={() => setMenuOpen((open) => !open)}
-                className="focus-ring inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] py-1 pl-1 pr-2.5 text-sm text-slate-200 transition hover:border-[var(--line-strong)] hover:text-white"
+                className="folio-account-trigger focus-ring inline-flex h-10 items-center gap-2 py-1 pl-1 pr-2.5 text-sm"
               >
                 <UserAvatar name={user.name} avatar={user.avatar} className="h-8 w-8 text-[11px]" />
                 <span className="max-w-[140px] truncate font-medium">{user.name}</span>
                 <ChevronDown
                   className={cn(
-                    'h-4 w-4 text-slate-400 transition-transform',
+                    'h-4 w-4 text-[var(--folio-muted)] transition-transform',
                     menuOpen && 'rotate-180',
                   )}
                 />
@@ -113,13 +113,13 @@ export function Header() {
                 <div
                   role="menu"
                   aria-label={t('Account menu')}
-                  className="absolute right-0 top-[calc(100%+8px)] z-50 w-56 rounded-xl border border-[var(--line)] bg-[var(--surface-popover)] p-1.5 shadow-[var(--elev-2)]"
+                  className="folio-menu absolute right-0 top-[calc(100%+8px)] z-50 w-56 p-1.5"
                 >
                   <div className="px-3 py-2">
-                    <p className="truncate text-[13px] font-semibold text-white">{user.name}</p>
-                    <p className="mt-0.5 truncate text-xs text-slate-400">{user.email}</p>
+                    <p className="truncate text-[13px] font-semibold text-[var(--folio-ink)]">{user.name}</p>
+                    <p className="mt-0.5 truncate text-xs text-[var(--folio-muted)]">{user.email}</p>
                   </div>
-                  <div className="my-1 h-px bg-[var(--line-subtle)]" role="separator" />
+                  <div className="my-1 h-px bg-[var(--folio-hairline)]" role="separator" />
 
                   <Link
                     to="/profile"
@@ -127,7 +127,7 @@ export function Header() {
                     onClick={() => setMenuOpen(false)}
                     className={menuItemClass}
                   >
-                    <UserRound className="h-4 w-4 text-slate-500" strokeWidth={1.8} />
+                    <UserRound className="h-4 w-4 text-[var(--folio-muted)]" strokeWidth={1.8} />
                     {t('Profile')}
                   </Link>
                   <Link
@@ -136,16 +136,16 @@ export function Header() {
                     onClick={() => setMenuOpen(false)}
                     className={menuItemClass}
                   >
-                    <CreditCard className="h-4 w-4 text-slate-500" strokeWidth={1.8} />
+                    <CreditCard className="h-4 w-4 text-[var(--folio-muted)]" strokeWidth={1.8} />
                     <span className="flex-1">{t('Plan and usage')}</span>
                     {account?.plan ? (
-                      <span className="rounded-md bg-brand-500/10 px-2 py-0.5 text-xs font-medium text-brand-200">
+                      <span className="rounded-md bg-[var(--folio-moss-soft)] px-2 py-0.5 text-xs font-medium text-[var(--folio-moss-deep)]">
                         {planDisplayName(account.plan, language)}
                       </span>
                     ) : null}
                   </Link>
 
-                  <div className="my-1 h-px bg-[var(--line-subtle)]" role="separator" />
+                  <div className="my-1 h-px bg-[var(--folio-hairline)]" role="separator" />
 
                   <button
                     type="button"
@@ -153,9 +153,9 @@ export function Header() {
                     onClick={toggleLanguage}
                     className={menuItemClass}
                   >
-                    <Languages className="h-4 w-4 text-slate-500" strokeWidth={1.8} />
+                    <Languages className="h-4 w-4 text-[var(--folio-muted)]" strokeWidth={1.8} />
                     <span className="flex-1">{t('Switch language')}</span>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-[var(--folio-muted)]">
                       {language === 'zh' ? 'English' : '中文'}
                     </span>
                   </button>
@@ -166,14 +166,14 @@ export function Header() {
                     className={menuItemClass}
                   >
                     {theme === 'light' ? (
-                      <Moon className="h-4 w-4 text-slate-500" strokeWidth={1.8} />
+                      <Moon className="h-4 w-4 text-[var(--folio-muted)]" strokeWidth={1.8} />
                     ) : (
-                      <Sun className="h-4 w-4 text-slate-500" strokeWidth={1.8} />
+                      <Sun className="h-4 w-4 text-[var(--folio-muted)]" strokeWidth={1.8} />
                     )}
                     {theme === 'light' ? t('Switch to dark mode') : t('Switch to light mode')}
                   </button>
 
-                  <div className="my-1 h-px bg-[var(--line-subtle)]" role="separator" />
+                  <div className="my-1 h-px bg-[var(--folio-hairline)]" role="separator" />
 
                   <button
                     type="button"
@@ -182,9 +182,9 @@ export function Header() {
                       setMenuOpen(false);
                       signOut();
                     }}
-                    className={cn(menuItemClass, 'hover:bg-rose-500/10 hover:text-rose-200')}
+                    className={cn(menuItemClass, 'folio-menu-item--danger')}
                   >
-                    <LogOut className="h-4 w-4 text-slate-500" strokeWidth={1.8} />
+                    <LogOut className="h-4 w-4 text-[var(--folio-muted)]" strokeWidth={1.8} />
                     {t('Sign out')}
                   </button>
                 </div>

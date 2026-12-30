@@ -3,14 +3,8 @@ import { ArrowRight, Clock } from 'lucide-react';
 import { useAppPreferences } from '../context/AppContext';
 import type { Translator } from '../i18n';
 import type { LearningItem } from '../types';
-import {
-  formatDuration,
-  getCompletedUnits,
-  getItemProgress,
-  getTotalUnits,
-} from '../lib/utils';
+import { cn, formatDuration, getCompletedUnits, getItemProgress, getTotalUnits } from '../lib/utils';
 import { getNextLearningStep } from '../lib/nextStep';
-import { ProgressBar } from './Progress';
 
 function nextStep(item: LearningItem, t: Translator) {
   const step = getNextLearningStep(item);
@@ -23,75 +17,101 @@ function nextStep(item: LearningItem, t: Translator) {
   return step;
 }
 
-function progressText(item: LearningItem, t: Translator): string {
-  if (item.type === 'quiz') {
-    if (item.progress.bestScore === null) return t('Not attempted yet');
-    return t('Best {score}%, {count} attempts', {
-      score: item.progress.bestScore,
-      count: item.progress.attempts,
-    });
-  }
+function coverProgress(item: LearningItem, t: Translator) {
   if (item.type === 'course') {
-    return t('{done} of {total} lessons', {
-      done: getCompletedUnits(item),
-      total: getTotalUnits(item),
-    });
+    const done = getCompletedUnits(item);
+    const total = getTotalUnits(item);
+    return {
+      filled: total > 0 ? Math.min(12, Math.max(0, Math.round((done / total) * 12))) : 0,
+      label: t('{done} / {total} lessons', { done, total }),
+    };
   }
-  return `${getCompletedUnits(item)} / ${getTotalUnits(item)}`;
+  if (item.type === 'quiz') {
+    const score = item.progress.bestScore;
+    const value = score ?? getItemProgress(item);
+    return {
+      filled: Math.round((Math.min(100, Math.max(0, value)) / 100) * 12),
+      label: score !== null ? t('Best {score}%', { score }) : `${value}%`,
+    };
+  }
+  const progress = getItemProgress(item);
+  return {
+    filled: Math.round((progress / 100) * 12),
+    label: `${progress}%`,
+  };
 }
 
 export function ContinueLearningCard({ item }: { item: LearningItem }) {
   const { language, t } = useAppPreferences();
   const progress = getItemProgress(item);
   const next = nextStep(item, t);
+  const cover = coverProgress(item, t);
 
   return (
-    <section
-      aria-labelledby="continue-learning-title"
-      className="rounded-[24px] border border-brand-400/25 border-l-[3px] border-l-brand-400 bg-[var(--surface-card)] p-5 shadow-[var(--elev-1)] sm:p-7"
-    >
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <h2
-            id="continue-learning-title"
-            className="font-display text-[20px] font-semibold leading-snug tracking-tight text-white sm:text-[22px]"
-          >
-            <Link
-              to={next.href}
-              className="focus-ring rounded-md transition hover:text-brand-100"
+    <div className="folio-cover-stack">
+      <div aria-hidden="true" className="folio-cover-back" />
+      <section aria-labelledby="continue-learning-title" className="folio-cover">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <p className="folio-masthead">NOW STUDYING</p>
+            <h2
+              id="continue-learning-title"
+              className="mt-2.5 font-display text-[22px] font-semibold leading-[1.28] tracking-[-0.01em] text-[var(--folio-ink)] sm:text-[24px]"
+              style={{ fontFamily: 'var(--font-editorial)' }}
             >
-              {item.title}
-            </Link>
-          </h2>
-          <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-300">
-            <span>{t('Next: {title}', { title: next.title })}</span>
-            <span className="text-slate-500" aria-hidden="true">
-              ·
-            </span>
-            <span className="inline-flex items-center gap-1 text-slate-400">
-              <Clock className="h-3.5 w-3.5" strokeWidth={1.9} />
-              {formatDuration(next.minutes, language)}
-            </span>
-          </p>
-          <div className="mt-4 flex max-w-md items-center gap-3">
-            <ProgressBar
-              value={progress}
-              tone="brand"
-              className="flex-1"
-              height="h-1.5"
-              label={t('{title} progress', { title: item.title })}
-            />
-            <span className="shrink-0 text-[13px] text-slate-400">{progressText(item, t)}</span>
+              <Link
+                to={next.href}
+                className="focus-ring rounded-md transition-colors hover:text-[var(--folio-moss-deep)]"
+              >
+                {item.title}
+              </Link>
+            </h2>
+            <div className="folio-stub mt-4 flex items-center justify-between gap-3 py-2.5 text-[13px]">
+              <span className="min-w-0 leading-5 text-[var(--folio-ink)]">
+                {t('Next: {title}', { title: next.title })}
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-1.5 text-[var(--folio-muted)]">
+                <Clock className="h-3.5 w-3.5" strokeWidth={1.9} />
+                {formatDuration(next.minutes, language)}
+              </span>
+            </div>
           </div>
+          <Link
+            to={next.href}
+            className="btn-primary focus-ring inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold"
+          >
+            {t('Continue learning')}
+            <span className="folio-cta-arrow" aria-hidden="true">
+              <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />
+            </span>
+          </Link>
         </div>
-        <Link
-          to={next.href}
-          className="btn-primary focus-ring inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold text-white"
-        >
-          {t('Continue learning')}
-          <ArrowRight className="h-4 w-4" strokeWidth={2} />
-        </Link>
-      </div>
-    </section>
+
+        <div className="mt-4 flex items-center gap-3">
+          <div
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(Math.min(100, Math.max(0, progress)))}
+            aria-label={t('{title} progress', { title: item.title })}
+            className="flex max-w-[280px] flex-1 items-center gap-1"
+          >
+            {Array.from({ length: 12 }, (_, index) => (
+              <span
+                key={index}
+                aria-hidden="true"
+                className={cn(
+                  'h-1.5 flex-1 rounded-[1px]',
+                  index < cover.filled ? 'bg-[var(--folio-moss)]' : 'bg-[var(--folio-hairline)]',
+                )}
+              />
+            ))}
+          </div>
+          <span className="shrink-0 font-mono text-[13px] tabular-nums text-[var(--folio-muted)]">
+            {cover.label}
+          </span>
+        </div>
+      </section>
+    </div>
   );
 }
