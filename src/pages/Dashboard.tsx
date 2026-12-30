@@ -127,7 +127,7 @@ export function Dashboard() {
                         type="button"
                         aria-expanded="true"
                         onClick={() => setGeneratorOpen(false)}
-                        className="focus-ring flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 text-left text-sm font-medium text-[var(--folio-ink)] transition-colors hover:text-[var(--folio-moss-deep)]"
+                        className="focus-ring flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 text-left text-sm font-medium text-[var(--folio-ink)] transition-colors hover:text-[var(--folio-muted)]"
                       >
                         <span className="folio-plus-stamp" aria-hidden="true">
                           +
@@ -152,7 +152,7 @@ export function Dashboard() {
                       type="button"
                       aria-expanded="false"
                       onClick={() => setGeneratorOpen(true)}
-                      className="focus-ring flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 text-left text-sm font-medium text-[var(--folio-ink)] transition-colors hover:text-[var(--folio-moss-deep)]"
+                      className="focus-ring flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 text-left text-sm font-medium text-[var(--folio-ink)] transition-colors hover:text-[var(--folio-muted)]"
                     >
                       <span className="folio-plus-stamp" aria-hidden="true">
                         +
@@ -296,7 +296,7 @@ export function Dashboard() {
             </div>
             <Link
               to="/explore"
-              className="focus-ring hidden items-center gap-1.5 rounded-lg text-sm font-medium text-brand-200 transition hover:text-white sm:inline-flex"
+              className="focus-ring hidden items-center gap-1.5 rounded-lg px-1 text-sm font-medium text-[var(--folio-ink)] underline decoration-[var(--folio-line-strong)] underline-offset-4 transition hover:decoration-[var(--folio-ink)] sm:inline-flex"
             >
               {t('Explore all paths')}
             </Link>
@@ -342,7 +342,7 @@ export function Dashboard() {
           <div className="mt-9 grid gap-6 border-t border-[var(--line)] pt-7 sm:grid-cols-3">
             {FEATURES.map((feature) => (
               <div key={feature.title} className="flex gap-3">
-                <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand-500/10 text-brand-300">
+                <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--folio-paper-3)] text-[var(--folio-muted)]">
                   <feature.Icon className="h-4 w-4" strokeWidth={1.9} />
                 </span>
                 <div>

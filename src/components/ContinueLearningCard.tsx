@@ -48,9 +48,7 @@ export function ContinueLearningCard({ item }: { item: LearningItem }) {
   const cover = coverProgress(item, t);
 
   return (
-    <div className="folio-cover-stack">
-      <div aria-hidden="true" className="folio-cover-back" />
-      <section aria-labelledby="continue-learning-title" className="folio-cover">
+    <section aria-labelledby="continue-learning-title" className="folio-cover">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0 flex-1">
             <h2
@@ -109,7 +107,6 @@ export function ContinueLearningCard({ item }: { item: LearningItem }) {
             {cover.label}
           </span>
         </div>
-      </section>
-    </div>
+    </section>
   );
 }

@@ -78,7 +78,7 @@ export function Header() {
                 cn(
                   'focus-ring whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition',
                   isActive
-                    ? 'bg-brand-500/10 text-brand-100'
+                    ? 'bg-[var(--folio-paper-3)] text-[var(--folio-ink)]'
                     : 'text-slate-400 hover:bg-[var(--surface-subtle)] hover:text-slate-100',
                 )
               }
@@ -139,7 +139,7 @@ export function Header() {
                     <CreditCard className="h-4 w-4 text-[var(--folio-muted)]" strokeWidth={1.8} />
                     <span className="flex-1">{t('Plan and usage')}</span>
                     {account?.plan ? (
-                      <span className="rounded-md bg-[var(--folio-moss-soft)] px-2 py-0.5 text-xs font-medium text-[var(--folio-moss-deep)]">
+                      <span className="rounded-md bg-[var(--folio-paper-3)] px-2 py-0.5 text-xs font-medium text-[var(--folio-ink)]">
                         {planDisplayName(account.plan, language)}
                       </span>
                     ) : null}
@@ -226,7 +226,7 @@ export function Header() {
               <button
                 type="button"
                 onClick={() => openAuth('signup')}
-                className="focus-ring inline-flex h-9 items-center rounded-lg bg-brand-500/10 px-4 text-sm font-semibold text-brand-200 ring-1 ring-inset ring-brand-400/25 transition hover:bg-brand-500/15"
+                className="focus-ring inline-flex h-9 items-center rounded-xl border border-[var(--folio-hairline)] bg-[var(--folio-paper)] px-4 text-sm font-semibold text-[var(--folio-ink)] shadow-sm transition hover:-translate-y-px"
               >
                 {t('Get started')}
               </button>

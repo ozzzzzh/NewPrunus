@@ -1222,17 +1222,19 @@ html[data-theme="light"] .theme-inverse {
 :root {
   --font-editorial: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong",
     "SimSun", "Georgia", "Times New Roman", serif;
-  --folio-paper: #242623;
-  --folio-paper-2: #1e211e;
-  --folio-paper-3: #2d312d;
-  --folio-ink: #f2f3ef;
-  --folio-muted: #a9afa6;
-  --folio-hairline: #3a3e39;
-  --folio-line-strong: #555b52;
-  --folio-moss: #7f9a74;
-  --folio-moss-deep: #b6cbaa;
-  --folio-on-moss: #10150e;
-  --folio-moss-soft: #2b3727;
+  --folio-paper: #242522;
+  --folio-paper-2: #1e1f1d;
+  --folio-paper-3: #292a27;
+  --folio-ink: #f2f2ef;
+  --folio-muted: #abaca7;
+  --folio-hairline: #393a36;
+  --folio-line-strong: #555650;
+  --folio-moss: #5e7755;
+  --folio-moss-deep: #4c6345;
+  --folio-on-moss: #fafaf7;
+  --folio-moss-soft: #292a27;
+  --folio-stack-back-1: #2c2d29;
+  --folio-stack-back-2: #343531;
   --folio-shadow-1: 0 1px 2px rgb(0 0 0 / 0.24), 0 12px 26px -18px rgb(0 0 0 / 0.5);
   --folio-shadow-2: 0 1px 2px rgb(0 0 0 / 0.26), 0 20px 42px -24px rgb(0 0 0 / 0.62);
   --folio-shadow-lift: 0 2px 4px rgb(0 0 0 / 0.28), 0 28px 52px -22px rgb(0 0 0 / 0.7);
@@ -1240,48 +1242,46 @@ html[data-theme="light"] .theme-inverse {
 
 html[data-theme="light"] {
   --folio-paper: #FFFFFF;
-  --folio-paper-2: #F6F7F4;
-  --folio-paper-3: #ECEEEA;
-  --folio-ink: #1F231F;
-  --folio-muted: #6B7068;
-  --folio-hairline: #E3E5E0;
-  --folio-line-strong: #C9CEC5;
+  --folio-paper-2: #F7F7F5;
+  --folio-paper-3: #F2F2EF;
+  --folio-ink: #1F211E;
+  --folio-muted: #70736D;
+  --folio-hairline: #E4E4DF;
+  --folio-line-strong: #C9CAC5;
   --folio-moss: #4F6547;
   --folio-moss-deep: #40553A;
-  --folio-on-moss: #FBFCF9;
-  --folio-moss-soft: #E9EFE6;
-  --folio-shadow-1: 0 1px 2px rgb(31 35 31 / 0.04), 0 12px 28px -20px rgb(31 35 31 / 0.14);
-  --folio-shadow-2: 0 1px 2px rgb(31 35 31 / 0.05), 0 18px 40px -24px rgb(31 35 31 / 0.18);
-  --folio-shadow-lift: 0 2px 4px rgb(31 35 31 / 0.06), 0 24px 46px -22px rgb(31 35 31 / 0.22);
+  --folio-on-moss: #FCFCFA;
+  --folio-moss-soft: #F2F2EF;
+  --folio-stack-back-1: #F2F2EF;
+  --folio-stack-back-2: #EAEAE7;
+  --folio-shadow-1: 0 1px 2px rgb(24 24 22 / 0.04), 0 12px 28px -20px rgb(24 24 22 / 0.14);
+  --folio-shadow-2: 0 1px 2px rgb(24 24 22 / 0.05), 0 18px 40px -24px rgb(24 24 22 / 0.18);
+  --folio-shadow-lift: 0 2px 4px rgb(24 24 22 / 0.06), 0 24px 46px -22px rgb(24 24 22 / 0.22);
 }
 
-/* Dashboard-only canvas: neutral gray-white ladder, accent stays inside components. */
+/* Dashboard-only canvas: near-white neutral, no full-page tint or colored glow. */
 html.dashboard-page {
-  --color-canvas: #141714;
-  --header-bg: rgb(20 23 20 / 0.94);
+  --color-canvas: #141514;
+  --header-bg: rgb(20 21 20 / 0.94);
 }
 
 html.dashboard-page .app-backdrop {
-  background-color: #141714;
-  background-image: radial-gradient(
-    1100px 680px at 50% -380px,
-    rgb(255 255 255 / 0.025),
-    transparent 72%
-  );
-}
-
-html.dashboard-page[data-theme="light"] {
-  --color-canvas: #F3F4F1;
-  --header-bg: rgb(243 244 241 / 0.94);
-}
-
-html.dashboard-page[data-theme="light"] .app-backdrop {
-  background-color: #F3F4F1;
+  background-color: #141514;
   background-image: none;
 }
 
-html.dashboard-page[data-theme="light"] .app-backdrop::after {
-  opacity: 0.004;
+html.dashboard-page[data-theme="light"] {
+  --color-canvas: #FAFAF8;
+  --header-bg: rgb(250 250 248 / 0.94);
+}
+
+html.dashboard-page[data-theme="light"] .app-backdrop {
+  background-color: #FAFAF8;
+  background-image: none;
+}
+
+html.dashboard-page .app-backdrop::after {
+  opacity: 0;
 }
 
 .folio-serif {
@@ -1293,22 +1293,22 @@ html.dashboard-page[data-theme="light"] .app-backdrop::after {
 .folio-paper-btn:focus-visible,
 .folio-text-action:focus-visible,
 .folio-account-trigger:focus-visible,
-.course-switcher-tab:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--folio-moss) 38%, transparent);
+.paper-page-tab:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--folio-ink) 26%, transparent);
   outline-offset: 2px;
 }
 
 /* Restrained moss primary button — the single persistent solid action. */
 .dashboard-folio .btn-primary {
   min-height: 44px;
-  border: 1px solid color-mix(in srgb, var(--folio-moss) 70%, #000);
+  border: 1px solid var(--folio-moss-deep);
   border-bottom-width: 2px;
   border-radius: 12px;
   background: var(--folio-moss);
   color: var(--folio-on-moss);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.14),
-    0 5px 12px -8px rgb(31 35 31 / 0.32);
+    0 5px 12px -8px rgb(24 24 22 / 0.28);
   filter: none;
   transition:
     transform 160ms var(--ease-standard),
@@ -1323,7 +1323,7 @@ html.dashboard-page[data-theme="light"] .app-backdrop::after {
   background: color-mix(in srgb, var(--folio-moss) 92%, #000);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.18),
-    0 8px 16px -9px rgb(31 35 31 / 0.38);
+    0 8px 16px -9px rgb(24 24 22 / 0.34);
 }
 
 .dashboard-folio .btn-primary:active:not(:disabled) {
@@ -1343,14 +1343,14 @@ html.dashboard-page[data-theme="light"] .app-backdrop::after {
   border: 1px solid var(--folio-hairline);
   border-radius: 12px;
   background: var(--folio-paper);
-  color: var(--folio-moss-deep);
+  color: var(--folio-ink);
   font-size: 13px;
   font-weight: 500;
   line-height: 1;
   text-decoration: none;
   box-shadow:
-    0 1px 0 rgb(35 39 31 / 0.08),
-    0 4px 10px -7px rgb(35 39 31 / 0.28);
+    0 1px 0 rgb(24 24 22 / 0.06),
+    0 4px 10px -7px rgb(24 24 22 / 0.2);
   transition:
     transform 160ms var(--ease-standard),
     border-color 160ms var(--ease-standard),
@@ -1361,19 +1361,19 @@ html.dashboard-page[data-theme="light"] .app-backdrop::after {
 
 .dashboard-folio .btn-secondary:hover:not(:disabled),
 .folio-paper-btn:hover {
-  border-color: var(--folio-moss);
+  border-color: var(--folio-line-strong);
   background: var(--folio-paper);
-  color: var(--folio-moss-deep);
+  color: var(--folio-ink);
   transform: translateY(-1px);
   box-shadow:
-    0 2px 0 rgb(35 39 31 / 0.08),
-    0 7px 14px -8px rgb(35 39 31 / 0.32);
+    0 2px 0 rgb(24 24 22 / 0.06),
+    0 7px 14px -8px rgb(24 24 22 / 0.24);
 }
 
 .dashboard-folio .btn-secondary:active:not(:disabled),
 .folio-paper-btn:active {
   transform: translateY(0);
-  box-shadow: inset 0 1px 3px rgb(35 39 31 / 0.14);
+  box-shadow: inset 0 1px 3px rgb(24 24 22 / 0.12);
 }
 
 .folio-paper-btn--small {
@@ -1410,43 +1410,14 @@ html.dashboard-page[data-theme="light"] .app-backdrop::after {
 }
 
 /* Continue learning — the issue cover. */
-.folio-cover-stack {
-  position: relative;
-  padding-right: 5px;
-  padding-bottom: 5px;
-}
-
-.folio-cover-back {
-  position: absolute;
-  inset: 6px 0 0 6px;
-  border: 1px solid var(--folio-hairline);
-  border-radius: 20px;
-  background: var(--folio-paper-2);
-  box-shadow: 0 10px 22px -18px rgb(31 35 31 / 0.2);
-  transform: rotate(0.35deg);
-  pointer-events: none;
-}
-
 .folio-cover {
   position: relative;
-  z-index: 1;
-  overflow: hidden;
-  padding: 24px 26px 22px 30px;
+  padding: 24px 26px 22px;
   border: 1px solid var(--folio-hairline);
   border-radius: 20px;
   background: var(--folio-paper);
   color: var(--folio-ink);
-  box-shadow: var(--folio-shadow-2);
-}
-
-.folio-cover::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: var(--folio-moss);
+  box-shadow: 0 10px 28px -20px rgb(24 24 22 / 0.16);
 }
 
 .folio-stub {
@@ -1524,52 +1495,109 @@ html[data-theme="dark"] .folio-punched {
   place-items: center;
   border: 1px solid var(--folio-line-strong);
   border-radius: 6px;
-  color: var(--folio-moss);
+  color: var(--folio-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 14px;
   line-height: 1;
   box-shadow: inset 0 1px 1px rgb(35 39 31 / 0.08);
 }
 
-/* Course switcher: one honest card with real course-name tabs. */
-.course-switcher-card {
-  display: flex;
+/* True paper stack: every course is a full paper page; back pages expose
+   their own title tab plus real right/bottom edges. */
+.course-stack {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding-top: 36px;
+  padding-right: 24px;
+  padding-bottom: 24px;
+}
+
+.paper-page {
+  position: relative;
+  grid-area: 1 / 1;
   min-height: 200px;
-  flex-direction: column;
-  padding: 20px 22px;
   border: 1px solid var(--folio-hairline);
   border-radius: 20px;
-  background: var(--folio-paper);
-  color: var(--folio-ink);
+  background: var(--folio-stack-back-2);
   box-shadow: var(--folio-shadow-1);
-}
-
-.course-switcher-tab {
-  max-width: 100%;
-  border-radius: 8px;
-  padding: 6px 12px;
-  color: var(--folio-muted);
-  font-size: 13px;
-  line-height: 20px;
-  text-align: left;
-  overflow-wrap: anywhere;
   transition:
-    background-color 160ms var(--ease-standard),
-    color 160ms var(--ease-standard),
-    box-shadow 160ms var(--ease-standard);
+    transform 280ms cubic-bezier(0.2, 0.85, 0.25, 1),
+    box-shadow 280ms var(--ease-standard),
+    background-color 280ms var(--ease-standard);
 }
 
-.course-switcher-tab:hover {
-  color: var(--folio-ink);
-}
-
-.course-switcher-tab[aria-selected="true"] {
+.paper-page--front {
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 22px;
   background: var(--folio-paper);
+  box-shadow: var(--folio-shadow-2);
+}
+
+.paper-page--back {
+  z-index: 10;
+  pointer-events: none;
+}
+
+.paper-page-tab {
+  position: absolute;
+  top: calc(-1 * var(--tab-height, 32px));
+  left: 16px;
+  display: flex;
+  height: var(--tab-height, 32px);
+  max-width: 38%;
+  align-items: flex-start;
+  overflow: hidden;
+  padding: 6px 14px 0;
+  border: 1px solid var(--folio-hairline);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  background: inherit;
   color: var(--folio-ink);
-  font-weight: 500;
-  box-shadow:
-    inset 0 -2px 0 var(--folio-moss),
-    0 1px 2px rgb(31 35 31 / 0.05);
+  font-family: var(--font-editorial);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: auto;
+  transition:
+    color 160ms var(--ease-standard),
+    background-color 280ms var(--ease-standard);
+}
+
+.paper-page-tab:hover {
+  color: var(--folio-muted);
+}
+
+.paper-page[data-rank="1"] {
+  z-index: 20;
+  background: var(--folio-stack-back-1);
+  transform: translate(10px, 10px);
+  box-shadow: 0 8px 20px -16px rgb(24 24 22 / 0.2);
+}
+
+.paper-page[data-rank="2"] {
+  z-index: 10;
+  background: var(--folio-stack-back-2);
+  transform: translate(20px, 20px);
+  box-shadow: 0 8px 20px -16px rgb(24 24 22 / 0.16);
+}
+
+.paper-page[data-rank="1"] .paper-page-tab {
+  left: 16px;
+  max-width: 36%;
+}
+
+.paper-page[data-rank="2"] .paper-page-tab {
+  left: 42%;
+  max-width: 46%;
+}
+
+.course-stack--single {
+  padding: 0;
 }
 
 /* Account menu paper overlay. */

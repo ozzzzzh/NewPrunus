@@ -72,8 +72,8 @@ test('validates an empty goal and fills a suggested topic', async ({ page }) => 
   await expect(input).toHaveAttribute('placeholder', 'e.g. JavaScript fundamentals');
 });
 
-test('course tabs switch courses by pointer and keyboard with one primary CTA', async ({ page }) => {
-  for (const topic of ['Alpha topic', 'Beta topic']) {
+test('course paper stack pulls the selected page forward by pointer and keyboard', async ({ page }) => {
+  for (const topic of ['Alpha topic', 'Beta topic', 'Gamma topic']) {
     await page.goto('/');
     await page.getByLabel('Learning goal').fill(topic);
     await page.getByRole('button', { name: 'Generate learning plan' }).click();
@@ -84,28 +84,29 @@ test('course tabs switch courses by pointer and keyboard with one primary CTA', 
   await expect(page.getByRole('heading', { name: 'Other courses' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Not started', exact: true })).toBeVisible();
 
-  // One honest card with real course-name tabs; the newest course is selected first.
-  const tablist = page.getByRole('tablist', { name: 'Not started' });
-  const betaTab = tablist.getByRole('tab', { name: /Beta topic/i });
-  const alphaTab = tablist.getByRole('tab', { name: /Alpha topic/i });
-  await expect(betaTab).toHaveAttribute('aria-selected', 'true');
-  const panel = page.locator('.course-switcher-card');
-  await expect(panel).toContainText(/Beta topic/i);
+  // Three full paper pages: the newest is expanded in front; the other two expose their own short-title tabs.
+  const stack = page.locator('.course-stack');
+  const front = stack.locator('.paper-page--front');
+  await expect(front).toContainText(/Gamma topic/i);
+  const alphaTab = stack.getByRole('button', { name: /Alpha topic/i });
+  const betaTab = stack.getByRole('button', { name: /Beta topic/i });
+  await expect(alphaTab).toBeVisible();
+  await expect(betaTab).toBeVisible();
 
   await alphaTab.click();
-  await expect(alphaTab).toHaveAttribute('aria-selected', 'true');
-  await expect(panel.getByRole('link', { name: /Alpha topic/i })).toBeVisible();
-  const alphaAction = panel.getByRole('link', { name: 'Start learning', exact: true });
+  await expect(front).toContainText(/Alpha topic/i);
+  await expect(stack.getByRole('button', { name: /Gamma topic/i })).toBeVisible();
+  const alphaAction = front.getByRole('link', { name: 'Start learning', exact: true });
   await expect(alphaAction).toHaveClass(/folio-paper-btn/);
-  await expect(panel.locator('.btn-primary')).toHaveCount(0);
+  await expect(front.locator('.btn-primary')).toHaveCount(0);
   await expect(page.locator('.dashboard-folio .btn-primary')).toHaveCount(1);
 
-  // Arrow keys cycle to the next tab and keep focus on the real course-name tab.
-  await page.keyboard.press('ArrowRight');
-  await expect(betaTab).toHaveAttribute('aria-selected', 'true');
-  await expect(betaTab).toBeFocused();
-  await expect(panel).toContainText(/Beta topic/i);
-  await expect(panel.getByRole('link', { name: 'Start learning', exact: true })).toBeVisible();
+  // Arrow keys pull another real page forward and move focus to its paper action.
+  const betaBack = stack.getByRole('button', { name: /Beta topic/i });
+  await betaBack.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(front).toContainText(/Beta topic/i);
+  await expect(front.getByRole('link', { name: 'Start learning', exact: true })).toBeFocused();
 });
 
 test('starts in day mode, toggles to dark and remembers the choice', async ({ page }) => {
