@@ -1,4 +1,10 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
+
+const communityDataDir = mkdtempSync(join(tmpdir(), 'skilltrail-e2e-community-'));
+const accountDataDir = mkdtempSync(join(tmpdir(), 'skilltrail-e2e-account-'));
 
 export default defineConfig({
   testDir: './tests',
@@ -27,6 +33,12 @@ export default defineConfig({
       LLM_BASE_URL: '',
       LLM_MODEL: '',
       LLM_JSON_MODE: 'on',
+      COMMUNITY_DATA_DIR: communityDataDir,
+      SKILLTRAIL_DB: join(accountDataDir, 'skilltrail.sqlite'),
+      BILLING_MODE: 'mock',
+      APP_ORIGIN: 'http://127.0.0.1:4174',
+      REQUIRE_EMAIL_VERIFICATION: '0',
+      DEMO_ACCOUNT_ENABLED: '1',
     },
   },
 });

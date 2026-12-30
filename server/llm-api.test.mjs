@@ -80,7 +80,9 @@ beforeAll(async () => {
   const providerPort = await listen(providerServer);
   providerUrl = `http://127.0.0.1:${providerPort}/v1`;
 
-  const middleware = createLlmApiMiddleware();
+  // These tests exercise the LLM transport/normalization pipeline; auth and
+  // quota behavior are covered by the account API tests.
+  const middleware = createLlmApiMiddleware({ requireAuth: false });
   middlewareServer = createServer((req, res) => {
     void middleware(req, res, () => {
       res.statusCode = 404;
@@ -313,6 +315,47 @@ describe('LLM API middleware', () => {
       role: 'user',
       content: '为什么它们不能作为输出？',
     });
+  });
+
+  it('grades a practice submission with structured feedback', async () => {
+    rawProviderContent = JSON.stringify({
+      verdict: 'correct',
+      score: 88,
+      feedback: 'Clear answer with the right ownership rule.',
+      strengths: ['Names the single-owner rule'],
+      improvements: ['Add one concrete example'],
+    });
+    const response = await fetch(`${apiUrl}/api/llm/practice-review`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        topic: 'Rust ownership',
+        itemTitle: 'Rust Ownership',
+        language: 'en',
+        level: 'Beginner',
+        lessonTitle: 'Ownership basics',
+        lessonSummary: 'Values have one owner.',
+        keyPoints: ['Every value has one owner'],
+        practice: 'Explain ownership in your own words.',
+        practiceTask: {
+          title: 'Explain ownership',
+          goal: 'Explain the single-owner rule with one example.',
+          steps: ['Define ownership', 'Give a simple example'],
+          successCriteria: ['Names the single-owner rule', 'Gives an example'],
+        },
+        answer: 'Every value has exactly one owner, and the value is dropped when the owner goes away.',
+      }),
+    });
+    const body = await readJson(response);
+    expect(response.status).toBe(200);
+    expect(body.review).toMatchObject({
+      verdict: 'correct',
+      score: 88,
+      feedback: 'Clear answer with the right ownership rule.',
+    });
+    expect(lastProviderRequest.body.messages[0].content).toContain('practice reviewer');
+    expect(lastProviderRequest.body.messages[1].content).toContain('Every value has exactly one owner');
+    expect(lastProviderRequest.body.messages[1].content).toContain('Gives an example');
   });
 
   it('validates request bodies and methods', async () => {

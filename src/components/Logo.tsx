@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { useApp } from '../context/AppContext';
+import { useAppPreferences } from '../context/AppContext';
 import { cn } from '../lib/utils';
 import prunusLogo from '../assets/prunus-logo.png';
 
@@ -7,7 +7,7 @@ export function LogoMark({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        'relative grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-white shadow-[0_0_26px_-8px_rgba(103,137,94,0.55)]',
+        'relative grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-white ',
         className,
       )}
       aria-hidden="true"
@@ -18,7 +18,7 @@ export function LogoMark({ className }: { className?: string }) {
 }
 
 export function Logo({ onClick, className }: { onClick?: () => void; className?: string }) {
-  const { t } = useApp();
+  const { t } = useAppPreferences();
   return (
     <Link
       to="/"

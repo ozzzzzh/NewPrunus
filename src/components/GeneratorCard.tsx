@@ -1,19 +1,35 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertCircle, Check, Loader2, Sparkles } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import { AlertCircle, Loader2, Sparkles } from 'lucide-react';
+import { useAppActions, useAppPreferences } from '../context/AppContext';
 import { generateLocalLearningItem } from '../engine/local';
+import { GenerationProgress } from './GenerationProgress';
 import {
+  LlmClientError,
   describeLlmError,
-  fetchLlmStatus,
+  generateContractsWithLlm,
   generateOutlineWithLlm,
+  isAccountGateLlmError,
+  refreshLlmStatus,
   type LlmStatus,
 } from '../engine/llm';
+import { buildLocalContracts } from '../engine/localContract';
 import { cn } from '../lib/utils';
 import { TYPE_META } from '../lib/visuals';
-import type { LearningBrief, LearningItem, LearningType, UiLanguage } from '../types';
+import { toMaterialExcerpts } from '../lib/materials';
+import { ContractReview } from './ContractReview';
+import type {
+  GoalHints,
+  LearningBrief,
+  LearningItem,
+  LearningType,
+  MaterialDoc,
+  MaterialSummary,
+  OutcomeContract,
+  UiLanguage,
+} from '../types';
 
-const TYPES: LearningType[] = ['course', 'roadmap', 'guide', 'quiz'];
+const TYPES: LearningType[] = ['course', 'quiz'];
 
 const BRIEF_OPTIONS = {
   audience: ['General learners', 'Complete beginners', 'Students', 'Working professionals', 'Teachers'],
@@ -76,12 +92,12 @@ function wait(milliseconds: number): Promise<void> {
 }
 
 function EnginePill({ status, className }: { status: LlmStatus | null; className?: string }) {
-  const { t } = useApp();
+  const { t } = useAppPreferences();
   const configured = status?.configured === true;
   const label = !status
     ? t('Checking engine')
     : configured
-      ? `LLM · ${status.model ?? t('connected')}`
+      ? `LLM ${status.model ?? t('connected')}`
       : t('Local engine');
   const title = !status
     ? t('Checking whether an external LLM is configured...')
@@ -116,7 +132,8 @@ function EnginePill({ status, className }: { status: LlmStatus | null; className
 }
 
 export function GeneratorCard() {
-  const { addItem, notify, language, t } = useApp();
+  const { addItem, notify, refreshAccount, openAuth } = useAppActions();
+  const { language, t } = useAppPreferences();
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
   const requestRef = useRef<AbortController | null>(null);
@@ -127,12 +144,16 @@ export function GeneratorCard() {
   const [usingLlm, setUsingLlm] = useState(false);
   const [phase, setPhase] = useState(0);
   const [llmStatus, setLlmStatus] = useState<LlmStatus | null>(null);
-  const [startedAt, setStartedAt] = useState<number | null>(null);
-  const [elapsed, setElapsed] = useState(0);
   const [confirming, setConfirming] = useState(false);
   const [brief, setBrief] = useState<LearningBrief>({});
+  const [hints, setHints] = useState<GoalHints>({});
+  const [contractStep, setContractStep] = useState(false);
+  const [contracts, setContracts] = useState<OutcomeContract[]>([]);
+  const [contractIndex, setContractIndex] = useState(0);
+  const [contractLoading, setContractLoading] = useState(false);
+  const [contractError, setContractError] = useState<string | null>(null);
+  const [materials, setMaterials] = useState<MaterialDoc[]>([]);
 
-  const llmReady = llmStatus?.configured === true;
   const typeName = t(TYPE_META[type].label);
   const loadingSteps = usingLlm
     ? [
@@ -151,7 +172,7 @@ export function GeneratorCard() {
     let retryTimer: number | undefined;
 
     const check = (attempt: number) => {
-      fetchLlmStatus(controller.signal)
+      refreshLlmStatus()
         .then((status) => {
           if (active) setLlmStatus(status);
         })
@@ -173,22 +194,30 @@ export function GeneratorCard() {
     };
   }, []);
 
+  const handleTypeTabKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+    if (!keys.includes(event.key)) return;
+    event.preventDefault();
+    const currentIndex = TYPES.indexOf(type);
+    const nextIndex =
+      event.key === 'ArrowLeft'
+        ? (currentIndex - 1 + TYPES.length) % TYPES.length
+        : event.key === 'ArrowRight'
+          ? (currentIndex + 1) % TYPES.length
+          : event.key === 'Home'
+            ? 0
+            : TYPES.length - 1;
+    const next = TYPES[nextIndex];
+    changeType(next);
+    window.requestAnimationFrame(() => document.getElementById(`generator-tab-${next}`)?.focus());
+  };
+
   // Abort an in-flight request if the page unmounts.
   useEffect(() => {
     return () => {
       requestRef.current?.abort();
     };
   }, []);
-
-  // Elapsed timer makes long-running outline requests visibly alive.
-  useEffect(() => {
-    if (!loading || startedAt === null) return;
-    setElapsed(Math.floor((Date.now() - startedAt) / 1000));
-    const timer = window.setInterval(() => {
-      setElapsed(Math.floor((Date.now() - startedAt) / 1000));
-    }, 500);
-    return () => window.clearInterval(timer);
-  }, [loading, startedAt]);
 
   const clearConfirmation = () => {
     if (loading) return;
@@ -198,19 +227,36 @@ export function GeneratorCard() {
   };
 
   const changeType = (next: LearningType) => {
-    if (loading || next === type) return;
+    if (loading || contractLoading || next === type) return;
     setType(next);
     setConfirming(false);
     setBrief({});
+    setHints({});
+    setContractStep(false);
+    setContracts([]);
+    setContractError(null);
+    setMaterials([]);
     setError(null);
     setPhase(0);
   };
 
+  const setHintPatch = (patch: Partial<GoalHints>) => {
+    setHints((current) => {
+      const next = { ...current, ...patch };
+      if (patch.currentLevel === undefined) delete next.currentLevel;
+      if (patch.weeklyMinutes === undefined) delete next.weeklyMinutes;
+      return next;
+    });
+  };
+
   const applySuggestion = (suggestion: string) => {
-    if (loading) return;
+    if (loading || contractLoading) return;
     setTopic(suggestion);
     setConfirming(false);
     setBrief({});
+    setContractStep(false);
+    setContracts([]);
+    setContractError(null);
     setError(null);
     inputRef.current?.focus();
   };
@@ -225,12 +271,12 @@ export function GeneratorCard() {
     value: string,
     status: LlmStatus | null,
     briefToSend?: LearningBrief,
+    context?: { contract?: OutcomeContract; hints?: GoalHints; materialDocs?: MaterialDoc[] },
   ) => {
     setConfirming(false);
+    setContractError(null);
     setError(null);
     setPhase(0);
-    setElapsed(0);
-    setStartedAt(Date.now());
     setUsingLlm(status?.configured === true);
     setLoading(true);
 
@@ -242,6 +288,17 @@ export function GeneratorCard() {
     let item: LearningItem | null = null;
     let usedLlm = false;
     let fallbackMessage: string | null = null;
+    const materialExcerpts =
+      context?.materialDocs && context.materialDocs.length > 0
+        ? toMaterialExcerpts(
+            context.materialDocs,
+            [
+              value,
+              context.contract?.outcomeStatement ?? '',
+              ...(context.contract?.criteria ?? []).map((criterion) => criterion.text),
+            ].join(' '),
+          )
+        : undefined;
 
     if (useLlm) {
       const interval = window.setInterval(() => {
@@ -257,12 +314,30 @@ export function GeneratorCard() {
           language,
           controller.signal,
           briefToSend,
+          context
+            ? {
+                contract: context.contract,
+                goalHints: context.hints,
+                materials: materialExcerpts,
+              }
+            : undefined,
         );
         if (controller.signal.aborted) return;
         item = result.item;
         usedLlm = true;
       } catch (caught) {
         if (controller.signal.aborted) return;
+        if (isAccountGateLlmError(caught)) {
+          window.clearInterval(interval);
+          setLoading(false);
+          setUsingLlm(false);
+          setPhase(0);
+          setError(describeLlmError(caught, language));
+          if (caught instanceof LlmClientError && caught.code === 'auth_required') {
+            openAuth('signin');
+          }
+          return;
+        }
         fallbackMessage = t('LLM fallback: {reason}. Local engine used.', {
           reason: describeLlmError(caught, language).replace(/[.。]$/, ''),
         });
@@ -307,8 +382,26 @@ export function GeneratorCard() {
       return;
     }
 
+    if (context?.contract && item.type === 'course') {
+      const materialSummaries: MaterialSummary[] = (context.materialDocs ?? []).map((material) => ({
+        id: material.id,
+        kind: material.kind,
+        title: material.title,
+        chars: material.chars,
+        ...(material.sourceUrl ? { sourceUrl: material.sourceUrl } : {}),
+        ...(material.pages ? { pages: material.pages } : {}),
+      }));
+      item = {
+        ...item,
+        outcomeContract: context.contract,
+        ...(context.hints && Object.keys(context.hints).length > 0 ? { goalHints: context.hints } : {}),
+        ...(materialSummaries.length > 0 ? { materials: materialSummaries } : {}),
+      };
+    }
+
     requestRef.current = null;
     addItem(item);
+    void refreshAccount();
 
     if (fallbackMessage) {
       notify(fallbackMessage);
@@ -340,9 +433,62 @@ export function GeneratorCard() {
     await runGeneration(value, llmStatus ?? LOCAL_STATUS, localizedBrief);
   };
 
+  const startContractStep = async (value: string, status: LlmStatus | null) => {
+    if (contractLoading || loading) return;
+    setConfirming(false);
+    setError(null);
+    setContractError(null);
+    setContractLoading(true);
+    let drafts: OutcomeContract[] = [];
+    let blockedByAccount = false;
+    try {
+      if (status?.configured) {
+        try {
+          const result = await generateContractsWithLlm(value, language, hints);
+          drafts = result.contracts;
+        } catch (caught) {
+          if (isAccountGateLlmError(caught)) {
+            blockedByAccount = true;
+            setContractError(describeLlmError(caught, language));
+            if (caught instanceof LlmClientError && caught.code === 'auth_required') {
+              openAuth('signin');
+            }
+          } else {
+            notify(
+              t('LLM fallback: {reason}. Local engine used.', {
+                reason: describeLlmError(caught, language).replace(/[.。]$/, ''),
+              }),
+            );
+          }
+        }
+      }
+      if (blockedByAccount) return;
+      if (drafts.length === 0) drafts = buildLocalContracts(value, language, hints);
+      setContracts(drafts);
+      setContractIndex(0);
+      setContractStep(true);
+    } catch (caught) {
+      setContractError(describeLlmError(caught, language));
+    } finally {
+      setContractLoading(false);
+    }
+  };
+
+  const confirmContract = async () => {
+    if (loading || contractLoading) return;
+    const value = topic.trim();
+    const contract = contracts[contractIndex];
+    if (!value || !contract) return;
+    await runGeneration(value, llmStatus ?? LOCAL_STATUS, undefined, {
+      contract,
+      hints,
+      materialDocs: materials,
+    });
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (loading) return;
+    if (loading || contractLoading || contractStep) return;
     if (confirming) {
       await confirmGeneration();
       return;
@@ -361,24 +507,23 @@ export function GeneratorCard() {
     }
 
     setError(null);
-    const controller = new AbortController();
-    requestRef.current?.abort();
-    requestRef.current = controller;
+    setContractError(null);
 
-    // Check the engine at the moment of generation. With an external LLM we
-    // confirm audience, outcome and time budget before any model call is made.
+    // Check the engine at the moment of generation.
     let freshStatus: LlmStatus | null = llmStatus;
     try {
-      freshStatus = await fetchLlmStatus(controller.signal);
-      if (controller.signal.aborted) return;
+      freshStatus = await refreshLlmStatus(true);
       setLlmStatus(freshStatus);
     } catch {
-      if (controller.signal.aborted) return;
       freshStatus = freshStatus ?? LOCAL_STATUS;
     }
 
+    if (type === 'course') {
+      await startContractStep(value, freshStatus ?? LOCAL_STATUS);
+      return;
+    }
+
     if (freshStatus?.configured) {
-      requestRef.current = null;
       setBrief(defaultBriefFor());
       setConfirming(true);
       return;
@@ -391,7 +536,7 @@ export function GeneratorCard() {
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="generator-panel overflow-hidden rounded-[28px] p-5 sm:p-7 lg:p-8"
+      className="generator-panel overflow-hidden rounded-[var(--radius-panel)] p-5 sm:p-7 lg:p-8"
     >
       <div className="relative">
         <h2 className="font-display text-2xl font-bold tracking-tight text-white sm:text-[28px]">
@@ -413,19 +558,23 @@ export function GeneratorCard() {
                 setConfirming(false);
                 setBrief({});
               }
+              if (contractStep) {
+                setContractStep(false);
+                setContracts([]);
+              }
               if (error) setError(null);
             }}
-            disabled={loading}
+            readOnly={loading || contractLoading}
             maxLength={140}
             placeholder={PLACEHOLDERS[language][type]}
             autoComplete="off"
             aria-invalid={Boolean(error)}
             aria-describedby={error ? 'generator-error' : undefined}
             className={cn(
-              'h-[62px] w-full rounded-2xl border bg-[var(--surface-input)] px-5 text-base text-white outline-none transition placeholder:text-slate-500 disabled:cursor-wait disabled:opacity-70 sm:text-[17px]',
+              'h-[62px] w-full rounded-2xl border bg-[var(--surface-input)] px-5 text-base text-white outline-none transition placeholder:text-slate-500 read-only:opacity-70 sm:text-[17px]',
               error
                 ? 'border-rose-400/50 focus:border-rose-400 focus:ring-4 focus:ring-rose-500/10'
-                : 'border-white/10 focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10',
+                : 'border-[var(--line)] focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10',
             )}
           />
           {error ? (
@@ -440,11 +589,81 @@ export function GeneratorCard() {
           ) : null}
         </div>
 
+        {type === 'course' && !confirming && !contractStep ? (
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-slate-500">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span>{t('Your starting point')}</span>
+              {(
+                [
+                  ['new', 'Starting from scratch'],
+                  ['some', 'Some exposure'],
+                  ['confident', 'Confident with basics'],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={hints.currentLevel === value}
+                  disabled={loading || contractLoading}
+                  onClick={() =>
+                    setHintPatch({ currentLevel: hints.currentLevel === value ? undefined : value })
+                  }
+                  className={cn(
+                    'focus-ring rounded-full border px-2.5 py-1 transition disabled:opacity-50',
+                    hints.currentLevel === value
+                      ? 'border-brand-400/40 bg-brand-500/10 text-brand-200'
+                      : 'border-[var(--line-subtle)] bg-[var(--surface-faint)] text-slate-400 hover:text-slate-200',
+                  )}
+                >
+                  {t(label)}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span>{t('Time per week')}</span>
+              {(
+                [
+                  [90, '< 2h'],
+                  [240, '3–5h'],
+                  [480, '6–10h'],
+                ] as const
+              ).map(([minutes, label]) => (
+                <button
+                  key={minutes}
+                  type="button"
+                  aria-pressed={hints.weeklyMinutes === minutes}
+                  disabled={loading || contractLoading}
+                  onClick={() =>
+                    setHintPatch({ weeklyMinutes: hints.weeklyMinutes === minutes ? undefined : minutes })
+                  }
+                  className={cn(
+                    'focus-ring rounded-full border px-2.5 py-1 transition disabled:opacity-50',
+                    hints.weeklyMinutes === minutes
+                      ? 'border-brand-400/40 bg-brand-500/10 text-brand-200'
+                      : 'border-[var(--line-subtle)] bg-[var(--surface-faint)] text-slate-400 hover:text-slate-200',
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <span className="hidden text-slate-600 sm:inline">{t('Optional — helps draft the plan')}</span>
+          </div>
+        ) : null}
+
+        {contractLoading ? (
+          <p className="mt-3 flex items-center gap-2 text-xs text-slate-500" role="status">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            {t('Drafting your learning contract…')}
+          </p>
+        ) : null}
+
         <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <div
             role="tablist"
             aria-label={t('What to generate')}
-            className="no-scrollbar grid w-full grid-cols-2 gap-1 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-1 sm:flex sm:w-auto sm:items-center sm:overflow-x-auto"
+            onKeyDown={handleTypeTabKeyDown}
+            className="no-scrollbar grid w-full grid-cols-2 gap-1 rounded-2xl border border-[var(--line)] bg-[var(--surface-faint)] p-1 sm:flex sm:w-auto sm:items-center sm:overflow-x-auto"
           >
             {TYPES.map((entry) => {
               const meta = TYPE_META[entry];
@@ -453,16 +672,19 @@ export function GeneratorCard() {
               return (
                 <button
                   key={entry}
+                  id={`generator-tab-${entry}`}
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  disabled={loading}
+                  aria-controls="generator-panel"
+                  tabIndex={active ? 0 : -1}
+                  disabled={loading || contractLoading || contractStep}
                   onClick={() => changeType(entry)}
                   className={cn(
                     'focus-ring flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-[13px] font-medium transition disabled:opacity-60 sm:px-3.5 sm:py-2.5',
                     active
                       ? 'tab-active shadow-[var(--shadow-tab-active)]'
-                      : 'text-slate-300 hover:bg-white/[0.05] hover:text-white',
+                      : 'text-slate-300 hover:bg-[var(--surface-subtle)] hover:text-white',
                   )}
                 >
                   <Icon className="h-4 w-4" strokeWidth={active ? 2.1 : 1.8} />
@@ -472,27 +694,66 @@ export function GeneratorCard() {
             })}
           </div>
 
-          {!confirming ? (
+          {!confirming && !contractStep ? (
             <button
               type="submit"
-              disabled={loading}
+              aria-busy={loading || contractLoading}
               aria-live="polite"
               className="btn-primary focus-ring relative flex h-12 w-full items-center justify-center gap-2.5 overflow-hidden rounded-xl text-base font-semibold text-white sm:ml-auto sm:w-auto sm:min-w-[200px] sm:px-6 sm:text-[15px]"
             >
-              {loading ? (
+              {loading || contractLoading ? (
                 <Loader2 className="relative h-5 w-5 animate-spin" />
               ) : (
                 <Sparkles className="relative h-5 w-5" strokeWidth={1.9} />
               )}
               <span className="relative">
-                {loading ? `${loadingSteps[phase]}…` : t(`Generate ${type}`)}
+                {contractLoading
+                  ? t('Drafting your plan…')
+                  : loading
+                    ? `${loadingSteps[phase]}…`
+                    : type === 'course'
+                      ? t('Generate learning plan')
+                      : t(`Generate ${type}`)}
               </span>
             </button>
           ) : null}
         </div>
 
-        {confirming ? (
-          <div className="mt-5 border-t border-white/[0.08] pt-4">
+        <div
+          id="generator-panel"
+          role="tabpanel"
+          aria-labelledby={`generator-tab-${type}`}
+        >
+        {contractStep && contracts.length > 0 ? (
+          <ContractReview
+            topic={topic.trim()}
+            language={language}
+            llmConfigured={llmStatus?.configured === true}
+            contracts={contracts}
+            selectedIndex={contractIndex}
+            draft={contracts[contractIndex]}
+            onSelectIndex={setContractIndex}
+            onChange={(next) =>
+              setContracts((current) =>
+                current.map((entry, index) => (index === contractIndex ? next : entry)),
+              )
+            }
+            onBack={() => {
+              setContractStep(false);
+              setContracts([]);
+              setContractError(null);
+              setError(null);
+            }}
+            onRegenerate={() => void startContractStep(topic.trim(), llmStatus ?? LOCAL_STATUS)}
+            regenerating={contractLoading}
+            confirming={loading}
+            onConfirm={() => void confirmContract()}
+            error={contractError ?? error}
+            materials={materials}
+            onMaterialsChange={setMaterials}
+          />
+        ) : confirming ? (
+          <div className="mt-5 border-t border-[var(--line)] pt-4">
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-300">
               {t('Before generating')}
             </p>
@@ -513,7 +774,7 @@ export function GeneratorCard() {
                   onChange={(event) =>
                     setBrief((current) => ({ ...current, audience: event.target.value }))
                   }
-                  className="h-11 w-full rounded-xl border border-white/10 bg-[var(--surface-input)] px-3 text-sm text-white outline-none transition focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10"
+                  className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-input)] px-3 text-sm text-white outline-none transition focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10"
                 >
                   {BRIEF_OPTIONS.audience.map((option) => (
                     <option key={option} value={option}>
@@ -531,7 +792,7 @@ export function GeneratorCard() {
                   onChange={(event) =>
                     setBrief((current) => ({ ...current, goal: event.target.value }))
                   }
-                  className="h-11 w-full rounded-xl border border-white/10 bg-[var(--surface-input)] px-3 text-sm text-white outline-none transition focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10"
+                  className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-input)] px-3 text-sm text-white outline-none transition focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10"
                 >
                   {BRIEF_OPTIONS.goal.map((option) => (
                     <option key={option} value={option}>
@@ -549,7 +810,7 @@ export function GeneratorCard() {
                   onChange={(event) =>
                     setBrief((current) => ({ ...current, duration: event.target.value }))
                   }
-                  className="h-11 w-full rounded-xl border border-white/10 bg-[var(--surface-input)] px-3 text-sm text-white outline-none transition focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10"
+                  className="h-11 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-input)] px-3 text-sm text-white outline-none transition focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10"
                 >
                   {BRIEF_OPTIONS.duration.map((option) => (
                     <option key={option} value={option}>
@@ -581,50 +842,20 @@ export function GeneratorCard() {
         ) : (
           <>
         {loading ? (
-          <div
-            className="mt-3 animate-fade-in rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3.5 sm:p-4"
-            role="status"
-            aria-live="polite"
-          >
-            <div className="flex items-center justify-between gap-3 text-xs">
-              <span className="font-medium text-slate-200">{loadingSteps[phase]}…</span>
-              <span className="tabular-nums text-slate-500">{elapsed}s</span>
-            </div>
-            <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
-              <div className="relative h-full w-full overflow-hidden">
-                <div className="animate-progress-slide absolute inset-y-0 left-0 w-1/3 rounded-full bg-gradient-to-r from-brand-400 via-brand-300 to-accent-400" />
-              </div>
-            </div>
-            <div className="mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
-              {loadingSteps.map((step, index) => (
-                <div
-                  key={step}
-                  className={cn(
-                    'flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] leading-tight transition duration-300',
-                    index < phase
-                      ? 'border-emerald-400/15 bg-emerald-500/[0.06] text-emerald-200/90'
-                      : index === phase
-                        ? 'border-brand-400/30 bg-brand-500/10 text-white'
-                        : 'border-white/[0.05] bg-white/[0.015] text-slate-500',
-                  )}
-                >
-                  {index < phase ? (
-                    <Check className="h-3 w-3 shrink-0" strokeWidth={2.6} />
-                  ) : index === phase ? (
-                    <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
-                  ) : (
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-slate-600" />
-                  )}
-                  <span className="truncate">{step}</span>
-                </div>
-              ))}
-            </div>
-            {usingLlm ? (
-              <p className="mt-2.5 text-[11px] leading-5 text-slate-500">
-                {t('Only the outline is generated first. Each lesson, section or question is written when you open it.')}
-              </p>
-            ) : null}
-          </div>
+          <GenerationProgress
+            className="mt-3"
+            title={`${loadingSteps[phase]}…`}
+            description={
+              usingLlm
+                ? t(
+                    'Only the outline is generated first. Each lesson, section or question is written when you open it.',
+                  )
+                : undefined
+            }
+            steps={loadingSteps}
+            activeStep={phase}
+            tone="brand"
+          />
         ) : (
           <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
             <span className="mr-1 text-slate-500">{t('Try a topic')}</span>
@@ -634,7 +865,7 @@ export function GeneratorCard() {
                 type="button"
                 disabled={loading}
                 onClick={() => applySuggestion(suggestion)}
-                className="focus-ring rounded-full border border-white/[0.08] bg-white/[0.02] px-3 py-1.5 text-slate-300 transition hover:border-brand-400/30 hover:bg-brand-500/10 hover:text-white disabled:opacity-60"
+                className="focus-ring rounded-full border border-[var(--line)] bg-[var(--surface-faint)] px-3 py-1.5 text-slate-300 transition hover:border-brand-400/30 hover:bg-brand-500/10 hover:text-white disabled:opacity-60"
               >
                 {suggestion}
               </button>
@@ -644,6 +875,7 @@ export function GeneratorCard() {
         )}
           </>
         )}
+        </div>
       </div>
     </form>
   );

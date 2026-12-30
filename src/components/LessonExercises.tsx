@@ -1,29 +1,100 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, ListChecks, Loader2, Plus, RotateCcw, X } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import { Check, ChevronLeft, ChevronRight, Lightbulb, ListChecks, Loader2, Plus, RotateCcw, X } from 'lucide-react';
+import { useAppActions, useAppPreferences } from '../context/AppContext';
 import { describeLlmError } from '../engine/llm';
 import { cn } from '../lib/utils';
-import type { LessonExercise } from '../types';
+import type { LessonExercise, LessonExerciseState } from '../types';
 import { RichText } from './RichText';
 
 const MORE_COUNT = 3;
 
+function normalizeSavedAnswers(
+  exercises: LessonExercise[],
+  saved: (number | null)[] | undefined,
+): (number | null)[] {
+  return exercises.map((exercise, index) => {
+    const value = saved?.[index];
+    return Number.isInteger(value) && Number(value) >= 0 && Number(value) < exercise.options.length
+      ? Number(value)
+      : null;
+  });
+}
+
 export function LessonExercises({
+  courseId,
   lessonId,
   exercises,
+  savedState,
   onGenerateMore,
 }: {
+  courseId: string;
   lessonId: string;
   exercises: LessonExercise[];
+  savedState?: LessonExerciseState;
   onGenerateMore?: () => Promise<void>;
 }) {
-  const { language, t } = useApp();
-  const [current, setCurrent] = useState(0);
-  const [answers, setAnswers] = useState<(number | null)[]>(() => exercises.map(() => null));
-  const [submitted, setSubmitted] = useState(false);
+  const { updateItem } = useAppActions();
+  const { language, t } = useAppPreferences();
+  const initialAnswers = normalizeSavedAnswers(exercises, savedState?.answers);
+  const initialSubmitted =
+    Boolean(savedState?.submitted) &&
+    initialAnswers.length > 0 &&
+    initialAnswers.every((answer) => answer !== null);
+  const initialCurrent = Math.min(
+    Math.max(0, Math.trunc(Number(savedState?.currentIndex ?? 0)) || 0),
+    Math.max(0, exercises.length - 1),
+  );
+  const [current, setCurrent] = useState(initialCurrent);
+  const [answers, setAnswers] = useState<(number | null)[]>(initialAnswers);
+  const [submitted, setSubmitted] = useState(initialSubmitted);
   const [moreLoading, setMoreLoading] = useState(false);
   const [moreError, setMoreError] = useState<string | null>(null);
   const previousLengthRef = useRef(exercises.length);
+  const persistedStateRef = useRef(
+    JSON.stringify({
+      answers: initialAnswers,
+      submitted: initialSubmitted,
+      currentIndex: initialCurrent,
+    }),
+  );
+
+  useEffect(() => {
+    const state: LessonExerciseState = {
+      answers,
+      submitted,
+      currentIndex: current,
+    };
+    const serialized = JSON.stringify(state);
+    if (serialized === persistedStateRef.current) return;
+    persistedStateRef.current = serialized;
+    updateItem(courseId, (item) => {
+      if (item.type !== 'course') return item;
+      let changed = false;
+      const modules = item.modules.map((module) => ({
+        ...module,
+        lessons: module.lessons.map((lesson) => {
+          if (lesson.id !== lessonId) return lesson;
+          const existing = lesson.exerciseState;
+          if (
+            existing &&
+            existing.submitted === submitted &&
+            existing.currentIndex === current &&
+            Array.isArray(existing.answers) &&
+            existing.answers.length === answers.length &&
+            existing.answers.every((value, index) => value === answers[index])
+          ) {
+            return lesson;
+          }
+          changed = true;
+          return {
+            ...lesson,
+            exerciseState: { answers: [...answers], submitted, currentIndex: current },
+          };
+        }),
+      }));
+      return changed ? { ...item, modules } : item;
+    });
+  }, [answers, submitted, current, courseId, lessonId, updateItem]);
 
   useEffect(() => {
     const previousLength = previousLengthRef.current;
@@ -84,7 +155,7 @@ export function LessonExercises({
   const isAnswer = (optionIndex: number) => optionIndex === question.answerIndex;
 
   return (
-    <section className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 sm:p-6">
+    <section className="exercise-feedback rounded-2xl border border-[var(--line)] bg-[var(--surface-faint)] p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
@@ -98,7 +169,7 @@ export function LessonExercises({
 
         <div className="flex flex-wrap items-center gap-2">
           {submitted ? (
-            <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-slate-300">
+            <span className="rounded-full border border-[var(--line)] bg-[var(--surface-faint)] px-2.5 py-1 text-[11px] font-medium text-slate-300">
               {t('{correct} of {total} correct', { correct, total })}
             </span>
           ) : null}
@@ -106,8 +177,8 @@ export function LessonExercises({
             <button
               type="button"
               onClick={() => void generateMore()}
-              disabled={moreLoading}
-              className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 text-[11px] font-medium text-slate-300 transition hover:bg-white/[0.06] hover:text-white disabled:cursor-wait disabled:opacity-60"
+              aria-busy={moreLoading}
+              className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-faint)] px-2.5 text-[11px] font-medium text-slate-300 transition hover:bg-[var(--surface-hover)] hover:text-white"
             >
               {moreLoading ? (
                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -123,7 +194,7 @@ export function LessonExercises({
             <button
               type="button"
               onClick={reset}
-              className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 text-[11px] font-medium text-slate-300 transition hover:bg-white/[0.06] hover:text-white"
+              className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-faint)] px-2.5 text-[11px] font-medium text-slate-300 transition hover:bg-[var(--surface-hover)] hover:text-white"
             >
               <RotateCcw className="h-3 w-3" strokeWidth={1.9} />
               {t('Redo exercises')}
@@ -132,7 +203,7 @@ export function LessonExercises({
         </div>
       </div>
 
-      <div className="mt-3 h-1 overflow-hidden rounded-full bg-white/[0.06]">
+      <div className="mt-3 h-1 overflow-hidden rounded-full bg-[var(--surface-hover)]">
         <div
           className="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-400 transition-[width] duration-300"
           style={{ width: `${((current + 1) / total) * 100}%` }}
@@ -145,9 +216,12 @@ export function LessonExercises({
         </p>
       ) : null}
 
-      <div key={`${lessonId}-exercise-${current}`} className="mt-4 rounded-2xl border border-white/[0.06] bg-[var(--surface-exercise)] p-4 sm:p-5">
+      <div
+        key={`${lessonId}-exercise-${current}`}
+        className="mt-4 rounded-2xl border border-[var(--line-subtle)] bg-[var(--surface-exercise)] p-4 sm:p-5"
+      >
         <div className="flex items-start gap-3">
-          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg border border-white/[0.08] bg-white/[0.03] text-[11px] font-semibold text-slate-400">
+          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg border border-[var(--line)] bg-[var(--surface-faint)] text-[11px] font-semibold text-slate-400">
             {current + 1}
           </span>
           <p className="pt-0.5 text-[15px] font-medium leading-7 text-slate-100">
@@ -171,24 +245,43 @@ export function LessonExercises({
                 className={cn(
                   'focus-ring flex w-full items-start gap-2.5 rounded-xl border px-3 py-3 text-left text-sm leading-6 transition disabled:cursor-default',
                   correctOption
-                    ? 'border-emerald-400/30 bg-emerald-500/[0.08] text-emerald-100'
+                    ? 'border-emerald-500/45 bg-emerald-500/[0.04] text-slate-200'
                     : wrongOption
-                      ? 'border-rose-400/30 bg-rose-500/[0.08] text-rose-100'
+                      ? 'border-rose-500/45 bg-rose-500/[0.04] text-slate-200'
                       : active
                         ? 'border-brand-400/60 bg-brand-500/[0.1] text-white'
-                        : 'border-white/[0.07] bg-white/[0.02] text-slate-300 hover:border-white/20 hover:bg-white/[0.04]',
+                        : 'border-[var(--line)] bg-[var(--surface-faint)] text-slate-300 hover:border-[var(--line-strong)] hover:bg-[var(--surface-subtle)]',
                 )}
               >
-                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md border border-white/10 bg-white/[0.03] text-[10px] font-semibold text-slate-400">
+                <span
+                  className={cn(
+                    'grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[10px] font-semibold transition',
+                    correctOption
+                      ? 'border-emerald-500/45 bg-emerald-500/10 text-emerald-200'
+                      : wrongOption
+                        ? 'border-rose-500/45 bg-rose-500/10 text-rose-200'
+                        : active
+                          ? 'border-brand-400/60 bg-brand-500/20 text-white'
+                          : 'border-[var(--line)] bg-[var(--surface-faint)] text-slate-400',
+                  )}
+                >
                   {String.fromCharCode(65 + optionIndex)}
                 </span>
                 <span className="min-w-0 flex-1">
                   <RichText text={option} />
                 </span>
                 {correctOption ? (
-                  <Check className="mt-1 h-3.5 w-3.5 shrink-0 text-emerald-300" strokeWidth={2.4} />
+                  <Check
+                    aria-hidden="true"
+                    className="ml-auto mt-1 h-4 w-4 shrink-0 text-emerald-400"
+                    strokeWidth={2.4}
+                  />
                 ) : wrongOption ? (
-                  <X className="mt-1 h-3.5 w-3.5 shrink-0 text-rose-300" strokeWidth={2.4} />
+                  <X
+                    aria-hidden="true"
+                    className="ml-auto mt-1 h-4 w-4 shrink-0 text-rose-400"
+                    strokeWidth={2.4}
+                  />
                 ) : null}
               </button>
             );
@@ -196,13 +289,36 @@ export function LessonExercises({
         </div>
 
         {submitted ? (
-          <div className="mt-4 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3.5 py-3 text-sm leading-6 text-slate-400">
-            <span className={isCorrect ? 'font-medium text-emerald-300' : 'font-medium text-rose-300'}>
-              {isCorrect
-                ? t('Correct')
-                : t('Not quite — the correct answer is marked above.')}
-            </span>{' '}
-            <RichText text={question.explanation} />
+          <div className="mt-4 rounded-xl border border-[var(--line-subtle)] bg-[var(--surface-faint)] px-3.5 py-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={cn(
+                  'inline-flex items-center gap-1.5 text-[11px] font-semibold',
+                  isCorrect ? 'text-emerald-300' : 'text-rose-300',
+                )}
+              >
+                {isCorrect ? (
+                  <Check className="h-3.5 w-3.5" strokeWidth={2.4} />
+                ) : (
+                  <X className="h-3.5 w-3.5" strokeWidth={2.4} />
+                )}
+                {isCorrect ? t('Correct') : t('Incorrect')}
+              </span>
+              {!isCorrect ? (
+                <span className="text-[11px] text-slate-500">
+                  {t('The correct answer is marked above.')}
+                </span>
+              ) : null}
+            </div>
+            <div className="mt-3 border-t border-[var(--line-subtle)] pt-3">
+              <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                <Lightbulb className="h-3.5 w-3.5 text-slate-500" strokeWidth={1.9} />
+                {t('Explanation')}
+              </p>
+              <p className="mt-1.5 text-sm leading-6 text-slate-300">
+                <RichText text={question.explanation} />
+              </p>
+            </div>
           </div>
         ) : null}
       </div>
@@ -212,7 +328,7 @@ export function LessonExercises({
           type="button"
           onClick={() => setCurrent((value) => Math.max(0, value - 1))}
           disabled={current === 0}
-          className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 text-xs font-medium text-slate-200 transition hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-35"
+          className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-3.5 text-xs font-medium text-slate-200 transition hover:bg-[var(--surface-hover)] disabled:cursor-default disabled:opacity-35"
         >
           <ChevronLeft className="h-3.5 w-3.5" strokeWidth={2} />
           {t('Previous')}
@@ -231,7 +347,7 @@ export function LessonExercises({
           <button
             type="button"
             onClick={() => setCurrent((value) => Math.min(total - 1, value + 1))}
-            className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 text-xs font-medium text-slate-200 transition hover:bg-white/[0.06]"
+            className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-3.5 text-xs font-medium text-slate-200 transition hover:bg-[var(--surface-hover)]"
           >
             {t('Next question')}
             <ChevronRight className="h-3.5 w-3.5" strokeWidth={2} />
@@ -241,7 +357,7 @@ export function LessonExercises({
             type="button"
             onClick={() => setSubmitted(true)}
             disabled={!allAnswered}
-            className="btn-primary focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+            className="btn-primary focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white disabled:cursor-default disabled:opacity-50"
           >
             <Check className="h-3.5 w-3.5" strokeWidth={2.2} />
             {t('Check answers')}
@@ -251,7 +367,7 @@ export function LessonExercises({
             type="button"
             onClick={() => setCurrent((value) => Math.min(total - 1, value + 1))}
             disabled={selected === null}
-            className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 text-xs font-medium text-slate-200 transition hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-35"
+            className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-3.5 text-xs font-medium text-slate-200 transition hover:bg-[var(--surface-hover)] disabled:cursor-default disabled:opacity-35"
           >
             {t('Next question')}
             <ChevronRight className="h-3.5 w-3.5" strokeWidth={2} />

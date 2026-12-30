@@ -1,0 +1,280 @@
+import { Link } from 'react-router-dom';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  Flame,
+  Layers,
+  Settings2,
+  TrendingUp,
+} from 'lucide-react';
+import { ActivityCalendar } from '../components/ActivityCalendar';
+import { ProgressRing } from '../components/Progress';
+import { useAppData, useAppPreferences } from '../context/AppContext';
+import {
+  cn,
+  formatRelativeTime,
+  getActivePaths,
+  getMinutesInvested,
+  getRecentDaysActivity,
+  getStepsCompleted,
+  getStreak,
+  getSupportedData,
+  getTodaySteps,
+  sortActivity,
+} from '../lib/utils';
+import { ACTIVITY_META } from '../lib/visuals';
+
+export function Progress() {
+  const { data } = useAppData();
+  const { language, t } = useAppPreferences();
+  const now = new Date();
+  const locale = language === 'zh' ? 'zh-CN' : 'en-US';
+  const supportedData = getSupportedData(data);
+  const minutesInvested = getMinutesInvested(supportedData);
+  const hoursInvested = (minutesInvested / 60).toFixed(1).replace(/\.0$/, '');
+  const stepsCompleted = getStepsCompleted(supportedData);
+  const activePaths = getActivePaths(supportedData);
+  const streak = getStreak(supportedData.activity, now);
+  const days = getRecentDaysActivity(supportedData.activity, 7, now, locale);
+  const weekTotal = days.reduce((sum, day) => sum + day.count, 0);
+  const maxCount = Math.max(1, ...days.map((day) => day.count));
+  const todaySteps = getTodaySteps(supportedData.activity, now);
+  const dailyGoal = Math.min(100, Math.round((todaySteps / 3) * 100));
+  const recentActivity = sortActivity(supportedData.activity).slice(0, 6);
+
+  const statItems = [
+    {
+      label: t('Active paths'),
+      value: String(activePaths),
+      Icon: Layers,
+    },
+    {
+      label: t('Steps completed'),
+      value: String(stepsCompleted),
+      Icon: CheckCircle2,
+    },
+    {
+      label: t('Day streak'),
+      value: String(streak),
+      Icon: Flame,
+    },
+    {
+      label: t('Hours invested'),
+      value: t('{hours}h', { hours: hoursInvested }),
+      Icon: Clock,
+    },
+  ];
+
+  return (
+    <div className="mx-auto w-full max-w-[1280px] px-4 py-8 pb-24 sm:px-6 lg:px-8">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-300/90">
+            {t('Progress')}
+          </p>
+          <h1 className="mt-1.5 font-display text-3xl font-bold tracking-tight text-white">
+            {t('Your progress & calendar')}
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
+            {t('See your learning rhythm, monthly check-ins and every step you have logged.')}
+          </p>
+        </div>
+        <Link
+          to="/profile"
+          className="focus-ring inline-flex h-10 items-center gap-2 rounded-xl border border-brand-400/25 bg-brand-500/10 px-4 text-sm font-medium text-brand-100 hover:bg-brand-500/15"
+        >
+          <Settings2 className="h-4 w-4" />
+          {t('Adjust study plan')}
+        </Link>
+      </div>
+
+      <div className="mt-6 grid grid-cols-2 gap-y-5 rounded-2xl border border-[var(--line)] bg-[var(--surface-card)] px-5 py-5 sm:grid-cols-4">
+        {statItems.map((stat, index) => (
+          <div
+            key={stat.label}
+            className={cn(
+              'flex items-center gap-3',
+              index > 0 && 'sm:border-l sm:border-[var(--line)] sm:pl-6',
+            )}
+          >
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-500/10 text-brand-300">
+              <stat.Icon className="h-4 w-4" strokeWidth={1.9} />
+            </span>
+            <div className="min-w-0">
+              <span className="block text-xs font-medium text-slate-500">{stat.label}</span>
+              <p className="mt-0.5 font-display text-2xl font-bold leading-tight tracking-tight text-white">
+                {stat.value}
+              </p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+        <div className="space-y-5">
+          <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface-card)] p-5">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="grid h-8 w-8 place-items-center rounded-xl bg-brand-500/10 text-brand-300">
+                    <TrendingUp className="h-4 w-4" strokeWidth={1.9} />
+                  </span>
+                  <h2 className="font-display text-lg font-bold tracking-tight text-white">
+                    {t('Weekly rhythm')}
+                  </h2>
+                </div>
+                <p className="mt-1.5 text-sm text-slate-400">
+                  {weekTotal > 0
+                    ? t(
+                        weekTotal === 1
+                          ? '1 learning step logged in the last 7 days'
+                          : '{count} learning steps logged in the last 7 days',
+                        { count: weekTotal },
+                      )
+                    : t('No steps logged yet — finish a lesson or quiz to start the chart.')}
+                </p>
+              </div>
+              <div className="flex items-center gap-3 rounded-2xl border border-[var(--line-subtle)] bg-[var(--surface-faint)] px-3 py-2">
+                <ProgressRing
+                  value={dailyGoal}
+                  size={44}
+                  stroke={4}
+                  tone="brand"
+                  label={t('{done} of {total} daily steps complete', {
+                    done: todaySteps,
+                    total: 3,
+                  })}
+                >
+                  <span className="text-[10px] font-semibold text-white">{todaySteps}/3</span>
+                </ProgressRing>
+                <div>
+                  <p className="text-xs font-medium text-slate-200">{t("Today's goal")}</p>
+                  <p className="text-[11px] text-slate-500">{t('3 steps a day')}</p>
+                </div>
+              </div>
+            </div>
+
+            <div
+              className="mt-6 flex items-end gap-2 sm:gap-3"
+              aria-label={t('Activity over the last seven days')}
+            >
+              {days.map((day) => {
+                const height =
+                  day.count === 0 ? 4 : Math.max(12, Math.round((day.count / maxCount) * 100));
+                return (
+                  <div key={day.key} className="flex min-w-0 flex-1 flex-col items-center gap-2">
+                    <div className="flex h-[104px] w-full items-end justify-center">
+                      <div
+                        title={t('{date}: {count} steps', {
+                          date: day.fullLabel,
+                          count: day.count,
+                        })}
+                        className={cn(
+                          'w-full max-w-[28px] rounded-t-md transition-all duration-700',
+                          day.count === 0
+                            ? 'bg-[var(--surface-subtle)]'
+                            : day.isToday
+                              ? 'bg-gradient-to-t from-brand-600 to-brand-300 shadow-[var(--elev-1)]'
+                              : 'bg-gradient-to-t from-brand-800 to-brand-400/80',
+                        )}
+                        style={{ height: `${height}%` }}
+                      />
+                    </div>
+                    <div className="flex flex-col items-center gap-1">
+                      <span
+                        className={cn(
+                          'text-[10px] font-medium leading-none',
+                          day.count > 0 ? 'text-slate-400' : 'text-slate-600',
+                        )}
+                      >
+                        {day.count}
+                      </span>
+                      <span
+                        className={cn(
+                          'text-[11px] leading-none',
+                          day.isToday ? 'font-semibold text-brand-200' : 'text-slate-500',
+                        )}
+                      >
+                        {day.label}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          <ActivityCalendar activity={supportedData.activity} />
+        </div>
+
+        <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface-card)] p-5">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-display text-lg font-bold tracking-tight text-white">
+              {t('Recent activity')}
+            </h2>
+            {streak > 0 ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/15 bg-amber-500/[0.07] px-2.5 py-1 text-[11px] font-medium text-amber-200">
+                <Flame className="h-3 w-3" />
+                {t('{count}-day streak', { count: streak })}
+              </span>
+            ) : null}
+          </div>
+
+          {recentActivity.length > 0 ? (
+            <ul className="mt-3 space-y-0.5">
+              {recentActivity.map((event) => {
+                const meta = ACTIVITY_META[event.kind];
+                const Icon = meta.Icon;
+                return (
+                  <li key={event.id}>
+                    <Link
+                      to={`/learn/${event.itemId}`}
+                      className="focus-ring -mx-2 flex items-center gap-3 rounded-2xl px-2 py-2.5 transition hover:bg-[var(--surface-faint)]"
+                    >
+                      <span
+                        className={cn(
+                          'grid h-8 w-8 shrink-0 place-items-center rounded-xl',
+                          meta.bg,
+                          meta.text,
+                        )}
+                      >
+                        <Icon className="h-4 w-4" strokeWidth={1.9} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm text-slate-200">
+                          {event.label}
+                        </span>
+                        <span className="mt-0.5 flex items-center gap-2 text-[11px] text-slate-500">
+                          <span>{t(meta.label)}</span>
+                          <span>{formatRelativeTime(event.at, now, language)}</span>
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <div className="mt-5 rounded-2xl border border-dashed border-[var(--line)] px-4 py-8 text-center">
+              <p className="text-sm text-slate-400">{t('No activity yet.')}</p>
+              <p className="mt-1 text-xs text-slate-500">
+                {t('Finish a lesson or a quiz and it will show up here.')}
+              </p>
+            </div>
+          )}
+
+          <div className="mt-5 border-t border-[var(--line-subtle)] pt-4">
+            <Link
+              to="/profile"
+              className="focus-ring inline-flex items-center gap-1.5 text-xs font-medium text-brand-200 hover:text-white"
+            >
+              {t('Plan your next step in Profile')}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

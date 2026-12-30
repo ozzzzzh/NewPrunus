@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, Clock, Trash2 } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import { useAppPreferences } from '../context/AppContext';
 import type { Translator } from '../i18n';
 import type { LearningItem } from '../types';
 import {
@@ -16,7 +16,7 @@ import { TypeBadge } from './TypeBadge';
 function progressCaption(item: LearningItem, t: Translator): string {
   if (item.type === 'quiz') {
     if (item.progress.bestScore === null) return t('Not attempted yet');
-    return t('Best {score}% · {count} attempts', {
+    return t('Best {score}%, {count} attempts', {
       score: item.progress.bestScore,
       count: item.progress.attempts,
     });
@@ -35,13 +35,13 @@ export function LearningCard({
   item: LearningItem;
   onDelete?: (item: LearningItem) => void;
 }) {
-  const { t, language } = useApp();
+  const { t, language } = useAppPreferences();
   const progress = getItemProgress(item);
   const complete = isItemComplete(item);
   const cta = complete ? t('Review') : progress > 0 ? t('Continue') : t('Start');
 
   return (
-    <article className="group relative border-b border-white/[0.08] py-5 last:border-b-0">
+    <article className="group relative border-b border-[var(--line)] py-5 last:border-b-0">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">

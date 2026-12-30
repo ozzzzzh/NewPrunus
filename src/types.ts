@@ -83,8 +83,183 @@ export interface LessonSection {
 
 export interface LessonSource {
   title: string;
-  url: string;
+  url?: string;
   description?: string;
+  /** Where the cited passage sits inside the material (page, section, URL…). */
+  locator?: string;
+  /** Short supporting excerpt from a learner-provided material. */
+  quote?: string;
+  kind?: 'material' | 'public' | 'ai';
+}
+
+/* --------------------------- Goals & contracts ---------------------------- */
+
+export type GoalKind = 'skill' | 'knowledge' | 'credential' | 'project';
+
+export interface GoalHints {
+  goalKind?: GoalKind;
+  currentLevel?: 'new' | 'some' | 'confident';
+  weeklyMinutes?: number;
+  deadline?: string;
+}
+
+export interface OutcomeCriterion {
+  id: string;
+  text: string;
+  evidence: string;
+}
+
+export interface Capstone {
+  title: string;
+  description: string;
+  deliverables: string[];
+  criteria: string[];
+}
+
+export interface OutcomeContract {
+  id: string;
+  version: 1;
+  intensity: 'minimal' | 'standard';
+  goalKind: GoalKind;
+  outcomeStatement: string;
+  deliverables: string[];
+  criteria: OutcomeCriterion[];
+  excluded: string[];
+  assumptions: string[];
+  capstone: Capstone;
+  estimatedMinutes: number;
+  engine: 'llm' | 'local';
+}
+
+/* ------------------------------- Materials -------------------------------- */
+
+export type MaterialKind = 'text' | 'url' | 'pdf';
+
+export interface MaterialChunk {
+  id: string;
+  /** Human-readable position inside the original material (page/section). */
+  locator: string;
+  text: string;
+}
+
+export interface MaterialSummary {
+  id: string;
+  kind: MaterialKind;
+  title: string;
+  sourceUrl?: string;
+  chars: number;
+  pages?: number;
+}
+
+export interface MaterialDoc extends MaterialSummary {
+  chunks: MaterialChunk[];
+}
+
+export interface MaterialExcerpt {
+  id: string;
+  title: string;
+  url?: string;
+  kind: MaterialKind;
+  chunks: MaterialChunk[];
+}
+
+export interface MaterialCoverage {
+  criterionId: string;
+  criterion: string;
+  covered: 'yes' | 'partial' | 'no';
+  evidence?: string;
+}
+
+export interface MaterialAnalysis {
+  objectives: string[];
+  scope: string[];
+  keyTerms: string[];
+  assessmentPoints: string[];
+  coverage: MaterialCoverage[];
+  gaps: string[];
+  conflicts: string[];
+}
+
+/* ------------------------------- Community -------------------------------- */
+
+export interface CommunityMeta {
+  id: string;
+  version: number;
+  publishedAt: string;
+  authorName?: string;
+}
+
+export interface CourseOrigin {
+  communityId: string;
+  version: number;
+  authorName?: string;
+  reusedAt: string;
+}
+
+export interface SharedPathSummary {
+  id: string;
+  version: number;
+  title: string;
+  description: string;
+  topic: string;
+  level: Level;
+  estimatedMinutes: number;
+  tags: string[];
+  language: UiLanguage;
+  category: Category;
+  authorName?: string;
+  outcomeStatement: string;
+  modulesCount: number;
+  lessonsCount: number;
+  sourcesCount: number;
+  materialTitles: string[];
+  createdAt: string;
+  updatedAt: string;
+  reuseCount: number;
+  feedbackCount: number;
+  completionCount: number;
+  capstonePassRate: number | null;
+}
+
+export interface SharedPath extends SharedPathSummary {
+  contract: OutcomeContract;
+  modules: CourseModule[];
+  feedback: PathFeedbackSummary;
+}
+
+export type FeedbackDifficulty = 'too-easy' | 'matched' | 'too-hard';
+export type FeedbackTime = 'shorter' | 'matched' | 'longer';
+export type FeedbackCapstone = 'passed' | 'failed' | 'not-yet';
+
+export interface PathFeedbackInput {
+  version: number;
+  reused: boolean;
+  completed: boolean;
+  difficulty: FeedbackDifficulty;
+  time: FeedbackTime;
+  clarity: number;
+  capstone: FeedbackCapstone;
+  background?: string;
+  comment?: string;
+}
+
+export interface PathFeedbackSummary {
+  count: number;
+  completedCount: number;
+  difficulty: Record<FeedbackDifficulty, number>;
+  time: Record<FeedbackTime, number>;
+  capstone: Record<FeedbackCapstone, number>;
+  clarityAvg: number | null;
+  recent: Array<PathFeedbackInput & { createdAt: string }>;
+}
+
+/** Highlighter colour for user-created marks in the lesson reader. */
+export type HighlightColor = 'yellow' | 'green' | 'blue' | 'pink' | 'purple';
+
+export interface LessonAnnotation {
+  id: string;
+  text: string;
+  note: string;
 }
 
 export interface LessonExercise {
@@ -92,6 +267,41 @@ export interface LessonExercise {
   options: string[];
   answerIndex: number;
   explanation: string;
+}
+
+export type PracticeVerdict = 'correct' | 'partial' | 'incorrect';
+
+export interface PracticeTask {
+  title: string;
+  goal: string;
+  steps: string[];
+  example?: string;
+  successCriteria?: string[];
+}
+
+export interface PracticeSubmission {
+  answer: string;
+  verdict: PracticeVerdict;
+  score: number;
+  feedback: string;
+  strengths?: string[];
+  improvements?: string[];
+  submittedAt: string;
+  examiner?: 'ai' | 'local';
+}
+
+export interface LessonExerciseState {
+  answers: (number | null)[];
+  submitted: boolean;
+  currentIndex: number;
+}
+
+export interface PracticeReview {
+  verdict: PracticeVerdict;
+  score: number;
+  feedback: string;
+  strengths?: string[];
+  improvements?: string[];
 }
 
 export interface CourseLesson {
@@ -106,14 +316,24 @@ export interface CourseLesson {
   /** Flattened paragraphs kept for older clients, tutor context and fallback rendering. */
   paragraphs: string[];
   practice: string;
+  /** Structured version of the practice task (title, goal, steps, example). */
+  practiceTask?: PracticeTask;
+  /** Latest learner submission and its feedback for this lesson. */
+  practiceSubmission?: PracticeSubmission;
   /** Auto-checkable questions generated from the lesson outline. */
   exercises?: LessonExercise[];
+  /** Saved answers and submission state for the post-lesson exercises. */
+  exerciseState?: LessonExerciseState;
   /** Suggested follow-up questions for the AI tutor. */
   followUpQuestions?: string[];
   /** Public reference sources used while generating this lesson. */
   sources?: LessonSource[];
   /** User-created highlighter marks, matched against rendered text. */
   highlights?: string[];
+  /** Chosen colour per highlighted text; entries without a colour use yellow. */
+  highlightColors?: Record<string, HighlightColor>;
+  /** Underlined text with optional hover notes. Match text against rendered lesson text. */
+  annotations?: LessonAnnotation[];
   /** False for a progressive outline whose lesson body has not been generated yet. */
   detailLoaded?: boolean;
 }
@@ -143,6 +363,11 @@ export interface KnowledgeSourceAnchor {
   quote: string;
 }
 
+export interface KnowledgeNodeSize {
+  width: number;
+  height: number;
+}
+
 export interface KnowledgeNode {
   id: string;
   parentId: string | null;
@@ -154,6 +379,10 @@ export interface KnowledgeNode {
   updatedAt?: string;
   collapsed?: boolean;
   marker?: KnowledgeNodeMarker;
+  /** User-resized card dimensions (flow coordinates). */
+  size?: KnowledgeNodeSize;
+  /** Folded into a compact badge; children stay visible. */
+  compact?: boolean;
 }
 
 export interface KnowledgeTree {
@@ -168,6 +397,11 @@ export interface CourseItem extends BaseLearningItem {
   modules: CourseModule[];
   progress: CourseProgress;
   knowledgeTree?: KnowledgeTree;
+  goalHints?: GoalHints;
+  outcomeContract?: OutcomeContract;
+  materials?: MaterialSummary[];
+  community?: CommunityMeta;
+  origin?: CourseOrigin;
 }
 
 /* --------------------------------- Roadmap -------------------------------- */
@@ -290,16 +524,95 @@ export interface ActivityEvent {
   at: string;
 }
 
+export interface StudyPlanSettings {
+  /** Target focused learning minutes per study day. */
+  dailyMinutes: number;
+  /** Study days per week (1-7). */
+  daysPerWeek: number;
+}
+
 export interface UserData {
   items: LearningItem[];
   activity: ActivityEvent[];
+  /** Personal study intensity, synced with the account workspace. */
+  studyPlan?: StudyPlanSettings;
 }
 
 export interface AuthUser {
   id: string;
   name: string;
   email: string;
+  avatar?: string | null;
   createdAt: string;
+  emailVerified?: boolean;
+  role?: string;
+}
+
+export interface PlanLimits {
+  coursesPerMonth: number;
+  tokensPerMonth: number;
+  maxConcurrent: number;
+  allowMaterials: boolean;
+  allowCommunityShare: boolean;
+}
+
+export interface PlanInfo {
+  id: string;
+  name: string;
+  nameZh?: string;
+  priceCents: number;
+  currency: string;
+  interval: 'month';
+  limits: PlanLimits;
+}
+
+export interface SubscriptionInfo {
+  id: string;
+  planId: string;
+  status: string;
+  provider: string;
+  currentPeriodStart: string;
+  currentPeriodEnd: string;
+  cancelAtPeriodEnd: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UsageSummary {
+  periodStart: string;
+  periodEnd: string;
+  tokensUsed: number;
+  tokensReserved: number;
+  tokenLimit: number;
+  tokensRemaining: number;
+  coursesUsed: number;
+  coursesReserved: number;
+  courseLimit: number;
+  coursesRemaining: number;
+}
+
+export interface OrderSummary {
+  id: string;
+  planId: string;
+  provider: string;
+  amountCents: number;
+  currency: string;
+  status: string;
+  createdAt: string;
+  paidAt: string | null;
+}
+
+export interface AccountOverview {
+  user: AuthUser | null;
+  plan: PlanInfo;
+  subscription: SubscriptionInfo | null;
+  usage: UsageSummary | null;
+  plans: PlanInfo[];
+  billingMode: 'mock' | 'stripe' | 'disabled' | string;
+  emailConfigured: boolean;
+  requireEmailVerification: boolean;
+  stripeConfigured?: boolean;
+  orders?: OrderSummary[];
 }
 
 /* ------------------------------ Content packs ----------------------------- */

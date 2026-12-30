@@ -12,25 +12,37 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { useApp, type AuthMode } from '../context/AppContext';
+import {
+  useAppActions,
+  useAppData,
+  useAppPreferences,
+  type AuthMode,
+} from '../context/AppContext';
 import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
-import { DEMO_EMAIL, DEMO_PASSWORD } from '../lib/seed';
+import {
+  ApiError,
+  accountErrorMessage,
+  forgotPasswordRequest,
+  resendVerificationEmail,
+} from '../lib/account';
 import { cn } from '../lib/utils';
 import { LogoMark } from './Logo';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const INPUT_CLASS =
-  'h-12 w-full rounded-xl border border-white/10 bg-[var(--surface-input)] pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10';
+  'h-12 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-input)] pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10';
 
 const PERKS = [
-  'Courses, roadmaps, guides and quizzes from one goal',
+  'Courses and quizzes from one goal',
   'Progress saved automatically to your account',
   'Guest work moves with you when you sign in',
 ];
 
 export function AuthModal() {
-  const { authMode, closeAuth, signIn, signUp, signInDemo, t } = useApp();
+  const { authMode } = useAppData();
+  const { closeAuth, signIn, signUp, signInDemo } = useAppActions();
+  const { t } = useAppPreferences();
   const [mode, setMode] = useState<AuthMode>('signin');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -38,6 +50,8 @@ export function AuthModal() {
   const [confirm, setConfirm] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [needsVerification, setNeedsVerification] = useState(false);
   const [submitting, setSubmitting] = useState<'form' | 'demo' | null>(null);
 
   const open = authMode !== null;
@@ -52,6 +66,8 @@ export function AuthModal() {
     setConfirm('');
     setShowPassword(false);
     setError(null);
+    setNotice(null);
+    setNeedsVerification(false);
     setSubmitting(null);
   }, [authMode, open]);
 
@@ -70,6 +86,8 @@ export function AuthModal() {
     if (submitting) return;
     setMode(next);
     setError(null);
+    setNotice(null);
+    setNeedsVerification(false);
     setPassword('');
     setConfirm('');
     setShowPassword(false);
@@ -106,16 +124,53 @@ export function AuthModal() {
     }
 
     setSubmitting('form');
+    setNeedsVerification(false);
+    setNotice(null);
     try {
       if (mode === 'signup') await signUp(cleanName, cleanEmail, password);
       else await signIn(cleanEmail, password);
     } catch (caught) {
-      setError(
-        caught instanceof Error
-          ? t(caught.message)
-          : t('Something went wrong. Try again.'),
-      );
+      setNeedsVerification(caught instanceof ApiError && caught.code === 'email_not_verified');
+      setError(t(accountErrorMessage(caught)));
       setSubmitting(null);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (submitting) return;
+    const cleanEmail = email.trim().toLowerCase();
+    if (!EMAIL_PATTERN.test(cleanEmail)) {
+      setError(t('Enter a valid email address.'));
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await resendVerificationEmail(cleanEmail);
+      setNotice(
+        result.sent === false
+          ? t('Verification email could not be sent. Try resending it later.')
+          : t('Verification email sent. Check your inbox.'),
+      );
+    } catch (caught) {
+      setError(t(accountErrorMessage(caught)));
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    if (submitting) return;
+    const cleanEmail = email.trim().toLowerCase();
+    if (!EMAIL_PATTERN.test(cleanEmail)) {
+      setError(t('Enter a valid email address.'));
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    try {
+      await forgotPasswordRequest(cleanEmail);
+      setNotice(t('If an account exists for that email, a reset link has been sent.'));
+    } catch (caught) {
+      setError(t(accountErrorMessage(caught)));
     }
   };
 
@@ -126,9 +181,7 @@ export function AuthModal() {
     try {
       await signInDemo();
     } catch (caught) {
-      setError(
-        caught instanceof Error ? t(caught.message) : t('Could not open the demo workspace.'),
-      );
+      setError(t(accountErrorMessage(caught)));
       setSubmitting(null);
     }
   };
@@ -146,7 +199,7 @@ export function AuthModal() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="auth-title"
-        className="custom-scroll relative max-h-[94vh] w-full max-w-4xl animate-scale-in overflow-y-auto rounded-[28px] border border-white/10 bg-[var(--surface-modal)] shadow-[var(--shadow-modal)]"
+        className="custom-scroll relative max-h-[94vh] w-full max-w-4xl animate-scale-in overflow-y-auto rounded-[var(--radius-panel)] border border-[var(--line)] bg-[var(--surface-modal)] shadow-[var(--shadow-modal)]"
       >
         <div className="grid md:grid-cols-[0.92fr_1.08fr]">
           <div className="theme-inverse relative hidden flex-col justify-between overflow-hidden bg-[var(--surface-auth-hero)] p-8 md:flex">
@@ -167,7 +220,7 @@ export function AuthModal() {
                 {t('A clear path beats a long list of tabs.')}
               </h2>
               <p className="mt-4 text-sm leading-6 text-slate-400">
-                {t('Turn any goal into a course, roadmap, guide or quiz — then keep your momentum in one calm place.')}
+                {t('Turn any goal into a course or quiz — then keep your momentum in one calm place.')}
               </p>
               <ul className="mt-7 space-y-3.5">
                 {PERKS.map((perk) => (
@@ -183,7 +236,7 @@ export function AuthModal() {
             </div>
 
             <p className="relative text-xs leading-5 text-slate-500">
-              {t('Accounts and progress are stored locally in this browser. No email is sent and nothing leaves this device.')}
+              {t('Accounts and progress sync securely with the Skilltrail server.')}
             </p>
           </div>
 
@@ -201,7 +254,7 @@ export function AuthModal() {
                 onClick={closeAuth}
                 disabled={Boolean(submitting)}
                 aria-label={t('Close sign in dialog')}
-                className="focus-ring grid h-9 w-9 place-items-center rounded-xl border border-white/[0.07] bg-white/[0.03] text-slate-400 transition hover:bg-white/[0.07] hover:text-white disabled:opacity-50"
+                className="focus-ring grid h-9 w-9 place-items-center rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] text-slate-400 transition hover:bg-[var(--surface-hover)] hover:text-white disabled:opacity-50"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -218,7 +271,7 @@ export function AuthModal() {
               </p>
             </div>
 
-            <div className="mt-5 grid grid-cols-2 rounded-xl border border-white/[0.07] bg-white/[0.025] p-1">
+            <div className="mt-5 grid grid-cols-2 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] p-1">
               {(['signin', 'signup'] as AuthMode[]).map((entry) => (
                 <button
                   key={entry}
@@ -266,7 +319,10 @@ export function AuthModal() {
                     type="email"
                     name="email"
                     value={email}
-                    onChange={(event) => setEmail(event.target.value)}
+                    onChange={(event) => {
+                      setEmail(event.target.value);
+                      if (needsVerification) setNeedsVerification(false);
+                    }}
                     placeholder="you@example.com"
                     autoComplete="email"
                     className={INPUT_CLASS}
@@ -281,7 +337,15 @@ export function AuthModal() {
                     <span className="font-normal text-slate-500">
                       {t('At least 8 characters')}
                     </span>
-                  ) : null}
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleForgotPassword}
+                      className="focus-ring font-normal text-brand-300 transition hover:text-brand-200"
+                    >
+                      {t('Forgot password?')}
+                    </button>
+                  )}
                 </span>
                 <div className="relative">
                   <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-500" />
@@ -300,7 +364,7 @@ export function AuthModal() {
                     type="button"
                     onClick={() => setShowPassword((value) => !value)}
                     aria-label={showPassword ? t('Hide password') : t('Show password')}
-                    className="focus-ring absolute right-2.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-white/[0.05] hover:text-slate-200"
+                    className="focus-ring absolute right-2.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 transition hover:bg-[var(--surface-subtle)] hover:text-slate-200"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -327,13 +391,34 @@ export function AuthModal() {
                 </label>
               ) : null}
 
+              {notice ? (
+                <div
+                  role="status"
+                  className="flex items-start gap-2 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3.5 py-3 text-sm text-emerald-200"
+                >
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{notice}</span>
+                </div>
+              ) : null}
+
               {error ? (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-xl border border-rose-400/25 bg-rose-500/10 px-3.5 py-3 text-sm text-rose-200"
+                  className="flex flex-col gap-2 rounded-xl border border-rose-400/25 bg-rose-500/10 px-3.5 py-3 text-sm text-rose-200"
                 >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{error}</span>
+                  <span className="flex items-start gap-2">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{error}</span>
+                  </span>
+                  {needsVerification ? (
+                    <button
+                      type="button"
+                      onClick={handleResendVerification}
+                      className="focus-ring ml-6 self-start rounded-lg border border-rose-300/30 px-2.5 py-1 text-xs font-medium text-rose-100 transition hover:bg-rose-500/10"
+                    >
+                      {t('Resend verification email')}
+                    </button>
+                  ) : null}
                 </div>
               ) : null}
 
@@ -357,16 +442,16 @@ export function AuthModal() {
             </form>
 
             <div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-[0.16em] text-slate-600">
-              <span className="h-px flex-1 bg-white/[0.07]" />
+              <span className="h-px flex-1 bg-[var(--surface-hover)]" />
               {t('or')}
-              <span className="h-px flex-1 bg-white/[0.07]" />
+              <span className="h-px flex-1 bg-[var(--surface-hover)]" />
             </div>
 
             <button
               type="button"
               onClick={handleDemo}
               disabled={Boolean(submitting)}
-              className="focus-ring flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] text-sm font-medium text-slate-200 transition hover:border-brand-400/30 hover:bg-white/[0.06] disabled:opacity-60"
+              className="focus-ring flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] text-sm font-medium text-slate-200 transition hover:border-brand-400/30 hover:bg-[var(--surface-hover)] disabled:opacity-60"
             >
               {submitting === 'demo' ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -376,7 +461,7 @@ export function AuthModal() {
               {t('Explore the demo workspace')}
             </button>
             <p className="mt-2.5 text-center text-xs leading-5 text-slate-500">
-              {t('Demo login:')} {DEMO_EMAIL} · {DEMO_PASSWORD}
+              {t('Demo workspaces are temporary and separate from your account.')}
             </p>
           </div>
         </div>

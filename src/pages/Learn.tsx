@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -6,20 +6,38 @@ import {
   Clock,
   MoreHorizontal,
   RotateCcw,
+  Share2,
   Sparkles,
   Trash2,
 } from 'lucide-react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { OutcomeContractCard } from '../components/OutcomeContractCard';
+import { SharePathDialog } from '../components/SharePathDialog';
 import { TypeBadge } from '../components/TypeBadge';
-import { useApp } from '../context/AppContext';
+import { useAppActions, useAppData, useAppPreferences } from '../context/AppContext';
 import { formatDate, formatDuration, getLessonCount, getQuizQuestionTotal } from '../lib/utils';
 import { TYPE_META } from '../lib/visuals';
 import type { Translator } from '../i18n';
 import type { LearningItem } from '../types';
-import { CourseView } from './learn/CourseView';
-import { GuideView } from './learn/GuideView';
-import { QuizView } from './learn/QuizView';
-import { RoadmapView } from './learn/RoadmapView';
+
+const CourseView = lazy(() =>
+  import('./learn/CourseView').then((module) => ({ default: module.CourseView })),
+);
+const QuizView = lazy(() =>
+  import('./learn/QuizView').then((module) => ({ default: module.QuizView })),
+);
+
+function ViewFallback({ t }: { t: Translator }) {
+  return (
+    <div
+      className="soft-card rounded-3xl p-8 text-center text-sm text-slate-400"
+      role="status"
+      aria-live="polite"
+    >
+      {t('Preparing your learning space...')}
+    </div>
+  );
+}
 
 function unitSummary(item: LearningItem, t: Translator): string {
   switch (item.type) {
@@ -34,12 +52,12 @@ function unitSummary(item: LearningItem, t: Translator): string {
         stages: item.stages.length,
       });
     case 'guide':
-      return t('{sections} sections · {outcomes} outcomes', {
+      return t('{sections} sections, {outcomes} outcomes', {
         sections: item.sections.length,
         outcomes: item.outcomes.length,
       });
     case 'quiz':
-      return t('{count} questions · {score}% to pass', {
+      return t('{count} questions, {score}% to pass', {
         count: getQuizQuestionTotal(item),
         score: item.passScore,
       });
@@ -49,8 +67,10 @@ function unitSummary(item: LearningItem, t: Translator): string {
 export function Learn() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { data, touchItem, resetItemProgress, deleteItem, language, t } = useApp();
-  const [dialog, setDialog] = useState<'reset' | 'delete' | null>(null);
+  const { data } = useAppData();
+  const { touchItem, resetItemProgress, deleteItem, updateItem } = useAppActions();
+  const { language, t } = useAppPreferences();
+  const [dialog, setDialog] = useState<'reset' | 'delete' | 'share' | null>(null);
   const [viewVersion, setViewVersion] = useState(0);
   const [actionsOpen, setActionsOpen] = useState(false);
   const actionsRef = useRef<HTMLDivElement | null>(null);
@@ -94,7 +114,7 @@ export function Learn() {
         <div className="mt-6 flex flex-wrap justify-center gap-2.5">
           <Link
             to="/library"
-            className="focus-ring inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-5 text-sm font-medium text-slate-200 transition hover:bg-white/[0.06]"
+            className="focus-ring inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-5 text-sm font-medium text-slate-200 transition hover:bg-[var(--surface-hover)]"
           >
             <ArrowLeft className="h-4 w-4" strokeWidth={2} />
             {t('Back to library')}
@@ -111,11 +131,34 @@ export function Learn() {
     );
   }
 
+  if (item.type !== 'course' && item.type !== 'quiz') {
+    return (
+      <div className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center px-4 text-center">
+        <span className="grid h-16 w-16 place-items-center rounded-2xl border border-rose-400/20 bg-rose-500/10 text-rose-300">
+          <AlertTriangle className="h-7 w-7" strokeWidth={1.7} />
+        </span>
+        <h1 className="mt-5 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
+          {t('This learning format is no longer available')}
+        </h1>
+        <p className="mt-2 max-w-md text-sm leading-6 text-slate-400">
+          {t('Roadmaps and guides have been removed from Skilltrail. Your other paths are still in the library.')}
+        </p>
+        <Link
+          to="/library"
+          className="focus-ring mt-6 inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-5 text-sm font-medium text-slate-200 transition hover:bg-[var(--surface-hover)]"
+        >
+          <ArrowLeft className="h-4 w-4" strokeWidth={2} />
+          {t('Back to library')}
+        </Link>
+      </div>
+    );
+  }
+
   const meta = TYPE_META[item.type];
   const MetaIcon = meta.Icon;
 
   return (
-    <div className="mx-auto max-w-[2400px] px-4 pb-24 pt-5 sm:px-6 lg:px-8">
+    <div className="w-full px-4 pb-24 pt-5 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <nav
           aria-label={t('Breadcrumb')}
@@ -139,7 +182,7 @@ export function Learn() {
               setActionsOpen(false);
               setDialog('reset');
             }}
-            className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-400 transition hover:bg-white/[0.05] hover:text-white"
+            className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-400 transition hover:bg-[var(--surface-subtle)] hover:text-white"
           >
             <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.9} />
             {t('Reset progress')}
@@ -151,15 +194,29 @@ export function Learn() {
             aria-expanded={actionsOpen}
             aria-haspopup="menu"
             onClick={() => setActionsOpen((open) => !open)}
-            className="focus-ring grid h-9 w-9 place-items-center rounded-lg text-slate-400 transition hover:bg-white/[0.05] hover:text-white"
+            className="focus-ring grid h-9 w-9 place-items-center rounded-lg text-slate-400 transition hover:bg-[var(--surface-subtle)] hover:text-white"
           >
             <MoreHorizontal className="h-4 w-4" strokeWidth={1.9} />
           </button>
           {actionsOpen ? (
             <div
               role="menu"
-              className="absolute right-0 top-full z-30 mt-2 w-48 rounded-xl border border-white/10 bg-[var(--surface-popover)] p-1.5 shadow-[0_18px_44px_-22px_rgb(0_0_0/0.45)]"
+              className="absolute right-0 top-full z-30 mt-2 w-48 rounded-xl border border-[var(--line)] bg-[var(--surface-popover)] p-1.5 shadow-[var(--elev-2)]"
             >
+              {item.type === 'course' ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setActionsOpen(false);
+                    setDialog('share');
+                  }}
+                  className="focus-ring flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-300 transition hover:bg-[var(--surface-subtle)] hover:text-white"
+                >
+                  <Share2 className="h-3.5 w-3.5" strokeWidth={1.9} />
+                  {item.community ? t('Manage shared path') : t('Share this path')}
+                </button>
+              ) : null}
               <button
                 type="button"
                 role="menuitem"
@@ -180,7 +237,7 @@ export function Learn() {
       <header className="mt-4 animate-fade-up">
         <div className="flex flex-wrap items-center gap-2">
           <TypeBadge type={item.type} size="md" />
-          <span className="rounded-full border border-white/[0.07] bg-white/[0.025] px-3 py-1.5 text-xs font-medium text-slate-400">
+          <span className="rounded-full border border-[var(--line)] bg-[var(--surface-faint)] px-3 py-1.5 text-xs font-medium text-slate-400">
             {t(item.level)}
           </span>
           <span className="text-xs text-slate-500">
@@ -209,29 +266,46 @@ export function Learn() {
             {unitSummary(item, t)}
           </span>
           {item.tags.length > 0 ? (
-            <span className="hidden items-center gap-1.5 sm:inline-flex">
-              {item.tags.join(' · ')}
+            <span className="hidden flex-wrap items-center gap-1.5 sm:flex">
+              {item.tags.map((tag) => (
+                <span
+                  key={tag}
+                  className="rounded-full border border-[var(--line-subtle)] bg-[var(--surface-faint)] px-2 py-0.5 text-[11px] leading-4 text-slate-500"
+                >
+                  {tag}
+                </span>
+              ))}
             </span>
           ) : null}
         </div>
+
+        {item.type === 'course' && item.outcomeContract ? (
+          <OutcomeContractCard contract={item.outcomeContract} className="mt-4 max-w-4xl" defaultOpen={false} />
+        ) : null}
+        {item.type === 'course' && item.origin ? (
+          <p className="mt-2 text-[11px] text-slate-500">
+            {t('Reused from {author}’s shared path (v{version})', {
+              author: item.origin.authorName || t('another learner'),
+              version: item.origin.version,
+            })}
+          </p>
+        ) : null}
       </header>
 
       <div className="mt-6">
-        {item.type === 'course' ? (
-          <CourseView key={`${item.id}-${viewVersion}`} item={item} />
-        ) : item.type === 'roadmap' ? (
-          <RoadmapView key={`${item.id}-${viewVersion}`} item={item} />
-        ) : item.type === 'guide' ? (
-          <GuideView key={`${item.id}-${viewVersion}`} item={item} />
-        ) : (
-          <QuizView key={`${item.id}-${viewVersion}`} item={item} />
-        )}
+        <Suspense fallback={<ViewFallback t={t} />}>
+          {item.type === 'course' ? (
+            <CourseView key={`${item.id}-${viewVersion}`} item={item} />
+          ) : (
+            <QuizView key={`${item.id}-${viewVersion}`} item={item} />
+          )}
+        </Suspense>
       </div>
 
       <ConfirmDialog
         open={dialog === 'reset'}
         title={t('Reset all progress?')}
-        description={t('Completed lessons, milestones, read sections and quiz attempts for “{title}” will be cleared. The outline itself stays in your library.', {
+        description={t('Completed lessons and quiz attempts for “{title}” will be cleared. The outline itself stays in your library.', {
           title: item.title,
         })}
         confirmLabel={t('Reset progress')}
@@ -261,6 +335,36 @@ export function Learn() {
           navigate('/library');
         }}
       />
+
+      {dialog === 'share' && item.type === 'course' ? (
+        <SharePathDialog
+          item={item}
+          onClose={() => setDialog(null)}
+          onPublished={(communityId, version, authorName) => {
+            updateItem(item.id, (current) =>
+              current.type === 'course'
+                ? {
+                    ...current,
+                    community: {
+                      id: communityId,
+                      version,
+                      publishedAt: new Date().toISOString(),
+                      ...(authorName ? { authorName } : {}),
+                    },
+                  }
+                : current,
+            );
+          }}
+          onUnpublished={() => {
+            updateItem(item.id, (current) => {
+              if (current.type !== 'course') return current;
+              const copy = { ...current };
+              delete copy.community;
+              return copy;
+            });
+          }}
+        />
+      ) : null}
     </div>
   );
 }

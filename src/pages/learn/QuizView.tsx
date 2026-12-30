@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -8,18 +8,20 @@ import {
   CheckCircle2,
   ChevronLeft,
   Clock,
+  Lightbulb,
   ListChecks,
-  Loader2,
   RefreshCw,
   RotateCcw,
   Target,
   Trophy,
   X,
 } from 'lucide-react';
+import { GenerationProgress } from '../../components/GenerationProgress';
 import { ProgressBar, ProgressRing } from '../../components/Progress';
 import { RichText } from '../../components/RichText';
-import { useApp } from '../../context/AppContext';
+import { useAppActions, useAppPreferences } from '../../context/AppContext';
 import { describeLlmError, generateQuizQuestionDetail } from '../../engine/llm';
+import { dedupeRequest } from '../../lib/requestRegistry';
 import { cn } from '../../lib/utils';
 import type { QuizItem } from '../../types';
 
@@ -36,8 +38,14 @@ function scoreMessage(score: number, passed: boolean): string {
   return score >= 50 ? 'Almost there.' : 'Good start — keep going.';
 }
 
+const mergedQuizQuestions = new Set<string>();
+
 export function QuizView({ item }: { item: QuizItem }) {
-  const { recordQuizAttempt, updateItem, language, t } = useApp();
+  const { recordQuizAttempt, updateItem } = useAppActions();
+  const { language, t } = useAppPreferences();
+  const contentLanguage = item.language ?? language;
+  const itemRef = useRef(item);
+  itemRef.current = item;
   const total = Math.max(item.questionCount ?? 0, item.questions.length) || 5;
   const canLazyLoad = item.packId === 'llm';
 
@@ -47,45 +55,41 @@ export function QuizView({ item }: { item: QuizItem }) {
     Array.from({ length: total }, () => null),
   );
   const [result, setResult] = useState<QuizResult | null>(null);
-  const [questionError, setQuestionError] = useState<string | null>(null);
+  const [questionError, setQuestionError] = useState<{ index: number; message: string } | null>(
+    null,
+  );
   const [retryTick, setRetryTick] = useState(0);
+  const currentQuestionError =
+    questionError && questionError.index === current ? questionError.message : null;
 
   // Progressive generation: load one question only when the learner reaches it.
+  // The request keeps running when the learner pages away, so progress through
+  // the quiz is never lost to a cancelled request.
   useEffect(() => {
     if (phase !== 'playing' || canLazyLoad === false) return;
-    if (item.questions[current]) {
-      setQuestionError(null);
-      return;
-    }
+    if (item.questions[current]) return;
 
-    const controller = new AbortController();
-    setQuestionError(null);
+    const currentItem = itemRef.current;
+    const key = `quiz-question:${currentItem.id}:${current}:${contentLanguage}`;
 
-    generateQuizQuestionDetail(
-      item,
-      current,
-      item.language ?? language,
-      controller.signal,
+    dedupeRequest(key, () =>
+      generateQuizQuestionDetail(currentItem, current, contentLanguage),
     )
       .then((detail) => {
-        if (controller.signal.aborted) return;
-        updateItem(item.id, (currentItem) => {
-          if (currentItem.type !== 'quiz') return currentItem;
-          if (currentItem.questions[current]) return currentItem;
-          const nextQuestions = [...currentItem.questions];
+        if (mergedQuizQuestions.has(key)) return;
+        mergedQuizQuestions.add(key);
+        updateItem(currentItem.id, (currentItemState) => {
+          if (currentItemState.type !== 'quiz') return currentItemState;
+          if (currentItemState.questions[current]) return currentItemState;
+          const nextQuestions = [...currentItemState.questions];
           nextQuestions[current] = detail;
-          return { ...currentItem, questions: nextQuestions };
+          return { ...currentItemState, questions: nextQuestions };
         });
       })
       .catch((caught) => {
-        if (controller.signal.aborted) return;
-        setQuestionError(describeLlmError(caught, language));
+        setQuestionError({ index: current, message: describeLlmError(caught, language) });
       });
-
-    return () => controller.abort();
-    // Fetch once per reached index (or retry), not on every progress update.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, current, item.questions.length, item.id, retryTick]);
+  }, [phase, current, item.questions.length, contentLanguage, retryTick, updateItem, language]);
 
   const startQuiz = () => {
     setAnswers(Array.from({ length: total }, () => null));
@@ -131,7 +135,7 @@ export function QuizView({ item }: { item: QuizItem }) {
             ].map((entry) => (
               <div
                 key={entry.label}
-                className="flex items-center gap-2.5 rounded-2xl border border-white/[0.06] bg-white/[0.02] px-3.5 py-3 text-sm text-slate-300"
+                className="flex items-center gap-2.5 rounded-2xl border border-[var(--line-subtle)] bg-[var(--surface-faint)] px-3.5 py-3 text-sm text-slate-300"
               >
                 <entry.Icon className="h-4 w-4 shrink-0 text-amber-300" strokeWidth={1.8} />
                 {entry.label}
@@ -158,7 +162,6 @@ export function QuizView({ item }: { item: QuizItem }) {
                 <strong className="font-semibold">{best}%</strong>
                 <span className="text-slate-400">
                   {' '}
-                  ·{' '}
                   {t(item.progress.attempts === 1 ? '1 attempt' : '{count} attempts', {
                     count: item.progress.attempts,
                   })}
@@ -188,7 +191,7 @@ export function QuizView({ item }: { item: QuizItem }) {
             </button>
             <Link
               to="/library"
-              className="focus-ring inline-flex h-12 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] px-5 text-sm font-medium text-slate-200 transition hover:bg-white/[0.06]"
+              className="focus-ring inline-flex h-12 items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-5 text-sm font-medium text-slate-200 transition hover:bg-[var(--surface-hover)]"
             >
               {t('Back to library')}
             </Link>
@@ -265,55 +268,42 @@ export function QuizView({ item }: { item: QuizItem }) {
           </div>
 
           {!question ? (
-            questionError ? (
+            currentQuestionError ? (
               <div className="mt-5 rounded-2xl border border-amber-400/20 bg-amber-500/[0.06] p-5">
                 <div className="flex items-center gap-2 text-sm font-semibold text-amber-100">
                   <AlertTriangle className="h-4 w-4" strokeWidth={1.9} />
                   {t('Could not generate this question')}
                 </div>
-                <p className="mt-2 text-sm leading-6 text-slate-300">{questionError}</p>
+                <p className="mt-2 text-sm leading-6 text-slate-300">{currentQuestionError}</p>
                 <button
                   type="button"
                   onClick={() => {
                     setQuestionError(null);
                     setRetryTick((value) => value + 1);
                   }}
-                  className="focus-ring mt-4 inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-4 text-sm font-medium text-slate-100 transition hover:bg-white/[0.08]"
+                  className="focus-ring mt-4 inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] px-4 text-sm font-medium text-slate-100 transition hover:bg-[var(--surface-hover)]"
                 >
                   <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
                   {t('Try again')}
                 </button>
               </div>
             ) : (
-              <div className="mt-5" role="status" aria-live="polite">
-                <div className="flex items-center gap-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-amber-400/20 bg-amber-500/10 text-amber-200">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  </span>
-                  <div>
-                    <p className="text-sm font-semibold text-white">
-                      {t('Writing question {current} of {total}...', {
-                        current: current + 1,
-                        total,
-                      })}
-                    </p>
-                    <p className="mt-0.5 text-xs leading-5 text-slate-400">
-                      {t('The model is generating only this question, with options and an explanation.')}
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
-                  <div className="relative h-full w-full overflow-hidden">
-                    <div className="animate-progress-slide absolute inset-y-0 left-0 w-1/3 rounded-full bg-gradient-to-r from-amber-400 via-orange-400 to-brand-400" />
-                  </div>
-                </div>
-                <div className="mt-5 space-y-2.5" aria-hidden="true">
-                  <div className="h-4 w-11/12 animate-pulse rounded-full bg-white/[0.06]" />
-                  <div className="h-12 w-full animate-pulse rounded-2xl bg-white/[0.04]" />
-                  <div className="h-12 w-full animate-pulse rounded-2xl bg-white/[0.035]" />
-                  <div className="h-12 w-full animate-pulse rounded-2xl bg-white/[0.03]" />
-                </div>
-              </div>
+              <GenerationProgress
+                className="mt-5"
+                title={t('Writing question {current} of {total}...', {
+                  current: current + 1,
+                  total,
+                })}
+                description={t(
+                  'The model is generating only this question, with options and an explanation.',
+                )}
+                tone="amber"
+                steps={[
+                  t('Reading the lesson outline'),
+                  t('Writing the question and options'),
+                  t('Explaining the answer'),
+                ]}
+              />
             )
           ) : (
             <>
@@ -336,16 +326,16 @@ export function QuizView({ item }: { item: QuizItem }) {
                       className={cn(
                         'focus-ring group flex w-full items-start gap-3 rounded-2xl border p-4 text-left text-sm leading-6 transition sm:p-5',
                         active
-                          ? 'border-white/35 bg-white/[0.08] text-white'
-                          : 'border-white/[0.08] bg-white/[0.02] text-slate-300 hover:border-white/20 hover:bg-white/[0.04]',
+                          ? 'border-[var(--line-strong)] bg-[var(--surface-hover)] text-white'
+                          : 'border-[var(--line)] bg-[var(--surface-faint)] text-slate-300 hover:border-[var(--line-strong)] hover:bg-[var(--surface-subtle)]',
                       )}
                     >
                       <span
                         className={cn(
                           'grid h-7 w-7 shrink-0 place-items-center rounded-lg border text-xs font-semibold transition',
                           active
-                            ? 'theme-inverse border-transparent bg-gradient-to-br from-brand-500 to-fuchsia-500 text-white'
-                            : 'border-white/10 bg-white/[0.03] text-slate-400 group-hover:text-slate-200',
+                            ? 'theme-inverse border-transparent bg-gradient-to-br from-brand-600 to-brand-400 text-white'
+                            : 'border-[var(--line)] bg-[var(--surface-faint)] text-slate-400 group-hover:text-slate-200',
                         )}
                       >
                         {String.fromCharCode(65 + optionIndex)}
@@ -363,7 +353,7 @@ export function QuizView({ item }: { item: QuizItem }) {
                   type="button"
                   onClick={() => setCurrent((value) => Math.max(0, value - 1))}
                   disabled={current === 0}
-                  className="focus-ring inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-4 text-sm font-medium text-slate-200 transition hover:bg-white/[0.06] disabled:cursor-not-allowed disabled:opacity-35"
+                  className="focus-ring inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-4 text-sm font-medium text-slate-200 transition hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-35"
                 >
                   <ChevronLeft className="h-4 w-4" strokeWidth={2} />
                   {t('Previous')}
@@ -407,6 +397,7 @@ export function QuizView({ item }: { item: QuizItem }) {
   if (!result) return null;
 
   const passed = result.score >= item.passScore;
+  const incorrect = total - result.correct;
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -462,6 +453,17 @@ export function QuizView({ item }: { item: QuizItem }) {
                 : ''}
             </p>
 
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-500/10 px-3 py-1 font-medium text-emerald-200">
+                <Check className="h-3.5 w-3.5" strokeWidth={2.4} />
+                {t('Correct')} {result.correct}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/20 bg-rose-500/10 px-3 py-1 font-medium text-rose-200">
+                <X className="h-3.5 w-3.5" strokeWidth={2.4} />
+                {t('Incorrect')} {incorrect}
+              </span>
+            </div>
+
             <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
               <button
                 type="button"
@@ -473,7 +475,7 @@ export function QuizView({ item }: { item: QuizItem }) {
               </button>
               <Link
                 to="/library"
-                className="focus-ring inline-flex h-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] px-4 text-sm font-medium text-slate-200 transition hover:bg-white/[0.06]"
+                className="focus-ring inline-flex h-11 items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-4 text-sm font-medium text-slate-200 transition hover:bg-[var(--surface-hover)]"
               >
                 {t('Back to library')}
               </Link>
@@ -500,34 +502,63 @@ export function QuizView({ item }: { item: QuizItem }) {
                 : `${String.fromCharCode(65 + yourAnswer)}. ${question.options[yourAnswer]}`;
 
             return (
-              <article key={question.id} className="soft-card rounded-2xl p-5">
-                <div className="flex items-start gap-3">
+              <article
+                key={question.id}
+                className="soft-card relative overflow-hidden rounded-2xl p-5"
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'absolute inset-y-0 left-0 w-1',
+                    isCorrect ? 'bg-emerald-400/70' : 'bg-rose-400/70',
+                  )}
+                />
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span
+                      className={cn(
+                        'grid h-7 w-7 shrink-0 place-items-center rounded-full border',
+                        isCorrect
+                          ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-300'
+                          : 'border-rose-400/25 bg-rose-500/10 text-rose-300',
+                      )}
+                    >
+                      {isCorrect ? (
+                        <Check className="h-3.5 w-3.5" strokeWidth={2.6} />
+                      ) : (
+                        <X className="h-3.5 w-3.5" strokeWidth={2.4} />
+                      )}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                        {t('Question {number}', { number: index + 1 })}
+                      </p>
+                      <p className="mt-1 text-sm font-medium leading-6 text-slate-100">
+                        <RichText text={question.question} />
+                      </p>
+                    </div>
+                  </div>
                   <span
                     className={cn(
-                      'grid h-7 w-7 shrink-0 place-items-center rounded-full border',
+                      'inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold',
                       isCorrect
-                        ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-300'
-                        : 'border-rose-400/25 bg-rose-500/10 text-rose-300',
+                        ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-200'
+                        : 'border-rose-400/25 bg-rose-500/10 text-rose-200',
                     )}
                   >
-                    {isCorrect ? (
-                      <Check className="h-3.5 w-3.5" strokeWidth={2.6} />
-                    ) : (
-                      <X className="h-3.5 w-3.5" strokeWidth={2.4} />
-                    )}
+                    {isCorrect ? t('Correct') : t('Incorrect')}
                   </span>
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
-                      {t('Question {number}', { number: index + 1 })}
-                    </p>
-                    <p className="mt-1 text-sm font-medium leading-6 text-slate-100">
-                      <RichText text={question.question} />
-                    </p>
-                  </div>
                 </div>
 
-                <div className="mt-4 space-y-3 pl-10 text-sm leading-6">
-                  <div>
+                <div className="mt-4 space-y-2.5 pl-10 text-sm leading-6">
+                  <div
+                    className={cn(
+                      'rounded-xl border px-3.5 py-2.5',
+                      isCorrect
+                        ? 'border-emerald-400/20 bg-emerald-500/[0.05]'
+                        : 'border-rose-400/20 bg-rose-500/[0.05]',
+                    )}
+                  >
                     <span
                       className={cn(
                         'block text-[10px] font-semibold uppercase tracking-[0.16em]',
@@ -539,14 +570,14 @@ export function QuizView({ item }: { item: QuizItem }) {
                     <span
                       className={cn(
                         'mt-0.5 block',
-                        isCorrect ? 'text-emerald-100' : 'text-rose-200',
+                        isCorrect ? 'text-emerald-100' : 'text-rose-100',
                       )}
                     >
                       <RichText text={yourText} />
                     </span>
                   </div>
                   {!isCorrect ? (
-                    <div>
+                    <div className="rounded-xl border border-emerald-400/20 bg-emerald-500/[0.05] px-3.5 py-2.5">
                       <span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-300/80">
                         {t('Correct answer')}
                       </span>
@@ -558,10 +589,22 @@ export function QuizView({ item }: { item: QuizItem }) {
                   ) : null}
                 </div>
 
-                <p className="mt-3 pl-10 text-sm leading-6 text-slate-400">
-                  <span className="font-medium text-slate-300">{t('Why:')}</span>{' '}
-                  <RichText text={question.explanation} />
-                </p>
+                <div
+                  className={cn(
+                    'mt-4 rounded-xl border px-3.5 py-3',
+                    isCorrect
+                      ? 'border-[var(--line-subtle)] bg-[var(--surface-faint)]'
+                      : 'border-amber-400/20 bg-amber-500/[0.05]',
+                  )}
+                >
+                  <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                    <Lightbulb className="h-3.5 w-3.5 text-amber-300" strokeWidth={1.9} />
+                    {t('Explanation')}
+                  </div>
+                  <p className="mt-1.5 text-sm leading-6 text-slate-300">
+                    <RichText text={question.explanation} />
+                  </p>
+                </div>
               </article>
             );
           })}

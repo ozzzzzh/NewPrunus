@@ -32,7 +32,7 @@ export function SideDrawer({
         onClick={onClose}
         aria-hidden="true"
       />
-      <aside className="absolute right-0 top-0 flex h-full w-full max-w-xl animate-slide-left flex-col border-l border-white/10 bg-[var(--surface-drawer)] shadow-[var(--shadow-drawer)]">
+      <aside className="absolute right-0 top-0 flex h-full w-full max-w-xl animate-slide-left flex-col border-l border-[var(--line)] bg-[var(--surface-drawer)] shadow-[var(--shadow-drawer)]">
         <div className="custom-scroll flex-1 overflow-y-auto">{children}</div>
       </aside>
     </div>

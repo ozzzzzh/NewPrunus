@@ -1,8 +1,10 @@
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { Moon, Sun } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import { useAppActions, useAppData, useAppPreferences } from '../context/AppContext';
+import { planDisplayName } from '../lib/account';
 import { cn } from '../lib/utils';
 import { Logo } from './Logo';
+import { UserAvatar } from './UserAvatar';
 
 interface NavItem {
   to: string;
@@ -11,17 +13,22 @@ interface NavItem {
 }
 
 export function Header() {
-  const { user, openAuth, signOut, language, toggleLanguage, theme, toggleTheme, t } = useApp();
+  const { user, account } = useAppData();
+  const { openAuth, signOut } = useAppActions();
+  const { language, toggleLanguage, theme, toggleTheme, t } = useAppPreferences();
 
   const navItems: NavItem[] = [
     { to: '/', label: t('Dashboard'), end: true },
     { to: '/explore', label: t('Explore') },
     { to: '/library', label: t('Library') },
+    { to: '/progress', label: t('Progress') },
+    { to: '/profile', label: t('Profile') },
+    { to: '/pricing', label: t('Pricing') },
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/[0.07] bg-[var(--header-bg)]">
-      <div className="mx-auto flex min-h-16 max-w-[2400px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-[var(--header-bg)]">
+      <div className="flex min-h-16 w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 sm:px-6 lg:px-8">
         <Logo />
 
         <nav
@@ -38,7 +45,7 @@ export function Header() {
                   'focus-ring whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition',
                   isActive
                     ? 'bg-brand-500/10 text-brand-200 ring-1 ring-inset ring-brand-400/20'
-                    : 'text-slate-400 hover:bg-white/[0.05] hover:text-white',
+                    : 'text-slate-400 hover:bg-[var(--surface-subtle)] hover:text-white',
                 )
               }
             >
@@ -74,9 +81,22 @@ export function Header() {
 
           {user ? (
             <>
-              <span className="hidden max-w-[140px] truncate px-2 text-sm text-slate-400 md:block">
-                {user.name}
-              </span>
+              <Link
+                to="/profile"
+                className="focus-ring hidden items-center gap-2 rounded-full py-1 pl-1 pr-2 text-sm text-slate-400 transition hover:text-white md:inline-flex"
+              >
+                <UserAvatar name={user.name} avatar={user.avatar} className="h-7 w-7 text-[11px]" />
+                <span className="max-w-[140px] truncate">{user.name}</span>
+              </Link>
+              {account?.plan ? (
+                <Link
+                  to="/billing"
+                  title={t('Plan and usage')}
+                  className="focus-ring hidden items-center rounded-full border border-brand-400/20 bg-brand-500/10 px-2.5 py-1 text-[11px] font-medium text-brand-200 transition hover:bg-brand-500/15 sm:inline-flex"
+                >
+                  {planDisplayName(account.plan, language)}
+                </Link>
+              ) : null}
               <button
                 type="button"
                 onClick={signOut}

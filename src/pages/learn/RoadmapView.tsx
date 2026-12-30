@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -8,7 +8,6 @@ import {
   Clock,
   ExternalLink,
   Lightbulb,
-  Loader2,
   Play,
   RefreshCw,
   Target,
@@ -16,11 +15,13 @@ import {
   Waypoints,
   X,
 } from 'lucide-react';
+import { GenerationProgress } from '../../components/GenerationProgress';
 import { ProgressRing } from '../../components/Progress';
 import { RichText } from '../../components/RichText';
 import { SideDrawer } from '../../components/SideDrawer';
-import { useApp } from '../../context/AppContext';
+import { useAppActions, useAppPreferences } from '../../context/AppContext';
 import { describeLlmError, generateNodeDetail } from '../../engine/llm';
+import { dedupeRequest } from '../../lib/requestRegistry';
 import { cn, formatDuration, isNodeLoaded } from '../../lib/utils';
 import { STAGE_ACCENTS } from '../../lib/visuals';
 import type { RoadmapItem, RoadmapNode } from '../../types';
@@ -47,12 +48,17 @@ interface Edge {
   state: 'done' | 'active' | 'idle';
 }
 
+const mergedNodeDetails = new Set<string>();
+
 export function RoadmapView({ item }: { item: RoadmapItem }) {
-  const { toggleUnit, updateItem, language, t } = useApp();
+  const { toggleUnit, updateItem } = useAppActions();
+  const { language, t } = useAppPreferences();
+  const contentLanguage = item.language ?? language;
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [detailError, setDetailError] = useState<string | null>(null);
+  const [detailError, setDetailError] = useState<{ nodeId: string; message: string } | null>(null);
   const [retryTick, setRetryTick] = useState(0);
+  const itemRef = useRef(item);
+  itemRef.current = item;
 
   const doneSet = new Set(item.progress.completedNodeIds);
   const total = item.nodes.length;
@@ -129,27 +135,29 @@ export function RoadmapView({ item }: { item: RoadmapItem }) {
       ? item.nodes[selectedIndex + 1]
       : undefined;
 
+  const currentDetailError =
+    detailError && detailError.nodeId === selectedNodeId ? detailError.message : null;
+  const detailLoading =
+    Boolean(selectedNode) && canLazyLoad && !selectedLoaded && currentDetailError === null;
+
   // Progressive generation: load a milestone's detail when its drawer is opened.
+  // The request keeps running if the drawer closes, and results are merged by
+  // node id, so switching milestones never wastes a completed generation.
   useEffect(() => {
-    if (!selectedNode || selectedLoaded || !canLazyLoad) {
-      setDetailLoading(false);
-      setDetailError(null);
-      return;
-    }
+    if (!selectedNodeId || selectedLoaded || !canLazyLoad) return;
+    const currentItem = itemRef.current;
+    const key = `node:${currentItem.id}:${selectedNodeId}:${contentLanguage}`;
 
-    const controller = new AbortController();
-    setDetailLoading(true);
-    setDetailError(null);
-
-    generateNodeDetail(item, selectedNode.id, item.language ?? language, controller.signal)
+    dedupeRequest(key, () => generateNodeDetail(currentItem, selectedNodeId, contentLanguage))
       .then((detail) => {
-        if (controller.signal.aborted) return;
-        updateItem(item.id, (current) => {
+        if (mergedNodeDetails.has(key)) return;
+        mergedNodeDetails.add(key);
+        updateItem(currentItem.id, (current) => {
           if (current.type !== 'roadmap') return current;
           return {
             ...current,
             nodes: current.nodes.map((node) =>
-              node.id !== selectedNode.id
+              node.id !== selectedNodeId
                 ? node
                 : {
                     ...node,
@@ -163,17 +171,9 @@ export function RoadmapView({ item }: { item: RoadmapItem }) {
         });
       })
       .catch((caught) => {
-        if (controller.signal.aborted) return;
-        setDetailError(describeLlmError(caught, language));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setDetailLoading(false);
+        setDetailError({ nodeId: selectedNodeId, message: describeLlmError(caught, language) });
       });
-
-    return () => controller.abort();
-    // Only re-run for a newly opened node or an explicit retry.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedNodeId, selectedLoaded, item.id, canLazyLoad, retryTick]);
+  }, [selectedNodeId, selectedLoaded, canLazyLoad, contentLanguage, retryTick, updateItem, language]);
 
   return (
     <>
@@ -240,7 +240,7 @@ export function RoadmapView({ item }: { item: RoadmapItem }) {
       </div>
 
       <div className="soft-card overflow-hidden rounded-3xl">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line-subtle)] px-5 py-3.5">
           <div className="flex items-center gap-2 text-xs text-slate-400">
             <Waypoints className="h-4 w-4 text-sky-300" strokeWidth={1.8} />
             {t('Click any milestone to see why it matters, a practice task and resources.')}
@@ -410,7 +410,7 @@ export function RoadmapView({ item }: { item: RoadmapItem }) {
       >
         {selectedNode ? (
           <>
-            <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-white/[0.06] bg-[var(--surface-drawer)] px-6 py-4 sm:px-8">
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-[var(--line-subtle)] bg-[var(--surface-drawer)] px-6 py-4 sm:px-8">
               <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-400">
                 <span className="rounded-full border border-sky-400/20 bg-sky-500/10 px-2.5 py-1 font-medium text-sky-200">
                   {t('Milestone {current} of {total}', {
@@ -427,7 +427,7 @@ export function RoadmapView({ item }: { item: RoadmapItem }) {
                 type="button"
                 onClick={() => setSelectedNodeId(null)}
                 aria-label={t('Close milestone')}
-                className="focus-ring grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/[0.07] bg-white/[0.03] text-slate-400 transition hover:bg-white/[0.07] hover:text-white"
+                className="focus-ring grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] text-slate-400 transition hover:bg-[var(--surface-hover)] hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -439,7 +439,8 @@ export function RoadmapView({ item }: { item: RoadmapItem }) {
                   className="text-[11px] font-semibold uppercase tracking-[0.2em]"
                   style={{ color: selectedAccent }}
                 >
-                  {t('Stage {number}', { number: selectedStageIndex + 1 })} · {selectedStage.title}
+                  {t('Stage {number}', { number: selectedStageIndex + 1 })}
+                  <span className="ml-1.5">{selectedStage.title}</span>
                 </p>
               ) : null}
               <h2 className="mt-2 font-display text-2xl font-bold leading-tight tracking-tight text-white sm:text-[28px]">
@@ -451,46 +452,30 @@ export function RoadmapView({ item }: { item: RoadmapItem }) {
 
               {!selectedLoaded && canLazyLoad ? (
                 detailLoading ? (
-                  <div
-                    className="mt-6 rounded-2xl border border-sky-400/20 bg-sky-500/[0.06] p-5 sm:p-6"
-                    role="status"
-                    aria-live="polite"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-sky-400/20 bg-sky-500/10 text-sky-200">
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      </span>
-                      <div>
-                        <p className="text-sm font-semibold text-white">
-                          {t('Writing this milestone...')}
-                        </p>
-                        <p className="mt-0.5 text-xs leading-5 text-slate-400">
-                          {t('The model is generating only this milestone\'s rationale, practice task and resources.')}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
-                      <div className="relative h-full w-full overflow-hidden">
-                        <div className="animate-progress-slide absolute inset-y-0 left-0 w-1/3 rounded-full bg-gradient-to-r from-sky-400 via-cyan-400 to-brand-400" />
-                      </div>
-                    </div>
-                    <div className="mt-5 space-y-2.5" aria-hidden="true">
-                      <div className="h-3 w-full animate-pulse rounded-full bg-white/[0.06]" />
-                      <div className="h-3 w-11/12 animate-pulse rounded-full bg-white/[0.05]" />
-                      <div className="h-3 w-4/5 animate-pulse rounded-full bg-white/[0.04]" />
-                    </div>
-                  </div>
-                ) : detailError ? (
+                  <GenerationProgress
+                    className="mt-6"
+                    title={t('Writing this milestone...')}
+                    description={t(
+                      "The model is generating only this milestone's rationale, practice task and resources.",
+                    )}
+                    tone="sky"
+                    steps={[
+                      t('Reading the milestone outline'),
+                      t('Writing rationale and practice'),
+                      t('Adding resources'),
+                    ]}
+                  />
+                ) : currentDetailError ? (
                   <div className="mt-6 rounded-2xl border border-amber-400/20 bg-amber-500/[0.06] p-5">
                     <div className="flex items-center gap-2 text-sm font-semibold text-amber-100">
                       <AlertTriangle className="h-4 w-4" strokeWidth={1.9} />
                       {t('Could not generate this milestone')}
                     </div>
-                    <p className="mt-2 text-sm leading-6 text-slate-300">{detailError}</p>
+                    <p className="mt-2 text-sm leading-6 text-slate-300">{currentDetailError}</p>
                     <button
                       type="button"
                       onClick={() => setRetryTick((value) => value + 1)}
-                      className="focus-ring mt-4 inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-4 text-sm font-medium text-slate-100 transition hover:bg-white/[0.08]"
+                      className="focus-ring mt-4 inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] px-4 text-sm font-medium text-slate-100 transition hover:bg-[var(--surface-hover)]"
                     >
                       <RefreshCw className="h-3.5 w-3.5" strokeWidth={2} />
                       {t('Try again')}
@@ -532,7 +517,7 @@ export function RoadmapView({ item }: { item: RoadmapItem }) {
                               href={resource.url}
                               target="_blank"
                               rel="noreferrer"
-                              className="focus-ring group flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] px-3.5 py-3 text-sm text-slate-300 transition hover:border-brand-400/30 hover:bg-white/[0.04] hover:text-white"
+                              className="focus-ring group flex items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-3.5 py-3 text-sm text-slate-300 transition hover:border-brand-400/30 hover:bg-[var(--surface-subtle)] hover:text-white"
                             >
                               <span>{resource.label}</span>
                               <ExternalLink
@@ -545,7 +530,7 @@ export function RoadmapView({ item }: { item: RoadmapItem }) {
                       </ul>
                     </div>
                   ) : (
-                    <div className="mt-7 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4 text-xs leading-5 text-slate-500">
+                    <div className="mt-7 rounded-2xl border border-[var(--line)] bg-[var(--surface-faint)] p-4 text-xs leading-5 text-slate-500">
                       <span className="font-medium text-slate-300">{t('Go deeper:')}</span>{' '}
                       {t('find the official documentation and one high-quality long-form resource for “{title}”, then keep the best link in your notes.', {
                         title: item.title,
@@ -580,7 +565,7 @@ export function RoadmapView({ item }: { item: RoadmapItem }) {
                       <button
                         type="button"
                         onClick={() => setSelectedNodeId(nextAfterSelected.id)}
-                        className="focus-ring inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-5 text-sm font-medium text-slate-200 transition hover:bg-white/[0.06]"
+                        className="focus-ring inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] px-5 text-sm font-medium text-slate-200 transition hover:bg-[var(--surface-hover)]"
                       >
                         {t('Next milestone')}
                         <ArrowRight className="h-4 w-4" strokeWidth={2} />

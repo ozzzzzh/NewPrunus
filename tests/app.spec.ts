@@ -1,5 +1,28 @@
 import { expect, test, type Page } from '@playwright/test';
 
+async function signUpTestUser(page: Page, name: string, email: string) {
+  await page.getByRole('button', { name: 'Get started' }).click();
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel(/^Password/).fill('supersecret');
+  await page.getByLabel('Confirm password', { exact: true }).fill('supersecret');
+  await page.locator('form').getByRole('button', { name: 'Create account', exact: true }).click();
+  await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
+}
+
+async function upgradeToBasicViaTestCheckout(page: Page) {
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('link', { name: 'Pricing' })
+    .click();
+  await page.getByRole('button', { name: 'Choose Basic' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Test payment' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Pay now (test)' }).click();
+  await expect(page).toHaveURL(/\/billing$/);
+  await expect(page.getByRole('heading', { name: 'Billing and usage' })).toBeVisible();
+}
+
 async function mockLlmStatus(page: Page, model = 'mock-tutor') {
   await page.route('**/api/llm/status', (route) =>
     route.fulfill({
@@ -19,7 +42,7 @@ test('validates an empty goal and fills a suggested topic', async ({ page }) => 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeVisible();
 
-  await page.getByRole('button', { name: /^Generate course$/ }).click();
+  await page.getByRole('button', { name: 'Generate learning plan' }).click();
   await expect(page.getByRole('alert')).toContainText('Tell us what you want to learn first.');
 
   const input = page.getByLabel('Learning goal');
@@ -57,6 +80,7 @@ test('keeps primary navigation and account actions visible in the header', async
   await expect(nav.getByRole('link', { name: 'Dashboard', exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Explore', exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Library', exact: true })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Shared paths', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Get started' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open menu' })).toHaveCount(0);
@@ -67,7 +91,8 @@ test('generates a course, tracks progress and keeps it after reload', async ({ p
   await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeVisible();
 
   await page.getByLabel('Learning goal').fill('PostgreSQL performance tuning');
-  await page.getByRole('button', { name: /^Generate course$/ }).click();
+  await page.getByRole('button', { name: 'Generate learning plan' }).click();
+  await page.getByRole('button', { name: 'Confirm and generate' }).click();
 
   await expect(page).toHaveURL(/\/learn\/course-/);
   await expect(
@@ -105,63 +130,6 @@ test('generates a course, tracks progress and keeps it after reload', async ({ p
   await expect(page.getByRole('heading', { name: 'Your library is waiting' })).toBeVisible();
 });
 
-test('builds a visual roadmap and completes a milestone', async ({ page }) => {
-  await page.goto('/');
-  await page.getByLabel('Learning goal').fill('Frontend Development');
-  await page.getByRole('tab', { name: 'Roadmap' }).click();
-  await expect(page.getByLabel('Learning goal')).toHaveAttribute(
-    'placeholder',
-    'e.g. Become a frontend developer',
-  );
-  await page.getByRole('button', { name: /^Generate roadmap$/ }).click();
-
-  await expect(page).toHaveURL(/\/learn\/roadmap-/);
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Frontend Development' }),
-  ).toBeVisible();
-  await expect(page.getByTestId('roadmap-canvas')).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Frontend Development roadmap' })).toBeVisible();
-
-  await page.getByRole('button', { name: /How the web works/ }).click();
-  const drawer = page.getByRole('dialog', { name: 'Milestone details' });
-  await expect(drawer).toBeVisible();
-  await expect(drawer.getByText('Why it matters')).toBeVisible();
-  await expect(drawer.getByText('Practice task')).toBeVisible();
-
-  await drawer.getByRole('button', { name: /Mark milestone complete/ }).click();
-  await expect(drawer.getByRole('button', { name: /Completed — click to undo/ })).toBeVisible();
-  await drawer.getByRole('button', { name: 'Close milestone' }).click();
-
-  await expect(page.getByText('1 of 12 milestones across 4 stages')).toBeVisible();
-
-  await page.goto('/library');
-  await expect(page.getByRole('heading', { name: 'Everything you\'re learning' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Frontend Development', exact: true })).toBeVisible();
-});
-
-test('generates a guide and marks a section as read', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('tab', { name: 'Guide' }).click();
-  await page.getByLabel('Learning goal').fill('What is GEO');
-  await page.getByRole('button', { name: /^Generate guide$/ }).click();
-
-  await expect(page).toHaveURL(/\/learn\/guide-/);
-  await expect(
-    page.getByRole('heading', {
-      level: 1,
-      name: 'Generative Engine Optimization (GEO)',
-    }),
-  ).toBeVisible();
-  await expect(page.getByText('0 of 7 sections marked as read')).toBeVisible();
-
-  const firstSection = page.locator('section[id$="-g0"]');
-  await expect(firstSection).toBeVisible();
-  await firstSection.getByRole('button', { name: /Mark section as read/ }).click();
-  await expect(page.getByText('1 of 7 sections marked as read')).toBeVisible();
-  await expect(
-    firstSection.getByRole('button', { name: /Read — click to undo/ }),
-  ).toBeVisible();
-});
 
 test('runs a quiz, stores the best score and shows explanations', async ({ page }) => {
   await page.goto('/');
@@ -203,7 +171,8 @@ test('runs a quiz, stores the best score and shows explanations', async ({ page 
 test('guest work moves into a new account and survives reload', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Learning goal').fill('Underwater basket weaving');
-  await page.getByRole('button', { name: /^Generate course$/ }).click();
+  await page.getByRole('button', { name: 'Generate learning plan' }).click();
+  await page.getByRole('button', { name: 'Confirm and generate' }).click();
   await expect(page).toHaveURL(/\/learn\/course-/);
   await expect(
     page.getByRole('heading', { level: 1, name: 'Underwater Basket Weaving' }),
@@ -243,10 +212,18 @@ test('demo workspace opens with seeded progress and signs out cleanly', async ({
   await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
   await page.getByRole('button', { name: /Explore the demo workspace/ }).click();
 
-  await expect(page.getByText('Active paths')).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'Pick up where you left off' }),
   ).toBeVisible();
+  // Calendar and statistics moved off the landing page to the dedicated Progress page.
+  await expect(page.getByText('Active paths')).toHaveCount(0);
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('link', { name: 'Progress', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/progress$/);
+  await expect(page.getByText('Active paths')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Weekly rhythm' })).toBeVisible();
 
   await expect(page.getByText('Alex Morgan', { exact: true }).first()).toBeVisible();
   await page
@@ -255,7 +232,7 @@ test('demo workspace opens with seeded progress and signs out cleanly', async ({
     .click();
   await expect(page).toHaveURL(/\/library$/);
   await expect(page.getByRole('heading', { name: 'Everything you\'re learning' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'System Design', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'React', exact: true })).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'PostgreSQL Performance Tuning', exact: true }),
   ).toBeVisible();
@@ -431,6 +408,20 @@ const LLM_LESSON_DETAIL = {
       },
     ],
     practice: 'Write three small functions that take ownership, borrow, and clone.',
+    practiceTask: {
+      title: 'Explain ownership with one example',
+      goal: 'Explain the single-owner rule and show one short Rust move example.',
+      steps: [
+        'State the ownership rule in your own words',
+        'Show a tiny Rust snippet where ownership moves',
+        'Explain what happens when the owner goes out of scope',
+      ],
+      example: 'let a = String::from("hi");\nlet b = a; // a can no longer be used',
+      successCriteria: [
+        'Names the single-owner rule',
+        'Shows one move example',
+      ],
+    },
     sources: [
       {
         title: 'The Rust Programming Language — Understanding Ownership',
@@ -540,16 +531,12 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
   });
 
   await page.goto('/');
-  await expect(page.getByText('LLM · mock-tutor')).toBeVisible();
+  await signUpTestUser(page, 'Outline Tester', 'outline@example.com');
+  await expect(page.getByText('LLM mock-tutor')).toBeVisible();
 
   await page.getByLabel('Learning goal').fill('Rust ownership');
-  await page.getByRole('button', { name: /^Generate course$/ }).click();
-  await expect(
-    page.getByRole('heading', { name: 'Who is this for, and what should it achieve?' }),
-  ).toBeVisible();
-  await page.getByLabel('Audience').selectOption({ label: 'Working professionals' });
-  await page.getByLabel('Target outcome').selectOption({ label: 'Build a project' });
-  await page.getByLabel('Time budget').selectOption({ label: '1–3 months' });
+  await page.getByRole('button', { name: 'Generate learning plan' }).click();
+  await expect(page.getByText('Review the learning contract')).toBeVisible();
   await page.getByRole('button', { name: 'Confirm and generate' }).click();
 
   await expect(page).toHaveURL(/\/learn\/course-llm-mock$/);
@@ -557,18 +544,16 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
     page.getByRole('heading', { level: 1, name: 'Rust Ownership, Clearly' }),
   ).toBeVisible();
   await expect(page.getByText(/Course generated with mock-tutor/)).toBeVisible();
-  expect(outlineRequests).toEqual([
-    {
-      topic: 'Rust ownership',
-      type: 'course',
-      language: 'en',
-      brief: {
-        audience: 'Working professionals',
-        goal: 'Build a project',
-        duration: '1–3 months',
-      },
-    },
-  ]);
+  expect(outlineRequests).toHaveLength(1);
+  expect(outlineRequests[0]).toMatchObject({
+    topic: 'Rust ownership',
+    type: 'course',
+    language: 'en',
+  });
+  expect(outlineRequests[0].contract).toMatchObject({
+    outcomeStatement: expect.any(String),
+    criteria: expect.any(Array),
+  });
 
   // The selected lesson is rendered in the main column right away, not hidden in a drawer.
   const article = page.getByRole('article');
@@ -604,11 +589,34 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
     article.getByRole('link', { name: /The Rust Programming Language/ }),
   ).toBeVisible();
 
+  const practice = article.locator('[data-source-kind="practice"]').first();
+  await practice.scrollIntoViewIfNeeded();
+  await expect(
+    practice.getByRole('heading', { name: 'Explain ownership with one example' }),
+  ).toBeVisible();
+  await expect(practice.getByText('Goal', { exact: true })).toBeVisible();
+  await expect(practice.getByText('Steps', { exact: true })).toBeVisible();
+  await expect(practice.getByText('Example', { exact: true })).toBeVisible();
+  await expect(practice.getByText('Success criteria', { exact: true })).toBeVisible();
+  await practice
+    .getByLabel('Your answer')
+    .fill(
+      'The single-owner rule says every value has exactly one owner. For example, let a = String::from("hi"); let b = a; this is a move example: ownership transfers from a to b and a can no longer be used. When b goes out of scope the value is dropped, so there is no double free and memory stays safe.',
+    );
+  await practice.getByRole('button', { name: 'Check my answer' }).click();
+  const practiceFeedback = practice.getByRole('status');
+  await expect(practiceFeedback).toContainText('Correct');
+  await expect(practiceFeedback).toContainText('Nice work — this meets the goal.');
+  await expect(practiceFeedback).toContainText(/\/ 100/);
+
   await article
     .locator('p')
     .filter({ hasText: 'Cloning is a deliberate cost.' })
     .first()
     .evaluate((node) => {
+      node.dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', button: 0 }),
+      );
       const range = document.createRange();
       range.selectNodeContents(node);
       const selection = window.getSelection();
@@ -616,10 +624,57 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
       selection?.addRange(range);
       document.dispatchEvent(new Event('selectionchange'));
     });
+  await page.waitForTimeout(80);
+  await expect(page.getByRole('button', { name: 'Highlight' })).toHaveCount(0);
+  await page.evaluate(() => {
+    window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse', button: 0 }));
+  });
+  await expect(page.getByRole('button', { name: 'Highlight' })).toBeVisible();
   await page.getByRole('button', { name: 'Highlight' }).click();
+  await page.getByRole('menuitemradio', { name: 'Blue highlight' }).click();
   await expect(article.locator('mark.reader-mark')).toContainText(
     'Cloning is a deliberate cost.',
   );
+  await expect(article.locator('mark.reader-mark')).toHaveAttribute('data-color', 'blue');
+
+  // Annotate a callout title: underlined text plus a hoverable superscript note badge.
+  const annotationTarget = article.getByText('Mental model', { exact: true });
+  await annotationTarget.scrollIntoViewIfNeeded();
+  await annotationTarget.evaluate((node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    document.dispatchEvent(new Event('selectionchange'));
+  });
+  await page.getByRole('button', { name: 'Annotate' }).click();
+  const annotationDialog = page.getByRole('dialog', { name: 'Annotation' });
+  await expect(annotationDialog).toBeVisible();
+  await annotationDialog.getByLabel('Annotation note').fill('Remember the single-owner key');
+  await annotationDialog.getByRole('button', { name: 'Save annotation' }).click();
+  await expect(annotationDialog).toHaveCount(0);
+  await expect(article.locator('.reader-annotation', { hasText: 'Mental model' })).toBeVisible();
+  const annotationBadge = article.locator('.reader-annotation-badge').first();
+  await expect(annotationBadge.locator('.reader-annotation-number')).toHaveText('1');
+  await annotationBadge.hover();
+  const noteBubble = page.locator('.annotation-bubble');
+  await expect(noteBubble).toBeVisible();
+  await expect(noteBubble).toContainText('Remember the single-owner key');
+  await noteBubble.hover();
+  const bubbleBox = await noteBubble.boundingBox();
+  if (bubbleBox) {
+    const bubbleX = bubbleBox.x + bubbleBox.width / 2;
+    const bubbleY = bubbleBox.y + bubbleBox.height / 2;
+    await page.mouse.move(bubbleX, bubbleY);
+    await page.mouse.down();
+    await page.mouse.move(bubbleX - 110, bubbleY + 40, { steps: 6 });
+    await expect(noteBubble).toHaveAttribute('data-armed', 'true');
+    await page.mouse.up();
+  }
+  await expect(article.locator('.reader-annotation-badge')).toHaveCount(0);
+  await expect(article.locator('.reader-annotation', { hasText: 'Mental model' })).toHaveCount(0);
+
   await article
     .locator('p')
     .filter({ hasText: 'Every value has one owner.' })
@@ -702,14 +757,45 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
     .dblclick();
   const editor = sourceCard.getByRole('textbox', { name: 'Edit node content' });
   await expect(editor).toBeVisible();
+  await expect(editor).toHaveCSS('cursor', 'text');
+  await expect(editor).toHaveClass(/nowheel/);
+  await expect(sourceCard.getByRole('treeitem')).toHaveCSS('cursor', 'text');
   await editor.fill('Every value has one owner. (edited)');
   await editor.press('Control+Enter');
   await expect(sourceCard).toContainText('Every value has one owner. (edited)');
   await sourceCard.getByRole('button', { name: 'Expand chain' }).click();
   await expect(page.getByRole('button', { name: 'Back to full tree' })).toBeVisible();
+  const branchLog = page.getByRole('log', { name: 'Branch conversation' });
+  await expect(branchLog).toBeVisible();
+  await expect(branchLog).toContainText('Every value has one owner. (edited)');
   await expect(flowNode('Explain this excerpt')).toHaveCount(0);
   await page.getByRole('button', { name: 'Back to full tree' }).click();
   await expect(flowNode('Explain this excerpt')).toHaveCount(1);
+
+  // Resize the source node by long-pressing its bottom-right corner handle.
+  const resizeHandle = sourceCard.getByRole('button', { name: 'Resize node' });
+  await expect(resizeHandle).toBeVisible();
+  const handleBox = await resizeHandle.boundingBox();
+  if (handleBox) {
+    const startX = handleBox.x + handleBox.width / 2;
+    const startY = handleBox.y + handleBox.height / 2;
+    await page.mouse.move(startX, startY);
+    await page.mouse.down();
+    await page.waitForTimeout(380);
+    await page.mouse.move(startX + 90, startY + 50, { steps: 4 });
+    await page.mouse.up();
+  }
+  await expect
+    .poll(() => sourceCard.evaluate((element) => parseFloat((element as HTMLElement).style.width)))
+    .toBeGreaterThan(340);
+
+  // Collapse others leaves the active node expanded and can be restored exactly.
+  await page.getByRole('button', { name: 'Collapse other nodes' }).click();
+  await expect(page.getByRole('button', { name: 'Restore collapsed nodes' })).toBeVisible();
+  await expect(page.getByRole('treeitem', { name: 'Expand node' }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Restore collapsed nodes' }).click();
+  await expect(page.getByRole('treeitem', { name: 'Expand node' })).toHaveCount(0);
+  await expect(sourceCard).toContainText('Every value has one owner. (edited)');
 
   const questionCard = flowNode('Explain this excerpt').first();
   await questionCard.getByRole('button', { name: 'More node actions' }).click();
@@ -795,6 +881,21 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
     ],
   });
 
+  // Answer all three questions, submit, and verify the result survives reopening the lesson.
+  await article
+    .getByRole('button', { name: /It is an explicit method call with a visible cost/ })
+    .click();
+  await article.getByRole('button', { name: 'Previous' }).click();
+  await article
+    .getByRole('button', { name: /At a boundary where independent ownership is genuinely needed/ })
+    .click();
+  await article.getByRole('button', { name: 'Previous' }).click();
+  await article.getByRole('button', { name: 'Next question' }).click();
+  await article.getByRole('button', { name: 'Next question' }).click();
+  await article.getByRole('button', { name: 'Check answers' }).click();
+  await expect(article.getByText('3 of 3 correct')).toBeVisible();
+  await expect(article.getByRole('button', { name: 'Redo exercises' }).first()).toBeVisible();
+
   await article.getByRole('button', { name: /Mark lesson complete/ }).click();
   await expect(
     article.getByRole('button', { name: /Completed — click to undo/ }),
@@ -836,6 +937,12 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
   await expect(page.locator('mark.reader-mark')).toContainText(
     'Cloning is a deliberate cost.',
   );
+  await expect(page.getByText('3 of 3 correct')).toBeVisible();
+  await expect(
+    page
+      .getByRole('button', { name: /It is an explicit method call with a visible cost/ })
+      .first(),
+  ).toHaveAttribute('aria-pressed', 'true');
   expect(detailRequests).toHaveLength(detailCountBeforeReload);
   expect(exerciseRequests).toHaveLength(exerciseCountBeforeReload);
 
@@ -868,7 +975,8 @@ test.describe('中文界面', () => {
     await expect(page.getByRole('button', { name: '切换语言' })).toBeVisible();
 
     await page.getByLabel('学习目标').fill('Rust 所有权');
-    await page.getByRole('button', { name: '生成课程' }).click();
+    await page.getByRole('button', { name: '生成学习方案' }).click();
+    await page.getByRole('button', { name: '确认并生成' }).click();
 
     await expect(page).toHaveURL(/\/learn\/course-/);
     await expect(page.getByRole('heading', { level: 1, name: 'Rust 所有权' })).toBeVisible();
@@ -888,7 +996,8 @@ test.describe('中文界面', () => {
   test('generates a technical ESP32 course with authored Chinese content', async ({ page }) => {
     await page.goto('/');
     await page.getByLabel('学习目标').fill('ESP32 固件开发');
-    await page.getByRole('button', { name: '生成课程' }).click();
+    await page.getByRole('button', { name: '生成学习方案' }).click();
+    await page.getByRole('button', { name: '确认并生成' }).click();
 
     await expect(page).toHaveURL(/\/learn\/course-/);
     await expect(page.getByRole('heading', { level: 1, name: 'ESP32 固件开发' })).toBeVisible();
@@ -931,10 +1040,11 @@ test('falls back to local generation when the external LLM request fails', async
   );
 
   await page.goto('/');
-  await expect(page.getByText('LLM · broken-model')).toBeVisible();
+  await signUpTestUser(page, 'Fallback Tester', 'fallback@example.com');
+  await expect(page.getByText('LLM broken-model')).toBeVisible();
 
   await page.getByLabel('Learning goal').fill('Rust ownership');
-  await page.getByRole('button', { name: /^Generate course$/ }).click();
+  await page.getByRole('button', { name: 'Generate learning plan' }).click();
   await page.getByRole('button', { name: 'Confirm and generate' }).click();
 
   await expect(page).toHaveURL(/\/learn\/course-/);
@@ -944,260 +1054,6 @@ test('falls back to local generation when the external LLM request fails', async
   ).toBeVisible();
 });
 
-test('loads roadmap milestone details on demand and caches them', async ({ page }) => {
-  const now = new Date().toISOString();
-  const id = 'roadmap-llm-mock';
-  const outline = {
-    id,
-    type: 'roadmap',
-    topic: 'Rust ownership',
-    title: 'Rust Ownership Roadmap',
-    description: 'A progressive roadmap for Rust ownership.',
-    level: 'Intermediate',
-    estimatedMinutes: 90,
-    tags: ['Rust'],
-    packId: 'llm',
-    category: 'Development',
-    language: 'en',
-    createdAt: now,
-    updatedAt: now,
-    lastAccessedAt: now,
-    stages: [
-      { id: `${id}-s0`, title: 'Ownership basics', summary: 'Who owns a value.' },
-      { id: `${id}-s1`, title: 'Borrowing', summary: 'How references work.' },
-    ],
-    nodes: [
-      {
-        id: `${id}-n0-0`,
-        stageId: `${id}-s0`,
-        title: 'Model the stack',
-        summary: 'Describe where a value lives.',
-        minutes: 40,
-        practice: '',
-        why: '',
-        resources: [],
-        detailLoaded: false,
-      },
-      {
-        id: `${id}-n0-1`,
-        stageId: `${id}-s0`,
-        title: 'Predict moves',
-        summary: 'Spot the line where ownership changes.',
-        minutes: 50,
-        practice: '',
-        why: '',
-        resources: [],
-        detailLoaded: false,
-      },
-      {
-        id: `${id}-n1-0`,
-        stageId: `${id}-s1`,
-        title: 'Choose references',
-        summary: 'Pick &T, &mut T or owned T.',
-        minutes: 40,
-        practice: '',
-        why: '',
-        resources: [],
-        detailLoaded: false,
-      },
-      {
-        id: `${id}-n1-1`,
-        stageId: `${id}-s1`,
-        title: 'Split borrows',
-        summary: 'Borrow separate fields at once.',
-        minutes: 40,
-        practice: '',
-        why: '',
-        resources: [],
-        detailLoaded: false,
-      },
-    ],
-    progress: { completedNodeIds: [] as string[] },
-  };
-  const detailRequests: Array<Record<string, unknown>> = [];
-  const nodeDetail = {
-    detail: {
-      why: 'Ownership is the rule behind every borrow-checker message.',
-      practice: 'Draw the stack for one Vec passed through three functions.',
-      resources: [{ label: 'The Rust Book', url: 'https://doc.rust-lang.org/book/' }],
-    },
-    engine: 'llm',
-    model: 'mock-tutor',
-  };
-
-  await mockLlmStatus(page);
-  await page.route('**/api/llm/outline', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ item: outline, engine: 'llm', model: 'mock-tutor' }),
-    }),
-  );
-  await page.route('**/api/llm/detail', async (route) => {
-    detailRequests.push(route.request().postDataJSON() as Record<string, unknown>);
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(nodeDetail),
-    });
-  });
-
-  await page.goto('/');
-  await page.getByRole('tab', { name: 'Roadmap' }).click();
-  await page.getByLabel('Learning goal').fill('Rust ownership');
-  await page.getByRole('button', { name: /^Generate roadmap$/ }).click();
-  await page.getByRole('button', { name: 'Confirm and generate' }).click();
-
-  await expect(page).toHaveURL(/\/learn\/roadmap-llm-mock$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Rust Ownership Roadmap' })).toBeVisible();
-  expect(detailRequests).toHaveLength(0);
-
-  await page.getByRole('button', { name: /Model the stack/ }).click();
-  const drawer = page.getByRole('dialog', { name: 'Milestone details' });
-  await expect(drawer).toBeVisible();
-  await expect(
-    drawer.getByText('Ownership is the rule behind every borrow-checker message.'),
-  ).toBeVisible();
-  await expect(drawer.getByText('The Rust Book')).toBeVisible();
-  expect(detailRequests).toHaveLength(1);
-  expect(detailRequests[0]).toMatchObject({
-    type: 'roadmap',
-    language: 'en',
-    target: { kind: 'node', nodeTitle: 'Model the stack', stageTitle: 'Ownership basics' },
-  });
-
-  await drawer.getByRole('button', { name: /Mark milestone complete/ }).click();
-  await drawer.getByRole('button', { name: 'Close milestone' }).click();
-  await expect(page.getByText('1 of 4 milestones across 2 stages')).toBeVisible();
-
-  // Cached after reload: opening the completed node again does not call the API.
-  await page.reload();
-  await page.getByRole('button', { name: /Model the stack/ }).click();
-  await expect(
-    page.getByRole('dialog', { name: 'Milestone details' }).getByText('Ownership is the rule behind every borrow-checker message.'),
-  ).toBeVisible();
-  expect(detailRequests).toHaveLength(1);
-});
-
-test('loads guide sections one by one when the reader opens them', async ({ page }) => {
-  const now = new Date().toISOString();
-  const id = 'guide-llm-mock';
-  const outline = {
-    id,
-    type: 'guide',
-    topic: 'Rust ownership',
-    title: 'Rust Ownership Guide',
-    description: 'A progressive guide to Rust ownership.',
-    level: 'Beginner',
-    estimatedMinutes: 14,
-    tags: ['Rust'],
-    packId: 'llm',
-    category: 'Development',
-    language: 'en',
-    createdAt: now,
-    updatedAt: now,
-    lastAccessedAt: now,
-    outcomes: ['Explain moves and borrows', 'Refactor without clones'],
-    sections: [
-      {
-        id: `${id}-g0`,
-        title: 'The big picture',
-        minutes: 4,
-        summary: 'An overview of ownership.',
-        paragraphs: [] as string[],
-        bullets: [] as string[],
-        detailLoaded: false,
-      },
-      {
-        id: `${id}-g1`,
-        title: 'Ownership rules',
-        minutes: 5,
-        summary: 'The core rules.',
-        paragraphs: [] as string[],
-        bullets: [] as string[],
-        detailLoaded: false,
-      },
-      {
-        id: `${id}-g2`,
-        title: 'Practice plan',
-        minutes: 5,
-        summary: 'A plan for practice.',
-        paragraphs: [] as string[],
-        bullets: [] as string[],
-        detailLoaded: false,
-      },
-    ],
-    progress: { readSectionIds: [] as string[] },
-  };
-  const detailRequests: Array<Record<string, unknown>> = [];
-  const sectionDetail = (index: number) => ({
-    detail: {
-      paragraphs: [
-        `Section ${index + 1} explains ownership in practice.`,
-        'Borrowing lets code use a value without taking ownership.',
-      ],
-      bullets: ['One owner at a time', 'Borrows end before mutation'],
-      callout: { tone: 'tip', title: 'Try it', body: 'Explain moves in one sentence.' },
-    },
-    engine: 'llm',
-    model: 'mock-tutor',
-  });
-
-  await mockLlmStatus(page);
-  await page.route('**/api/llm/outline', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ item: outline, engine: 'llm', model: 'mock-tutor' }),
-    }),
-  );
-  await page.route('**/api/llm/detail', async (route) => {
-    const body = route.request().postDataJSON() as {
-      target: { sectionIndex: number };
-    };
-    detailRequests.push(body as unknown as Record<string, unknown>);
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(sectionDetail(body.target.sectionIndex)),
-    });
-  });
-
-  await page.goto('/');
-  await page.getByRole('tab', { name: 'Guide' }).click();
-  await page.getByLabel('Learning goal').fill('Rust ownership');
-  await page.getByRole('button', { name: /^Generate guide$/ }).click();
-  await page.getByRole('button', { name: 'Confirm and generate' }).click();
-
-  await expect(page).toHaveURL(/\/learn\/guide-llm-mock$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Rust Ownership Guide' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Generate and read' })).toHaveCount(3);
-  expect(detailRequests).toHaveLength(0);
-
-  const firstSection = page.locator('section[id$="-g0"]');
-  await firstSection.getByRole('button', { name: 'Generate and read' }).click();
-  await expect(firstSection.getByText('Section 1 explains ownership in practice.')).toBeVisible();
-  await expect(firstSection.getByText('Try it')).toBeVisible();
-  expect(detailRequests).toHaveLength(1);
-  expect(detailRequests[0]).toMatchObject({
-    type: 'guide',
-    language: 'en',
-    target: { kind: 'guide-section', sectionIndex: 0, role: 'overview' },
-  });
-
-  await firstSection.getByRole('button', { name: 'Mark section as read' }).click();
-  await expect(page.getByText('1 of 3 sections marked as read')).toBeVisible();
-
-  // Opening another section from the table of contents generates only that section.
-  await page.locator('aside').getByRole('button', { name: /Ownership rules/ }).click();
-  const secondSection = page.locator('section[id$="-g1"]');
-  await expect(secondSection.getByText('Section 2 explains ownership in practice.')).toBeVisible();
-  expect(detailRequests).toHaveLength(2);
-  expect(detailRequests[1]).toMatchObject({
-    target: { kind: 'guide-section', sectionIndex: 1, role: 'stage' },
-  });
-  await expect(page.getByRole('button', { name: 'Generate and read' })).toHaveCount(1);
-});
 
 test('loads quiz questions one at a time as the learner advances', async ({ page }) => {
   const now = new Date().toISOString();
@@ -1315,4 +1171,184 @@ test('loads quiz questions one at a time as the learner advances', async ({ page
   await page.reload();
   await expect(page.getByText('Best score so far:')).toContainText('100%');
   expect(detailRequests).toHaveLength(3);
+});
+
+test('reviews a contract, attaches material, shares, reuses and collects feedback', async ({ page }) => {
+  await page.goto('/');
+  await signUpTestUser(page, 'Ada', 'ada-share@example.com');
+  await upgradeToBasicViaTestCheckout(page);
+  await page.goto('/');
+  await page.getByLabel('Learning goal').fill('Rust ownership');
+  await page.getByRole('button', { name: 'Generate learning plan' }).click();
+  await expect(page.getByText('Review the learning contract')).toBeVisible();
+  await page.getByRole('tab', { name: 'Standard' }).click();
+  const outcomeInput = page.getByLabel('You will be able to');
+  await outcomeInput.fill('Build and test a small Rust CLI');
+  await page.getByRole('button', { name: 'Paste text' }).click();
+  await page
+    .getByPlaceholder('Paste notes, a syllabus, or a job description…')
+    .fill('Rust ownership means every value has one owner and is dropped when that owner goes out of scope.');
+  await page.getByRole('button', { name: 'Add material' }).click();
+  await expect(page.getByText('Pasted notes')).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm and generate' }).click();
+
+  await expect(page).toHaveURL(/\/learn\/course-/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Rust Ownership' })).toBeVisible();
+  await expect(page.getByText('Learning contract')).toBeVisible();
+  await expect(page.getByText('Build and test a small Rust CLI').first()).toBeVisible();
+
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Share this path' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Share this path' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel('Author name (optional)').fill('Ada');
+  await dialog.getByRole('checkbox').check();
+  await dialog.getByRole('button', { name: 'Publish to shared library' }).click();
+  await expect(dialog.getByText('Published as version 1')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+
+  await page.goto('/community');
+  await expect(page).toHaveURL(/\/community$/);
+  await expect(page.getByRole('heading', { name: 'Learn from paths other people finished' })).toBeVisible();
+  const pathLink = page.getByRole('link', { name: /Rust Ownership/ }).first();
+  await expect(pathLink).toBeVisible();
+  await pathLink.click();
+  await expect(page).toHaveURL(/\/community\/path-/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Rust Ownership' })).toBeVisible();
+  await page.getByRole('button', { name: 'Reuse this path' }).click();
+
+  await expect(page).toHaveURL(/\/learn\/course-/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Rust Ownership' })).toBeVisible();
+  await expect(page.getByText(/Reused from Ada/)).toBeVisible();
+
+  await page.goto('/community');
+  await page.getByRole('link', { name: /Rust Ownership/ }).first().click();
+  await expect(page).toHaveURL(/\/community\/path-/);
+  await page.getByLabel('I reused this path').check();
+  await page.getByLabel('I completed the path').check();
+  await page.getByLabel('Your background (optional)').fill('beginner, 3 hours per week');
+  await page
+    .getByLabel('What worked or what should improve (optional)')
+    .fill('Clear milestones and useful acceptance criteria');
+  await page.getByRole('button', { name: 'Submit feedback' }).click();
+  await expect(page.getByText('Thanks — your feedback helps the next learner.')).toBeVisible();
+  await expect(page.getByText(/1 responses · 1 completed/)).toBeVisible();
+  await expect(page.getByText('Clear milestones and useful acceptance criteria')).toBeVisible();
+});
+
+test('upgrades a plan through test checkout and persists the account subscription', async ({ page }) => {
+  await page.goto('/');
+  await signUpTestUser(page, 'Billing Tester', 'billing@example.com');
+
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('link', { name: 'Pricing' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Plans for steady learning' })).toBeVisible();
+  await expect(page.getByText('Test payment mode is enabled. No real charges will be made.')).toBeVisible();
+  await page.getByRole('button', { name: 'Choose Basic' }).click();
+  const checkoutDialog = page.getByRole('dialog', { name: 'Test payment' });
+  await expect(checkoutDialog).toBeVisible();
+  await checkoutDialog.getByRole('button', { name: 'Pay now (test)' }).click();
+
+  await expect(page).toHaveURL(/\/billing$/);
+  await expect(page.getByRole('heading', { name: 'Billing and usage' })).toBeVisible();
+  await expect(page.getByText('Basic', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Current plan')).toBeVisible();
+  await expect(page.getByText('0 / 3,000,000')).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Billing and usage' })).toBeVisible();
+  await expect(page.getByText('Basic', { exact: true }).first()).toBeVisible();
+});
+
+test('guided tour, profile plan, progress page and legal footer work together', async ({ page }) => {
+  await page.goto('/');
+
+  // Landing page introduces the guided course and links legal documents from the footer.
+  await expect(page.getByRole('button', { name: 'Start the 5-minute tour' })).toBeVisible();
+  const footer = page.locator('footer');
+  await expect(footer.getByRole('link', { name: 'Privacy Policy' })).toBeVisible();
+  await expect(footer.getByRole('link', { name: 'Cookie Policy' })).toBeVisible();
+  await expect(footer.getByRole('link', { name: 'Terms of Service' })).toBeVisible();
+  await expect(page.getByText(/We use essential cookies and local storage/)).toBeVisible();
+  await page.getByRole('button', { name: 'Understood' }).click();
+  await expect(page.getByText(/We use essential cookies and local storage/)).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText(/We use essential cookies and local storage/)).toHaveCount(0);
+
+  // Starting the tour adds a real structured course with lessons, practice and exercises.
+  await page.getByRole('button', { name: 'Start the 5-minute tour' }).click();
+  await expect(page).toHaveURL(/\/learn\/course-onboarding-skilltrail/);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'The 5-minute Skilltrail tour' }),
+  ).toBeVisible();
+  await expect(page.getByText('Practice task', { exact: true })).toBeVisible();
+  await expect(page.getByText('Goal', { exact: true })).toBeVisible();
+
+  // Create an account from the tour; guest work (the onboarding course) moves with it.
+  await signUpTestUser(page, 'Guided Learner', 'guided-profile@example.com');
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('link', { name: 'Dashboard', exact: true })
+    .click();
+  await expect(page.getByRole('button', { name: 'Start the 5-minute tour' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Pick up where you left off' })).toBeVisible();
+  await expect(page.getByText('Active paths')).toHaveCount(0);
+
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('link', { name: 'Profile', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page.getByRole('heading', { name: 'Your learning space' })).toBeVisible();
+
+  // Edit nickname and avatar, then adjust the study intensity slider.
+  await page.getByLabel('Nickname').fill('Mia Chen');
+  await page.getByRole('button', { name: 'Avatar Fox' }).click();
+  await page.getByRole('button', { name: 'Save profile' }).click();
+  await expect(page.getByText('Mia Chen', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Today’s plan').first()).toBeVisible();
+  await expect(page.getByText('3 units · 15 min').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Previous month' })).toBeVisible();
+
+  const slider = page.getByRole('slider', { name: 'Daily study intensity' });
+  await expect(slider).toHaveValue('30');
+  await slider.focus();
+  for (let index = 0; index < 6; index += 1) await slider.press('ArrowRight');
+  await expect(slider).toHaveValue('60');
+  await expect(page.getByText('60 min/day')).toBeVisible();
+
+  // Profile, avatar and study plan survive a full reload via the account sync.
+  await page.waitForTimeout(700);
+  await page.reload();
+  await expect(page.getByLabel('Nickname')).toHaveValue('Mia Chen');
+  await expect(page.getByRole('button', { name: 'Avatar Fox' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByRole('slider', { name: 'Daily study intensity' })).toHaveValue('60');
+  await expect(page.getByText('60 min/day')).toBeVisible();
+
+  // Statistics and calendar live on Progress now.
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('link', { name: 'Progress', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/progress$/);
+  await expect(page.getByRole('heading', { name: 'Your progress & calendar' })).toBeVisible();
+  await expect(page.getByText('Active paths')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Weekly rhythm' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Recent activity' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Previous month' })).toBeVisible();
+
+  // Footer legal links open the policy pages.
+  await page.locator('footer').getByRole('link', { name: 'Cookie Policy' }).click();
+  await expect(page).toHaveURL(/\/cookies$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Cookie Policy' })).toBeVisible();
+  await expect(page.getByText(/support@myprunus\.com/).first()).toBeVisible();
+  await page.goto('/privacy');
+  await expect(page.getByRole('heading', { level: 1, name: 'Privacy Policy' })).toBeVisible();
+  await page.goto('/terms');
+  await expect(page.getByRole('heading', { level: 1, name: 'Terms of Service' })).toBeVisible();
 });

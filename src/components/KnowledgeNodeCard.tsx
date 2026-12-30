@@ -1,19 +1,22 @@
 import {
+  memo,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  type PointerEvent as ReactPointerEvent,
   type SyntheticEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   Bold,
   BookOpen,
   Bot,
   ChevronDown,
   ChevronRight,
+  ChevronsDownUp,
   Highlighter,
   Italic,
   Maximize2,
@@ -30,11 +33,17 @@ import {
 import {
   Handle,
   Position,
+  useReactFlow,
   type Node,
   type NodeProps,
 } from '@xyflow/react';
-import { useApp } from '../context/AppContext';
-import type { KnowledgeNodeMarker, KnowledgeNodeRole } from '../types';
+import { useAppPreferences } from '../context/AppContext';
+import { clampNodeSize } from '../lib/knowledgeLayout';
+import type {
+  KnowledgeNodeMarker,
+  KnowledgeNodeRole,
+  KnowledgeNodeSize,
+} from '../types';
 import { MarkdownLite } from './MarkdownLite';
 
 export interface KnowledgeNodeData extends Record<string, unknown> {
@@ -51,6 +60,8 @@ export interface KnowledgeNodeData extends Record<string, unknown> {
   onContent: (id: string, content: string) => void;
   onDelete: (id: string) => void;
   onEditingChange: (id: string, editing: boolean) => void;
+  onResize: (id: string, size: KnowledgeNodeSize) => void;
+  onCompact: (id: string, compact: boolean) => void;
 }
 
 export type KnowledgeFlowNode = Node<KnowledgeNodeData, 'knowledge'>;
@@ -118,20 +129,35 @@ function clearPendingActivation() {
   pendingActivationNode = null;
 }
 
-export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
-  const { t } = useApp();
-  const navigate = useNavigate();
+export const KnowledgeNodeCard = memo(function KnowledgeNodeCard({
+  data,
+}: NodeProps<KnowledgeFlowNode>) {
+  const { t } = useAppPreferences();
+  const { getZoom } = useReactFlow();
   const { node, courseId, active, hiddenChildCount } = data;
   const Icon = ROLE_ICON[node.role];
   const [editing, setEditing] = useState(false);
   const [markerOpen, setMarkerOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [selectionMenu, setSelectionMenu] = useState<{ left: number; top: number } | null>(null);
+  const [isResizing, setIsResizing] = useState(false);
+  const [liveSize, setLiveSize] = useState<KnowledgeNodeSize | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const editorRef = useRef<HTMLDivElement | null>(null);
   const lastClickRef = useRef(0);
   const skipBlurSaveRef = useRef(false);
   const editSignalRef = useRef<number | undefined>(undefined);
+  const dragStartRef = useRef<{
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    pointerId: number;
+  } | null>(null);
+  const armedRef = useRef(false);
+  const armTimerRef = useRef<number | null>(null);
+  const liveSizeRef = useRef<KnowledgeNodeSize | null>(null);
+  const RESIZE_ARM_MS = 300;
   const anchor = node.sourceAnchor;
   const sourceHref = useMemo(() => {
     if (!anchor) return '';
@@ -165,11 +191,12 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
     // Content is copied only when edit mode opens; user edits must not be reset by prop updates.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     return () => window.cancelAnimationFrame(frame);
-  }, [editing]);
+  }, [editing, node.compact]);
 
   const startEditing = () => {
     setMarkerOpen(false);
     setMoreOpen(false);
+    if (node.compact) data.onCompact(node.id, false);
     setEditing(true);
   };
 
@@ -299,18 +326,164 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
 
   const stop = (event: SyntheticEvent) => event.stopPropagation();
 
+  const clearArmTimer = () => {
+    if (armTimerRef.current !== null) {
+      window.clearTimeout(armTimerRef.current);
+      armTimerRef.current = null;
+    }
+  };
+
+  const resetResizeVisuals = () => {
+    document.body.style.userSelect = '';
+    document.body.style.cursor = '';
+    armedRef.current = false;
+    dragStartRef.current = null;
+    liveSizeRef.current = null;
+    setIsResizing(false);
+    setLiveSize(null);
+  };
+
+  const handleResizePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || editing || node.compact) return;
+    event.stopPropagation();
+    event.preventDefault();
+    const card = cardRef.current;
+    if (!card) return;
+    const handle = event.currentTarget;
+    try {
+      handle.setPointerCapture(event.pointerId);
+    } catch {
+      // Pointer capture is best-effort; drag still works while the pointer is over the handle.
+    }
+    dragStartRef.current = {
+      x: event.clientX,
+      y: event.clientY,
+      width: node.size?.width ?? card.offsetWidth,
+      height: node.size?.height ?? card.offsetHeight,
+      pointerId: event.pointerId,
+    };
+    armedRef.current = false;
+    clearArmTimer();
+    armTimerRef.current = window.setTimeout(() => {
+      armTimerRef.current = null;
+      const start = dragStartRef.current;
+      if (!start) return;
+      armedRef.current = true;
+      const initial = { width: start.width, height: start.height };
+      liveSizeRef.current = initial;
+      setLiveSize(initial);
+      setIsResizing(true);
+      document.body.style.userSelect = 'none';
+      document.body.style.cursor = 'nwse-resize';
+    }, RESIZE_ARM_MS);
+  };
+
+  const handleResizePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const start = dragStartRef.current;
+    if (!armedRef.current || !start) return;
+    event.stopPropagation();
+    const zoom = getZoom() || 1;
+    const next = clampNodeSize({
+      width: start.width + (event.clientX - start.x) / zoom,
+      height: start.height + (event.clientY - start.y) / zoom,
+    });
+    liveSizeRef.current = next;
+    setLiveSize(next);
+  };
+
+  const handleResizeEnd = () => {
+    clearArmTimer();
+    if (!armedRef.current) {
+      dragStartRef.current = null;
+      return;
+    }
+    const finalSize = liveSizeRef.current;
+    resetResizeVisuals();
+    if (finalSize) data.onResize(node.id, finalSize);
+  };
+
+  const handleResizeCancel = () => {
+    clearArmTimer();
+    if (!armedRef.current) {
+      dragStartRef.current = null;
+      return;
+    }
+    resetResizeVisuals();
+  };
+
+  useEffect(() => {
+    if (!isResizing) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') handleResizeCancel();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isResizing]);
+
+  useEffect(
+    () => () => {
+      if (armTimerRef.current !== null) window.clearTimeout(armTimerRef.current);
+      document.body.style.userSelect = '';
+      document.body.style.cursor = '';
+    },
+    [],
+  );
+
+  if (node.compact) {
+    return (
+      <div
+        ref={cardRef}
+        role="treeitem"
+        aria-selected={active}
+        aria-label={t('Expand node')}
+        title={`${t('Expand node')} · ${node.content.slice(0, 80)}`}
+        data-active={active ? 'true' : 'false'}
+        className={`relative flex h-full w-full cursor-pointer items-center justify-center rounded-full border bg-[var(--knowledge-card)] text-left shadow-[var(--elev-2)] transition hover:border-brand-300 hover:shadow-[var(--elev-3)] ${
+          active ? 'border-brand-400 ring-2 ring-brand-300/25' : 'border-[var(--node-border)]'
+        }`}
+        onClick={(event) => {
+          event.stopPropagation();
+          data.onActivate(node.id);
+          data.onCompact(node.id, false);
+        }}
+        onDoubleClick={stop}
+      >
+        <Handle type="target" position={Position.Top} className="!h-1.5 !w-1.5 !border-0 !bg-transparent" />
+        <Handle
+          type="source"
+          position={Position.Bottom}
+          className="!h-1.5 !w-1.5 !border-0 !bg-transparent"
+        />
+        <span className="text-xl leading-none" aria-hidden="true">
+          {node.marker ? MARKER_EMOJI[node.marker] : <Icon className="h-4 w-4 text-brand-200" strokeWidth={1.9} />}
+        </span>
+      </div>
+    );
+  }
+
+  const cardStyle =
+    isResizing && liveSize
+      ? { width: liveSize.width, height: liveSize.height }
+      : node.size
+        ? { width: node.size.width, height: node.size.height }
+        : undefined;
+
   return (
     <div
       ref={cardRef}
       role="treeitem"
       aria-selected={active}
       data-active={active ? 'true' : 'false'}
-      className={`group relative flex h-full w-full cursor-pointer flex-col overflow-visible rounded-2xl border bg-[var(--knowledge-card)] p-4 text-left transition-[background-color,border-color,box-shadow] duration-300 ${
+      style={cardStyle}
+      className={`group relative flex h-full w-full ${
+        isResizing ? 'cursor-nwse-resize select-none' : editing ? 'cursor-text' : 'cursor-pointer'
+      } flex-col overflow-visible rounded-2xl border bg-[var(--knowledge-card)] p-4 text-left transition-[background-color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
         editing
-          ? 'border-brand-500 ring-2 ring-brand-300/30 shadow-[0_6px_28px_-8px_rgb(0_0_0/0.2)]'
+          ? 'border-brand-500 ring-2 ring-brand-300/30 shadow-[var(--elev-2)]'
           : active
-            ? 'border-brand-400 opacity-100 shadow-[0_6px_28px_-8px_rgb(0_0_0/0.2)]'
-            : 'border-[var(--node-border)] opacity-90 shadow-sm hover:border-brand-300 hover:opacity-100 hover:shadow-[0_6px_24px_-10px_rgb(0_0_0/0.16)]'
+            ? 'border-brand-400 opacity-100 shadow-[var(--elev-2)]'
+            : 'border-[var(--node-border)] opacity-90 shadow-sm hover:border-brand-300 hover:opacity-100 hover:shadow-[var(--elev-2)]'
       }`}
       onClick={handleCardClick}
       onDoubleClick={handleDoubleClick}
@@ -339,7 +512,7 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
 
         {editing ? (
           <span
-            title={t('Esc cancels · Ctrl/Cmd+Enter saves')}
+            title={t('Esc cancels, Ctrl/Cmd+Enter saves')}
             className="inline-flex items-center gap-1.5 rounded-full border border-brand-400/25 bg-brand-500/10 px-2.5 py-1 text-[10px] font-medium text-brand-200"
           >
             <Pencil className="h-3 w-3" />
@@ -363,6 +536,15 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
               ) : (
                 <Tag className="h-4 w-4" />
               )}
+            </button>
+            <button
+              type="button"
+              title={t('Collapse node')}
+              aria-label={t('Collapse node')}
+              onClick={() => data.onCompact(node.id, true)}
+              className="focus-ring grid h-7 w-7 place-items-center rounded-md text-slate-500 transition hover:bg-brand-500/10 hover:text-brand-200"
+            >
+              <ChevronsDownUp className="h-4 w-4" />
             </button>
             <button
               type="button"
@@ -405,7 +587,7 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
 
       {markerOpen ? (
         <div
-          className="absolute right-3 top-10 z-30 flex items-center gap-0.5 rounded-xl border border-white/10 bg-[var(--surface-popover)] p-1.5 shadow-[0_14px_36px_-18px_rgb(0_0_0/0.5)]"
+          className="absolute right-3 top-10 z-30 flex items-center gap-0.5 rounded-xl border border-[var(--line)] bg-[var(--surface-popover)] p-1.5 shadow-[var(--elev-2)]"
           onClick={stop}
         >
           {MARKER_OPTIONS.map((option) => (
@@ -432,7 +614,7 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
                 data.onMarker(node.id, undefined);
                 setMarkerOpen(false);
               }}
-              className="grid h-8 w-7 place-items-center rounded-lg text-xs text-slate-500 transition hover:bg-white/5 hover:text-slate-200"
+              className="grid h-8 w-7 place-items-center rounded-lg text-xs text-slate-500 transition hover:bg-[var(--surface-subtle)] hover:text-slate-200"
             >
               ×
             </button>
@@ -443,7 +625,7 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
       {moreOpen && !editing ? (
         <div
           role="menu"
-          className="absolute right-3 top-10 z-30 w-40 rounded-xl border border-white/10 bg-[var(--surface-popover)] p-1.5 shadow-[0_14px_36px_-18px_rgb(0_0_0/0.5)]"
+          className="absolute right-3 top-10 z-30 w-40 rounded-xl border border-[var(--line)] bg-[var(--surface-popover)] p-1.5 shadow-[var(--elev-2)]"
           onClick={stop}
         >
           {node.childrenIds.length > 0 ? (
@@ -481,7 +663,10 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
         </div>
       ) : null}
 
-      <div className="custom-scroll min-h-0 flex-1 overflow-y-auto">
+      <div
+        className="custom-scroll nowheel nodrag nopan min-h-0 flex-1 overflow-y-auto"
+        onWheel={(event) => event.stopPropagation()}
+      >
         {editing ? (
           <div
             key="node-editor"
@@ -515,7 +700,7 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
               const text = event.clipboardData.getData('text/plain');
               if (text) document.execCommand('insertText', false, text);
             }}
-            className="nodrag nopan min-h-full whitespace-pre-wrap rounded-xl border border-brand-400/30 bg-[var(--surface-input)] p-2.5 text-[13px] leading-6 text-slate-200 outline-none ring-2 ring-brand-500/15"
+            className="nodrag nopan nowheel min-h-full cursor-text whitespace-pre-wrap rounded-xl border border-brand-400/30 bg-[var(--surface-input)] p-2.5 text-[13px] leading-6 text-slate-200 outline-none ring-2 ring-brand-500/15"
           />
         ) : (
           <div key="node-view" className="text-[13px] leading-6 text-slate-300">
@@ -530,7 +715,7 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
               role="toolbar"
               aria-label={t('Text formatting')}
               style={{ left: selectionMenu.left, top: selectionMenu.top }}
-              className="fixed z-[80] flex -translate-x-1/2 -translate-y-full items-center gap-0.5 rounded-lg border border-white/10 bg-[var(--surface-popover)] p-1 shadow-[0_14px_36px_-18px_rgb(0_0_0/0.5)]"
+              className="fixed z-[80] flex -translate-x-1/2 -translate-y-full items-center gap-0.5 rounded-lg border border-[var(--line)] bg-[var(--surface-popover)] p-1 shadow-[var(--elev-2)]"
             >
               <button
                 type="button"
@@ -538,7 +723,7 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
                 aria-label={t('Bold')}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => wrapSelection('**')}
-                className="focus-ring grid h-7 w-7 place-items-center rounded-md text-slate-400 transition hover:bg-brand-500/10 hover:text-slate-100"
+                className="focus-ring grid h-9 w-9 place-items-center rounded-md text-slate-400 transition hover:bg-brand-500/10 hover:text-slate-100"
               >
                 <Bold className="h-3.5 w-3.5" />
               </button>
@@ -548,7 +733,7 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
                 aria-label={t('Italic')}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => wrapSelection('*')}
-                className="focus-ring grid h-7 w-7 place-items-center rounded-md text-slate-400 transition hover:bg-brand-500/10 hover:text-slate-100"
+                className="focus-ring grid h-9 w-9 place-items-center rounded-md text-slate-400 transition hover:bg-brand-500/10 hover:text-slate-100"
               >
                 <Italic className="h-3.5 w-3.5" />
               </button>
@@ -558,7 +743,7 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
                 aria-label={t('Underline')}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => wrapSelection('++')}
-                className="focus-ring grid h-7 w-7 place-items-center rounded-md text-slate-400 transition hover:bg-brand-500/10 hover:text-slate-100"
+                className="focus-ring grid h-9 w-9 place-items-center rounded-md text-slate-400 transition hover:bg-brand-500/10 hover:text-slate-100"
               >
                 <Underline className="h-3.5 w-3.5" />
               </button>
@@ -568,7 +753,7 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
                 aria-label={t('Highlight text')}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => wrapSelection('==')}
-                className="focus-ring grid h-7 w-7 place-items-center rounded-md text-slate-400 transition hover:bg-brand-500/10 hover:text-slate-100"
+                className="focus-ring grid h-9 w-9 place-items-center rounded-md text-slate-400 transition hover:bg-brand-500/10 hover:text-slate-100"
               >
                 <Highlighter className="h-3.5 w-3.5" />
               </button>
@@ -576,6 +761,28 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
             document.body,
           )
         : null}
+
+      {!editing ? (
+        <div
+          role="button"
+          tabIndex={-1}
+          aria-label={t('Resize node')}
+          title={t('Hold and drag to resize')}
+          onPointerDown={handleResizePointerDown}
+          onPointerMove={handleResizePointerMove}
+          onPointerUp={handleResizeEnd}
+          onPointerCancel={handleResizeCancel}
+          onLostPointerCapture={handleResizeCancel}
+          onClick={stop}
+          onDoubleClick={stop}
+          onContextMenu={stop}
+          className={`nodrag nopan touch-none absolute bottom-0 right-0 z-20 flex h-5 w-5 cursor-nwse-resize items-end justify-end rounded-br-2xl transition-opacity focus-visible:opacity-100 ${
+            isResizing ? 'opacity-100' : 'opacity-50 group-hover:opacity-100'
+          }`}
+        >
+          <span className="pointer-events-none block h-2.5 w-2.5 border-b-2 border-r-2 border-slate-500/60" />
+        </div>
+      ) : null}
 
       {anchor ? (
         <Link
@@ -590,13 +797,13 @@ export function KnowledgeNodeCard({ data }: NodeProps<KnowledgeFlowNode>) {
           <Quote className="h-3 w-3 shrink-0" />
           <span className="truncate">
             {anchor.lessonTitle ?? anchor.lessonId}
-            {anchor.sectionIndex !== undefined ? ` · §${anchor.sectionIndex + 1}` : ''}
-            {anchor.blockKind ? ` · ${t(BLOCK_LABEL[anchor.blockKind] ?? anchor.blockKind)}` : ''}
+            {anchor.sectionIndex !== undefined ? `, §${anchor.sectionIndex + 1}` : ''}
+            {anchor.blockKind ? `, ${t(BLOCK_LABEL[anchor.blockKind] ?? anchor.blockKind)}` : ''}
           </span>
         </Link>
       ) : null}
     </div>
   );
-}
+});
 
 export default KnowledgeNodeCard;

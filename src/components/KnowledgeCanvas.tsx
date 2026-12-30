@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Bot,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Loader2,
   Map as MapIcon,
-  Maximize2,
   Plus,
   Send,
 } from 'lucide-react';
@@ -16,19 +17,22 @@ import {
   type Edge,
   type ReactFlowInstance,
 } from '@xyflow/react';
-import dagre from 'dagre';
+import '@xyflow/react/dist/style.css';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { KnowledgeChainView } from '../components/KnowledgeChainView';
 import {
   KnowledgeNodeCard,
   type KnowledgeFlowNode,
 } from '../components/KnowledgeNodeCard';
-import { useApp } from '../context/AppContext';
+import { useAppActions, useAppPreferences } from '../context/AppContext';
 import {
   askLlmTutor,
-  fetchLlmStatus,
+  describeLlmError,
+  refreshLlmStatus,
   type LlmStatus,
   type TutorMessage,
 } from '../engine/llm';
+import { buildKnowledgeFlow, clampNodeSize } from '../lib/knowledgeLayout';
 import {
   addKnowledgeNode,
   createKnowledgeNode,
@@ -48,107 +52,12 @@ import type {
   CourseItem,
   CourseLesson,
   CourseModule,
-  KnowledgeNode,
   KnowledgeNodeMarker,
+  KnowledgeNodeSize,
   KnowledgeTree,
 } from '../types';
 
-const NODE_WIDTH = 320;
-
 const nodeTypes = { knowledge: KnowledgeNodeCard };
-
-function estimateNodeHeight(node: KnowledgeNode) {
-  const lines = Math.max(1, Math.ceil(node.content.length / 42));
-  const extra = node.sourceAnchor ? 32 : 0;
-  return Math.min(370, 126 + Math.min(9, lines) * 18 + extra);
-}
-
-function buildFlow(
-  tree: KnowledgeTree,
-  courseId: string,
-  activePathIds: Set<string>,
-  handlers: {
-    onActivate: (id: string) => void;
-    onFocusChain: (id: string) => void;
-    onToggleCollapse: (id: string) => void;
-    onMarker: (id: string, marker: KnowledgeNodeMarker | undefined) => void;
-    onContent: (id: string, content: string) => void;
-    onDelete: (id: string) => void;
-    onEditingChange: (id: string, editing: boolean) => void;
-  },
-  focusPath: KnowledgeNode[] | null = null,
-  editRequest: { nodeId: string; nonce: number } | null = null,
-): { nodes: KnowledgeFlowNode[]; edges: Edge[] } {
-  const visible = focusPath
-    ? new Set(focusPath.map((node) => node.id))
-    : getVisibleKnowledgeIds(tree);
-  const visibleNodes = focusPath ?? Object.values(tree.nodes).filter((node) => visible.has(node.id));
-  const heights = new Map(visibleNodes.map((node) => [node.id, estimateNodeHeight(node)]));
-  const graph = new dagre.graphlib.Graph();
-  graph.setDefaultEdgeLabel(() => ({}));
-  graph.setGraph({ rankdir: 'TB', nodesep: 46, ranksep: 76, marginx: 24, marginy: 24 });
-  visibleNodes.forEach((node) => {
-    graph.setNode(node.id, { width: NODE_WIDTH, height: heights.get(node.id) ?? 180 });
-  });
-  visibleNodes.forEach((node) => {
-    if (node.parentId && visible.has(node.parentId)) graph.setEdge(node.parentId, node.id);
-  });
-  try {
-    dagre.layout(graph);
-  } catch {
-    // Fall back to deterministic positions if dagre fails.
-  }
-
-  const nodes: KnowledgeFlowNode[] = visibleNodes.map((node, index) => {
-    const laid = graph.node(node.id) as { x?: number; y?: number } | undefined;
-    const height = heights.get(node.id) ?? 180;
-    const fallbackColumns = Math.max(1, Math.ceil(Math.sqrt(visibleNodes.length)));
-    const x = Number.isFinite(laid?.x)
-      ? (laid!.x as number) - NODE_WIDTH / 2
-      : (index % fallbackColumns) * (NODE_WIDTH + 46);
-    const y = Number.isFinite(laid?.y)
-      ? (laid!.y as number) - height / 2
-      : Math.floor(index / fallbackColumns) * (height + 76);
-    return {
-      id: node.id,
-      type: 'knowledge',
-      position: { x, y },
-      style: { width: NODE_WIDTH, height },
-      data: {
-        node,
-        courseId,
-        active: node.id === tree.activeNodeId,
-        hiddenChildCount:
-          node.collapsed && node.childrenIds.length > 0
-            ? getKnowledgeDescendantIds(tree, node.id).length
-            : 0,
-        editSignal: editRequest?.nodeId === node.id ? editRequest.nonce : undefined,
-        ...handlers,
-      },
-      draggable: false,
-      connectable: false,
-    };
-  });
-
-  const edges: Edge[] = [];
-  visibleNodes.forEach((node) => {
-    if (!node.parentId || !visible.has(node.parentId)) return;
-    const active = activePathIds.has(node.id) && activePathIds.has(node.parentId);
-    edges.push({
-      id: `${node.parentId}->${node.id}`,
-      source: node.parentId,
-      target: node.id,
-      type: 'smoothstep',
-      animated: false,
-      style: {
-        stroke: active ? 'var(--color-brand-400)' : 'var(--color-line)',
-        strokeWidth: active ? 1.8 : 1.2,
-      },
-    });
-  });
-
-  return { nodes, edges };
-}
 
 function findLessonForTree(
   course: CourseItem,
@@ -187,7 +96,7 @@ function branchMessages(tree: KnowledgeTree, nodeId: string): TutorMessage[] {
     });
 }
 
-export function KnowledgeCanvas({
+export const KnowledgeCanvas = memo(function KnowledgeCanvas({
   course,
   pendingAsk,
   readerLessonId,
@@ -199,17 +108,22 @@ export function KnowledgeCanvas({
   readerLessonId?: string;
   className?: string;
 }) {
-  const { updateItem, language, t, notify } = useApp();
+  const { updateItem, notify } = useAppActions();
+  const { language, t } = useAppPreferences();
   const tree = course.knowledgeTree;
   const [status, setStatus] = useState<LlmStatus | null>(null);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState('');
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [focusNodeId, setFocusNodeId] = useState<string | null>(null);
   const [editRequest, setEditRequest] = useState<{ nodeId: string; nonce: number } | null>(null);
   const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
   const [showMinimap, setShowMinimap] = useState(false);
+  const [collapseMemory, setCollapseMemory] = useState<{ courseId: string; ids: string[] } | null>(
+    null,
+  );
   const requestRef = useRef<AbortController | null>(null);
   const pendingAskKeyRef = useRef<string | null>(null);
   const flowRef = useRef<ReactFlowInstance<KnowledgeFlowNode, Edge> | null>(null);
@@ -217,14 +131,28 @@ export function KnowledgeCanvas({
   const unavailable = status !== null && !status.configured;
 
   useEffect(() => {
-    const controller = new AbortController();
-    fetchLlmStatus(controller.signal)
+    // Shares the in-flight status probe with GeneratorCard instead of issuing
+    // a separate request on every mount.
+    refreshLlmStatus()
       .then(setStatus)
       .catch(() => setStatus({ configured: false, engine: 'local', model: null, provider: null }));
-    return () => controller.abort();
   }, []);
 
   useEffect(() => () => requestRef.current?.abort(), []);
+
+  // Show how long the tutor has been thinking on long-running responses.
+  useEffect(() => {
+    if (!loading) {
+      setElapsed(0);
+      return;
+    }
+    const startedAt = Date.now();
+    setElapsed(0);
+    const timer = window.setInterval(() => {
+      setElapsed(Math.floor((Date.now() - startedAt) / 1000));
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [loading]);
 
   useEffect(() => {
     const input = inputRef.current;
@@ -243,15 +171,19 @@ export function KnowledgeCanvas({
   }, [course, updateItem]);
 
   const updateTree = useCallback(
-    (updater: (current: KnowledgeTree) => KnowledgeTree) => {
+    (updater: (current: KnowledgeTree) => KnowledgeTree, recordHistory = false) => {
       if (!course) return;
-      updateItem(course.id, (current) => {
-        if (current.type !== 'course') return current;
-        return {
-          ...current,
-          knowledgeTree: updater(current.knowledgeTree ?? createKnowledgeTree(current.title)),
-        };
-      });
+      updateItem(
+        course.id,
+        (current) => {
+          if (current.type !== 'course') return current;
+          return {
+            ...current,
+            knowledgeTree: updater(current.knowledgeTree ?? createKnowledgeTree(current.title)),
+          };
+        },
+        { recordHistory },
+      );
     },
     [course, updateItem],
   );
@@ -285,8 +217,11 @@ export function KnowledgeCanvas({
       parentId,
     });
     const { tree: nextTree, node } = addKnowledgeNode(tree, parentId, note);
-    updateItem(course.id, (current) =>
-      current.type === 'course' ? { ...current, knowledgeTree: nextTree } : current,
+    updateItem(
+      course.id,
+      (current) =>
+        current.type === 'course' ? { ...current, knowledgeTree: nextTree } : current,
+      { recordHistory: true },
     );
     setEditRequest((current) => ({ nodeId: node.id, nonce: (current?.nonce ?? 0) + 1 }));
     setFocusNodeId((current) => (current ? node.id : current));
@@ -300,14 +235,100 @@ export function KnowledgeCanvas({
   );
   const handleMarker = useCallback(
     (nodeId: string, marker: KnowledgeNodeMarker | undefined) =>
-      updateTree((current) => setKnowledgeMarker(current, nodeId, marker)),
+      updateTree((current) => setKnowledgeMarker(current, nodeId, marker), true),
     [updateTree],
   );
   const handleContent = useCallback(
-    (nodeId: string, content: string) => updateTree((current) => updateKnowledgeNode(current, nodeId, { content })),
+    (nodeId: string, content: string) =>
+      updateTree((current) => updateKnowledgeNode(current, nodeId, { content }), true),
     [updateTree],
   );
   const handleDelete = useCallback((nodeId: string) => setPendingDelete(nodeId), []);
+  const handleResizeNode = useCallback(
+    (nodeId: string, size: KnowledgeNodeSize) => {
+      const clamped = clampNodeSize(size);
+      updateTree((current) => {
+        const node = current.nodes[nodeId];
+        if (!node || node.compact) return current;
+        return {
+          ...current,
+          nodes: { ...current.nodes, [nodeId]: { ...node, size: clamped } },
+        };
+      }, true);
+    },
+    [updateTree],
+  );
+  const handleCompact = useCallback(
+    (nodeId: string, compact: boolean) => {
+      updateTree((current) => {
+        const node = current.nodes[nodeId];
+        if (!node || Boolean(node.compact) === compact) return current;
+        if (compact && editingNodeId === nodeId) return current;
+        const nextNode = { ...node };
+        if (compact) nextNode.compact = true;
+        else delete nextNode.compact;
+        return { ...current, nodes: { ...current.nodes, [nodeId]: nextNode } };
+      }, true);
+    },
+    [editingNodeId, updateTree],
+  );
+  const canRestoreCollapse = Boolean(
+    collapseMemory && collapseMemory.courseId === course.id && collapseMemory.ids.length > 0,
+  );
+  const handleToggleCollapseOthers = useCallback(() => {
+    if (!tree) return;
+    if (collapseMemory && collapseMemory.courseId === course.id && collapseMemory.ids.length > 0) {
+      const restoreIds = new Set(collapseMemory.ids);
+      updateTree((current) => {
+        let changed = false;
+        const nodes = { ...current.nodes };
+        for (const id of restoreIds) {
+          const node = nodes[id];
+          if (node?.compact) {
+            const copy = { ...node };
+            delete copy.compact;
+            nodes[id] = copy;
+            changed = true;
+          }
+        }
+        return changed ? { ...current, nodes } : current;
+      }, true);
+      setCollapseMemory(null);
+      return;
+    }
+
+    const targetId = tree.activeNodeId;
+    const visibleIds = getVisibleKnowledgeIds(tree);
+    const toCollapse: string[] = [];
+    for (const id of visibleIds) {
+      const node = tree.nodes[id];
+      if (!node || id === targetId || id === editingNodeId || node.compact) continue;
+      toCollapse.push(id);
+    }
+    const targetCompact = Boolean(tree.nodes[targetId]?.compact);
+    if (toCollapse.length === 0 && !targetCompact) return;
+
+    updateTree((current) => {
+      let changed = false;
+      const nodes = { ...current.nodes };
+      for (const id of toCollapse) {
+        const node = nodes[id];
+        if (node && !node.compact) {
+          nodes[id] = { ...node, compact: true };
+          changed = true;
+        }
+      }
+      const targetNode = nodes[targetId];
+      if (targetNode?.compact) {
+        const copy = { ...targetNode };
+        delete copy.compact;
+        nodes[targetId] = copy;
+        changed = true;
+      }
+      return changed ? { ...current, nodes } : current;
+    }, true);
+    setCollapseMemory(toCollapse.length > 0 ? { courseId: course.id, ids: toCollapse } : null);
+  }, [collapseMemory, course.id, editingNodeId, tree, updateTree]);
 
   const askForNode = useCallback(
     async (nodeId: string, treeSnapshot: KnowledgeTree) => {
@@ -332,17 +353,21 @@ export function KnowledgeCanvas({
           controller.signal,
         );
         const answer = createKnowledgeNode({ role: 'answer', content: result.reply, parentId: nodeId });
-        updateItem(course.id, (current) => {
-          if (current.type !== 'course') return current;
-          const latest = current.knowledgeTree ?? treeSnapshot;
-          if (!latest.nodes[nodeId]) return current;
-          const { tree: nextTree } = addKnowledgeNode(latest, nodeId, answer);
-          return { ...current, knowledgeTree: nextTree };
-        });
+        updateItem(
+          course.id,
+          (current) => {
+            if (current.type !== 'course') return current;
+            const latest = current.knowledgeTree ?? treeSnapshot;
+            if (!latest.nodes[nodeId]) return current;
+            const { tree: nextTree } = addKnowledgeNode(latest, nodeId, answer);
+            return { ...current, knowledgeTree: nextTree };
+          },
+          { recordHistory: true },
+        );
         setFocusNodeId((current) => (current ? answer.id : current));
       } catch (cause) {
         if (controller.signal.aborted) return;
-        setError(cause instanceof Error ? cause.message : t('Could not get an answer from the AI.'));
+        setError(describeLlmError(cause, language));
       } finally {
         if (requestRef.current === controller) {
           requestRef.current = null;
@@ -381,25 +406,14 @@ export function KnowledgeCanvas({
         : null,
     [focusNodeId, tree],
   );
-  const focusPathLabel = useMemo(() => {
-    if (!focusPath || !course) return '';
-    return focusPath
-      .map((node) => {
-        const label = node.role === 'root' ? course.title : node.content;
-        const compact = label.replace(/\s+/g, ' ').trim();
-        return compact.length > 24 ? `${compact.slice(0, 24)}…` : compact;
-      })
-      .join(' → ');
-  }, [course, focusPath]);
-  const nodeCount = tree ? Object.keys(tree.nodes).length : 0;
   const flow = useMemo(
     () =>
       tree && course
-        ? buildFlow(
+        ? buildKnowledgeFlow({
             tree,
-            course.id,
+            courseId: course.id,
             activePathIds,
-            {
+            handlers: {
               onActivate: handleActivate,
               onFocusChain: handleFocusChain,
               onToggleCollapse: handleToggleCollapse,
@@ -407,22 +421,25 @@ export function KnowledgeCanvas({
               onContent: handleContent,
               onDelete: handleDelete,
               onEditingChange: handleEditingChange,
+              onResize: handleResizeNode,
+              onCompact: handleCompact,
             },
-            focusPath,
+            focusPath: null,
             editRequest,
-          )
+          })
         : { nodes: [] as KnowledgeFlowNode[], edges: [] as Edge[] },
     [
       activePathIds,
       course,
       editRequest,
-      focusPath,
       handleActivate,
+      handleCompact,
       handleContent,
       handleDelete,
       handleEditingChange,
       handleFocusChain,
       handleMarker,
+      handleResizeNode,
       handleToggleCollapse,
       tree,
     ],
@@ -437,12 +454,6 @@ export function KnowledgeCanvas({
     return () => window.cancelAnimationFrame(frame);
   }, [flow.nodes.length]);
 
-  const activeNode = tree?.nodes[tree.activeNodeId];
-  const activeLabel = activeNode
-    ? activeNode.role === 'root'
-      ? course?.title ?? ''
-      : activeNode.content
-    : course?.title ?? '';
   const pendingNode = pendingDelete && tree ? tree.nodes[pendingDelete] : null;
   const pendingDeleteCount = pendingDelete && tree
     ? 1 + getKnowledgeDescendantIds(tree, pendingDelete).length
@@ -458,8 +469,11 @@ export function KnowledgeCanvas({
       parentId: baseTree.activeNodeId,
     });
     const { tree: nextTree, node } = addKnowledgeNode(baseTree, baseTree.activeNodeId, question);
-    updateItem(course.id, (current) =>
-      current.type === 'course' ? { ...current, knowledgeTree: nextTree } : current,
+    updateItem(
+      course.id,
+      (current) =>
+        current.type === 'course' ? { ...current, knowledgeTree: nextTree } : current,
+      { recordHistory: true },
     );
     setInput('');
     if (focusNodeId) setFocusNodeId(node.id);
@@ -468,114 +482,103 @@ export function KnowledgeCanvas({
 
   return (
     <div
-      className={`relative flex h-full min-h-[480px] flex-col overflow-hidden rounded-2xl border border-[var(--knowledge-border)] bg-[var(--knowledge-canvas-bg)] ${className}`}
+      className={`knowledge-canvas-flush relative flex h-full min-h-[480px] flex-col overflow-hidden rounded-2xl border border-[var(--knowledge-border)] bg-[var(--knowledge-canvas-bg)] ${className}`}
     >
-      <div className="flex shrink-0 items-center gap-2 border-b border-[var(--knowledge-border)] bg-[var(--surface-popover)] px-3 py-2 text-[11px] text-slate-500">
-        <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-slate-400">
-          <Maximize2 className="h-3.5 w-3.5" />
-          {t('Knowledge tree')}
-          <span className="rounded-full border border-[var(--knowledge-border)] px-1.5 py-0.5 text-[10px] font-normal text-slate-500">
-            {nodeCount}
-          </span>
-        </span>
-        {focusPath ? (
-          <span className="min-w-0 flex-1 truncate text-slate-500" title={focusPathLabel}>
-            {focusPathLabel}
-          </span>
-        ) : (
-          <span className="min-w-0 flex-1" />
-        )}
-        <div className="ml-auto flex shrink-0 items-center gap-0.5">
-          {focusPath ? (
-            <button
-              type="button"
-              onClick={() => setFocusNodeId(null)}
-              className="focus-ring inline-flex items-center gap-1 rounded-md px-2 py-1 text-slate-400 transition hover:bg-white/5 hover:text-slate-100"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              {t('Back to full tree')}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => tree && setFocusNodeId(tree.activeNodeId)}
-              aria-label={t('Focused chain')}
-              title={t('Focused chain')}
-              className="focus-ring inline-flex items-center gap-1 rounded-md px-2 py-1 text-slate-400 transition hover:bg-white/5 hover:text-slate-100"
-            >
-              <Maximize2 className="h-3.5 w-3.5" />
-              {t('Focused chain')}
-            </button>
-          )}
+      {focusPath ? (
+        <div className="flex shrink-0 items-center gap-2 border-b border-[var(--knowledge-border)] bg-[var(--surface-popover)] px-3 py-1.5 text-[11px] text-slate-500">
           <button
             type="button"
-            onClick={() => setShowMinimap((visible) => !visible)}
-            aria-label={t('Minimap')}
-            aria-pressed={showMinimap}
-            title={t('Minimap')}
-            className={cn(
-              'focus-ring grid h-7 w-7 place-items-center rounded-md transition',
-              showMinimap
-                ? 'bg-brand-500/15 text-brand-200'
-                : 'text-slate-500 hover:bg-white/5 hover:text-slate-200',
-            )}
+            onClick={() => setFocusNodeId(null)}
+            className="focus-ring inline-flex items-center gap-1 rounded-md px-2 py-1 text-slate-400 transition hover:bg-[var(--surface-subtle)] hover:text-slate-100"
           >
-            <MapIcon className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-3.5 w-3.5" />
+            {t('Back to full tree')}
           </button>
         </div>
-      </div>
+      ) : null}
 
       <div className="relative min-h-0 flex-1">
-        <ReactFlow
-          nodes={flow.nodes}
-          edges={flow.edges}
-          nodeTypes={nodeTypes}
-          fitView
-          fitViewOptions={{ padding: 0.18, maxZoom: 1 }}
-          zoomOnDoubleClick={false}
-          zoomOnScroll={!editingNodeId}
-          zoomOnPinch={!editingNodeId}
-          panOnDrag={!editingNodeId}
-          onInit={(instance) => {
-            flowRef.current = instance;
-          }}
-          minZoom={0.2}
-          maxZoom={1.8}
-          proOptions={{ hideAttribution: true }}
-          nodesDraggable={false}
-          nodesConnectable={false}
-          nodesFocusable
-          edgesFocusable={false}
-        >
-          <Background color="var(--knowledge-grid)" gap={26} size={1} />
-          <Controls showInteractive={false} />
-          {showMinimap ? (
-            <MiniMap
-              position="top-right"
-              pannable={!editingNodeId}
-              zoomable={!editingNodeId}
-              style={{ width: 140, height: 96 }}
-              nodeColor={() => 'var(--color-brand-500)'}
-              maskColor="rgba(0,0,0,0.16)"
-            />
-          ) : null}
-        </ReactFlow>
-        {!focusPath && nodeCount <= 1 ? (
-          <div className="pointer-events-none absolute inset-x-0 top-6 z-10 flex justify-center px-6 text-center">
-            <p className="max-w-xs rounded-full border border-[var(--knowledge-border)] bg-[var(--surface-popover)]/80 px-3 py-1.5 text-[11px] leading-5 text-slate-500 backdrop-blur-sm">
-              {t('Attach a lesson excerpt to the root, or click + at the bottom right to add a note.')}
-            </p>
+        {focusPath ? (
+          <div className="absolute inset-0 flex flex-col">
+            <KnowledgeChainView nodes={focusPath} />
           </div>
-        ) : null}
-        <button
-          type="button"
-          title={t('New node')}
-          aria-label={t('New node')}
-          onClick={handleAddNode}
-          className="focus-ring absolute bottom-4 right-4 z-20 grid h-11 w-11 place-items-center rounded-full border border-[var(--knowledge-border)] bg-[var(--knowledge-card)] text-slate-500 shadow-[0_8px_24px_-12px_rgb(0_0_0/0.4)] transition hover:border-brand-400/40 hover:text-brand-600 hover:shadow-[0_10px_26px_-12px_rgb(0_0_0/0.45)]"
-        >
-          <Plus className="h-5 w-5" />
-        </button>
+        ) : (
+          <>
+            <ReactFlow
+              nodes={flow.nodes}
+              edges={flow.edges}
+              nodeTypes={nodeTypes}
+              fitView
+              fitViewOptions={{ padding: 0.18, maxZoom: 1 }}
+              zoomOnDoubleClick={false}
+              zoomOnScroll={!editingNodeId}
+              zoomOnPinch={!editingNodeId}
+              panOnDrag={!editingNodeId}
+              onInit={(instance) => {
+                flowRef.current = instance;
+              }}
+              minZoom={0.2}
+              maxZoom={1.8}
+              proOptions={{ hideAttribution: true }}
+              nodesDraggable={false}
+              nodesConnectable={false}
+              nodesFocusable
+              edgesFocusable={false}
+            >
+              <Background color="var(--knowledge-grid)" gap={26} size={1} />
+              <Controls showInteractive={false} />
+              {showMinimap ? (
+                <MiniMap
+                  position="top-right"
+                  pannable={!editingNodeId}
+                  zoomable={!editingNodeId}
+                  style={{ width: 140, height: 96 }}
+                  nodeColor={() => 'var(--color-brand-500)'}
+                  maskColor="rgba(0,0,0,0.16)"
+                />
+              ) : null}
+            </ReactFlow>
+            <button
+              type="button"
+              onClick={() => setShowMinimap((visible) => !visible)}
+              aria-label={t('Minimap')}
+              aria-pressed={showMinimap}
+              title={t('Minimap')}
+              className={cn(
+                'focus-ring absolute top-3 z-10 grid h-8 w-8 place-items-center rounded-lg border border-[var(--line)] bg-[var(--surface-popover)] shadow-[var(--elev-1)] transition',
+                showMinimap
+                  ? 'right-[168px] bg-brand-500/15 text-brand-200'
+                  : 'right-3 text-slate-500 hover:bg-[var(--surface-hover)] hover:text-slate-200',
+              )}
+            >
+              <MapIcon className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleCollapseOthers}
+              disabled={!tree}
+              title={canRestoreCollapse ? t('Restore collapsed nodes') : t('Collapse other nodes')}
+              aria-label={canRestoreCollapse ? t('Restore collapsed nodes') : t('Collapse other nodes')}
+              aria-pressed={canRestoreCollapse}
+              className="focus-ring absolute bottom-4 right-16 z-20 grid h-11 w-11 place-items-center rounded-full border border-[var(--knowledge-border)] bg-[var(--knowledge-card)] text-slate-500 shadow-[var(--elev-2)] transition hover:border-brand-400/40 hover:text-brand-600 disabled:cursor-default disabled:opacity-40"
+            >
+              {canRestoreCollapse ? (
+                <ChevronsUpDown className="h-5 w-5" />
+              ) : (
+                <ChevronsDownUp className="h-5 w-5" />
+              )}
+            </button>
+            <button
+              type="button"
+              title={t('New node')}
+              aria-label={t('New node')}
+              onClick={handleAddNode}
+              className="focus-ring absolute bottom-4 right-4 z-20 grid h-11 w-11 place-items-center rounded-full border border-[var(--knowledge-border)] bg-[var(--knowledge-card)] text-slate-500 shadow-[var(--elev-2)] transition hover:border-brand-400/40 hover:text-brand-600 hover:shadow-[var(--elev-2)]"
+            >
+              <Plus className="h-5 w-5" />
+            </button>
+          </>
+        )}
       </div>
 
       <form
@@ -604,25 +607,39 @@ export function KnowledgeCanvas({
                 ? t('Configure an external LLM to continue the conversation.')
                 : t('Ask about this knowledge branch...')
             }
-            className="min-h-[44px] max-h-[120px] min-w-0 flex-1 resize-none overflow-y-auto rounded-xl border border-white/10 bg-[var(--surface-input)] px-3 py-2.5 text-sm leading-5 text-white outline-none focus:border-brand-400/60 focus:ring-4 focus:ring-brand-500/10 disabled:opacity-60"
+            className="min-h-[44px] max-h-[120px] min-w-0 flex-1 resize-none overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--surface-input)] px-3 py-2.5 text-sm leading-5 text-white outline-none focus:border-brand-400/60 focus:ring-4 focus:ring-brand-500/10 disabled:opacity-60"
           />
           <button
             type="submit"
             disabled={!input.trim() || loading || unavailable}
             aria-label={t('Send question')}
-            className="btn-primary focus-ring grid h-10 w-10 shrink-0 place-items-center rounded-xl disabled:cursor-not-allowed disabled:opacity-40"
+            className="btn-primary focus-ring grid h-10 w-10 shrink-0 place-items-center rounded-xl disabled:cursor-default disabled:opacity-40"
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           </button>
         </div>
-        <div className="flex items-center gap-1.5 px-1 pt-1.5 text-[10px] text-slate-500">
-          <Bot className="h-3 w-3 shrink-0" />
-          <span className="truncate">
-            {t('Replying under: {node}', { node: activeLabel.slice(0, 90) })}
-          </span>
-          {loading ? <span className="ml-auto shrink-0">{t('Thinking...')}</span> : null}
-        </div>
-        {error ? <p className="px-1 pt-1 text-[11px] text-rose-300">{error}</p> : null}
+        {loading ? (
+          <div className="flex items-center gap-1.5 px-1 pt-1.5 text-[10px] text-slate-500">
+            <Bot className="h-3 w-3 shrink-0" />
+            <span className="ml-auto flex shrink-0 items-center gap-2">
+              <span className="tabular-nums">
+                {t('Thinking...')} {elapsed > 0 ? `${elapsed}s` : ''}
+              </span>
+              <button
+                type="button"
+                onClick={() => requestRef.current?.abort()}
+                className="focus-ring rounded-md px-1.5 py-0.5 text-[10px] font-medium text-slate-400 transition hover:bg-[var(--surface-subtle)] hover:text-slate-200"
+              >
+                {t('Cancel')}
+              </button>
+            </span>
+          </div>
+        ) : null}
+        {error ? (
+          <p className="px-1 pt-1 text-[11px] text-rose-300" role="alert">
+            {error}
+          </p>
+        ) : null}
       </form>
 
       <ConfirmDialog
@@ -637,13 +654,14 @@ export function KnowledgeCanvas({
         icon="trash"
         onCancel={() => setPendingDelete(null)}
         onConfirm={() => {
-          if (pendingDelete) updateTree((current) => deleteKnowledgeSubtree(current, pendingDelete));
+          if (pendingDelete)
+            updateTree((current) => deleteKnowledgeSubtree(current, pendingDelete), true);
           setPendingDelete(null);
           notify(t('Subtree deleted'));
         }}
       />
     </div>
   );
-}
+});
 
 export default KnowledgeCanvas;

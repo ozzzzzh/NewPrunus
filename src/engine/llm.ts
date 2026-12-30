@@ -15,12 +15,18 @@ import type {
   LessonSource,
   LessonTable,
   Level,
+  MaterialAnalysis,
+  MaterialExcerpt,
+  OutcomeContract,
+  GoalHints,
+  PracticeReview,
+  PracticeTask,
   QuizItem,
-  QuizQuestion,
   Resource,
   RoadmapItem,
   UiLanguage,
 } from '../types';
+import { parseOutcomeContract } from '../lib/contracts';
 
 export interface LlmStatus {
   configured: boolean;
@@ -32,6 +38,17 @@ export interface LlmStatus {
 export interface LlmGeneration {
   item: LearningItem;
   model: string | null;
+}
+
+export interface OutlineGenerationContext {
+  contract?: OutcomeContract;
+  goalHints?: GoalHints;
+  materials?: MaterialExcerpt[];
+}
+
+export interface LessonGenerationContext {
+  contract?: OutcomeContract;
+  materials?: MaterialExcerpt[];
 }
 
 export class LlmClientError extends Error {
@@ -54,14 +71,34 @@ const LLM_ERROR_MESSAGE_KEYS: Record<string, string> = {
   network_error: 'Could not reach the LLM service.',
   llm_unreachable: 'Could not reach the LLM provider.',
   llm_unavailable: 'The LLM provider is temporarily unavailable.',
-  llm_invalid_output: 'The LLM returned an unusable response.',
+  llm_invalid_output:
+    'The model returned content in an unexpected format after retrying. Please try again, or switch to a different model.',
   invalid_response: 'The LLM returned an unusable response.',
   llm_truncated: 'The LLM response was cut off before it finished.',
   llm_not_configured: 'External LLM is not configured.',
   llm_rejected: 'The LLM provider rejected the request.',
   llm_empty: 'The LLM returned an unusable response.',
   llm_bad_response: 'The LLM returned an unusable response.',
+  auth_required: 'Sign in to use AI generation.',
+  quota_exceeded:
+    'Your monthly AI quota is used up. Upgrade your plan or wait for the next period.',
+  course_limit_reached:
+    'You have used all courses in this month’s plan. Upgrade to keep generating.',
+  plan_upgrade_required:
+    'This feature is not included in your current plan. Upgrade to use it.',
+  concurrency_limited:
+    'A previous AI request is still running. Wait for it to finish and try again.',
+  rate_limited: 'Too many requests. Try again in a moment.',
 };
+
+export function isAccountGateLlmError(error: unknown): boolean {
+  return (
+    error instanceof LlmClientError &&
+    ['auth_required', 'quota_exceeded', 'course_limit_reached', 'plan_upgrade_required', 'concurrency_limited'].includes(
+      error.code,
+    )
+  );
+}
 
 /** Human-friendly reason for a failed LLM call, localized for toasts and inline errors. */
 export function describeLlmError(error: unknown, language: UiLanguage): string {
@@ -76,6 +113,7 @@ const STATUS_TIMEOUT_MS = 4000;
 // Longer than the server's maximum upstream timeout (180s), which stays in control.
 const GENERATE_TIMEOUT_MS = 190_000;
 const CHAT_TIMEOUT_MS = 60_000;
+const PRACTICE_REVIEW_TIMEOUT_MS = 70_000;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -270,6 +308,37 @@ export async function fetchLlmStatus(signal?: AbortSignal): Promise<LlmStatus> {
   };
 }
 
+/* ------------------------------ Shared status ------------------------------ */
+
+let cachedLlmStatus: LlmStatus | null = null;
+let pendingLlmStatus: Promise<LlmStatus> | null = null;
+
+/**
+ * Every component that needs the engine pill shares one request instead of
+ * each mounting its own status probe. Pass force=true when the answer must be
+ * fresh (e.g. right before generating).
+ */
+export function getCachedLlmStatus(): LlmStatus | null {
+  return cachedLlmStatus;
+}
+
+export function refreshLlmStatus(force = false): Promise<LlmStatus> {
+  if (!force) {
+    if (cachedLlmStatus) return Promise.resolve(cachedLlmStatus);
+    if (pendingLlmStatus) return pendingLlmStatus;
+  }
+  const request = fetchLlmStatus()
+    .then((status) => {
+      cachedLlmStatus = status;
+      return status;
+    })
+    .finally(() => {
+      if (pendingLlmStatus === request) pendingLlmStatus = null;
+    });
+  if (!force) pendingLlmStatus = request;
+  return request;
+}
+
 /** Ask the app server to generate one LearningItem with the external LLM. */
 export async function generateWithLlm(
   topic: string,
@@ -315,6 +384,7 @@ export type GuideSectionRole = 'overview' | 'stage' | 'plan';
 export interface LessonDetail {
   paragraphs: string[];
   practice: string;
+  practiceTask?: PracticeTask;
   sections?: LessonSection[];
   sources?: LessonSource[];
 }
@@ -366,19 +436,149 @@ export interface TutorContext {
 }
 
 /** Generate only the outline of a learning path; details load on demand. */
+export async function generateContractsWithLlm(
+  topic: string,
+  language: UiLanguage,
+  hints: GoalHints,
+  signal?: AbortSignal,
+): Promise<{ contracts: OutcomeContract[]; model: string | null }> {
+  const response = await requestJson(
+    '/api/llm/contract',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ topic, language, hints, type: 'course' }),
+    },
+    GENERATE_TIMEOUT_MS,
+    signal,
+  );
+  if (!response.ok) throw errorFromPayload(response.data, response.status);
+  if (!isRecord(response.data) || !Array.isArray(response.data.contracts)) {
+    throw new LlmClientError('The LLM service returned an unexpected contract.', 'invalid_response', response.status);
+  }
+  const contracts = response.data.contracts
+    .map((entry) => parseOutcomeContract(entry))
+    .filter((entry): entry is OutcomeContract => Boolean(entry));
+  if (contracts.length === 0) {
+    throw new LlmClientError('The LLM service returned an unexpected contract.', 'invalid_response', response.status);
+  }
+  return {
+    contracts,
+    model: typeof response.data.model === 'string' ? response.data.model : null,
+  };
+}
+
+const EMPTY_ANALYSIS: MaterialAnalysis = {
+  objectives: [],
+  scope: [],
+  keyTerms: [],
+  assessmentPoints: [],
+  coverage: [],
+  gaps: [],
+  conflicts: [],
+};
+
+export async function analyzeMaterialsWithLlm(input: {
+  topic: string;
+  language: UiLanguage;
+  contract?: OutcomeContract;
+  materials: MaterialExcerpt[];
+}): Promise<MaterialAnalysis> {
+  const response = await requestJson(
+    '/api/llm/material-analysis',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(input),
+    },
+    GENERATE_TIMEOUT_MS,
+  );
+  if (!response.ok) throw errorFromPayload(response.data, response.status);
+  const raw = isRecord(response.data) && isRecord(response.data.analysis) ? response.data.analysis : null;
+  if (!raw) return EMPTY_ANALYSIS;
+  const list = (value: unknown) =>
+    Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
+  const coverage = Array.isArray(raw.coverage)
+    ? raw.coverage
+        .filter(isRecord)
+        .map((entry) => {
+          const covered: 'yes' | 'partial' | 'no' =
+            entry.covered === 'yes' || entry.covered === 'partial' || entry.covered === 'no'
+              ? entry.covered
+              : 'no';
+          return {
+            criterionId: typeof entry.criterionId === 'string' ? entry.criterionId : '',
+            criterion: typeof entry.criterion === 'string' ? entry.criterion : '',
+            covered,
+            ...(typeof entry.evidence === 'string' && entry.evidence ? { evidence: entry.evidence } : {}),
+          };
+        })
+        .filter((entry) => entry.criterionId)
+    : [];
+  return {
+    objectives: list(raw.objectives),
+    scope: list(raw.scope),
+    keyTerms: list(raw.keyTerms),
+    assessmentPoints: list(raw.assessmentPoints),
+    coverage,
+    gaps: list(raw.gaps),
+    conflicts: list(raw.conflicts),
+  };
+}
+
+export async function extractUrlMaterial(
+  url: string,
+): Promise<{ title: string; url: string; text: string }> {
+  const response = await requestJson(
+    '/api/materials/url',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ url }),
+    },
+    30_000,
+  );
+  if (!response.ok) throw errorFromPayload(response.data, response.status);
+  if (
+    !isRecord(response.data) ||
+    typeof response.data.text !== 'string' ||
+    !response.data.text.trim()
+  ) {
+    throw new LlmClientError('Could not read that web page.', 'invalid_materials', response.status);
+  }
+  return {
+    title: typeof response.data.title === 'string' && response.data.title.trim()
+      ? response.data.title.trim().slice(0, 200)
+      : new URL(url).hostname,
+    url: typeof response.data.url === 'string' ? response.data.url : url,
+    text: response.data.text,
+  };
+}
+
 export async function generateOutlineWithLlm(
   topic: string,
   type: LearningType,
   language: UiLanguage,
   signal?: AbortSignal,
   brief?: LearningBrief,
+  context?: OutlineGenerationContext,
 ): Promise<LlmGeneration> {
   const response = await requestJson(
     '/api/llm/outline',
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ topic, type, language, ...(brief ? { brief } : {}) }),
+      body: JSON.stringify({
+        topic,
+        type,
+        language,
+        ...(brief ? { brief } : {}),
+        ...(context?.contract ? { contract: context.contract } : {}),
+        ...(context?.goalHints && Object.keys(context.goalHints).length > 0
+          ? { goalHints: context.goalHints }
+          : {}),
+        ...(context?.materials?.length ? { materials: context.materials } : {}),
+      }),
     },
     GENERATE_TIMEOUT_MS,
     signal,
@@ -529,10 +729,32 @@ function parseLessonSection(value: unknown): LessonSection {
   return section;
 }
 
-function parseLessonDetail(value: unknown): LessonDetail {
+function parsePracticeTask(value: unknown): PracticeTask | undefined {
+  if (!isRecord(value)) return undefined;
+  const title = typeof value.title === 'string' ? value.title.trim() : '';
+  const goal = typeof value.goal === 'string' ? value.goal.trim() : '';
+  const steps = isStringArray(value.steps)
+    ? value.steps.map((step) => step.trim()).filter(Boolean)
+    : [];
+  if (!goal || steps.length === 0) return undefined;
+  const example = typeof value.example === 'string' && value.example.trim() ? value.example : undefined;
+  const successCriteria = isStringArray(value.successCriteria)
+    ? value.successCriteria.map((entry) => entry.trim()).filter(Boolean)
+    : [];
+  return {
+    title: title || goal.slice(0, 80),
+    goal,
+    steps,
+    ...(example ? { example } : {}),
+    ...(successCriteria.length > 0 ? { successCriteria } : {}),
+  };
+}
+
+export function parseLessonDetail(value: unknown): LessonDetail {
   if (!isRecord(value) || typeof value.practice !== 'string' || !value.practice) {
     throw invalidDetail();
   }
+  const practiceTask = parsePracticeTask(value.practiceTask);
   let sections: LessonSection[] | undefined;
   if (Array.isArray(value.sections)) {
     if (value.sections.length === 0) throw invalidDetail();
@@ -546,16 +768,28 @@ function parseLessonDetail(value: unknown): LessonDetail {
   const sources: LessonSource[] = [];
   if (Array.isArray(value.sources)) {
     for (const entry of value.sources) {
-      if (!isRecord(entry) || typeof entry.title !== 'string' || typeof entry.url !== 'string') continue;
-      try {
-        const url = new URL(entry.url);
-        if (url.protocol !== 'http:' && url.protocol !== 'https:') continue;
-      } catch {
-        continue;
+      if (!isRecord(entry)) continue;
+      const title = typeof entry.title === 'string' ? entry.title.trim() : '';
+      let url: string | undefined;
+      if (typeof entry.url === 'string' && entry.url.trim()) {
+        try {
+          const parsed = new URL(entry.url);
+          if (parsed.protocol === 'http:' || parsed.protocol === 'https:') url = entry.url;
+        } catch {
+          url = undefined;
+        }
       }
+      const kind =
+        entry.kind === 'material' || entry.kind === 'public' || entry.kind === 'ai'
+          ? entry.kind
+          : undefined;
+      if (!title && !url) continue;
       sources.push({
-        title: entry.title || entry.url,
-        url: entry.url,
+        title: title || url || 'Source',
+        ...(url ? { url } : {}),
+        ...(typeof entry.locator === 'string' && entry.locator ? { locator: entry.locator } : {}),
+        ...(typeof entry.quote === 'string' && entry.quote ? { quote: entry.quote } : {}),
+        ...(kind ? { kind } : {}),
         ...(typeof entry.description === 'string' && entry.description
           ? { description: entry.description }
           : {}),
@@ -565,12 +799,13 @@ function parseLessonDetail(value: unknown): LessonDetail {
   return {
     paragraphs,
     practice: value.practice,
+    ...(practiceTask ? { practiceTask } : {}),
     ...(sections ? { sections } : {}),
     ...(sources.length > 0 ? { sources } : {}),
   };
 }
 
-function parseNodeDetail(value: unknown): NodeDetail {
+export function parseNodeDetail(value: unknown): NodeDetail {
   if (
     !isRecord(value) ||
     typeof value.why !== 'string' ||
@@ -645,7 +880,7 @@ function parseQuestionDetail(value: unknown): Omit<QuizQuestionDetail, 'id'> {
   };
 }
 
-function parseExerciseSet(value: unknown): LessonExerciseSet {
+export function parseExerciseSet(value: unknown): LessonExerciseSet {
   if (!isRecord(value) || !Array.isArray(value.exercises) || value.exercises.length === 0) {
     throw invalidDetail();
   }
@@ -663,6 +898,7 @@ export async function generateLessonDetail(
   lessonIndex: number,
   language: UiLanguage,
   signal?: AbortSignal,
+  context?: LessonGenerationContext,
 ): Promise<LessonDetail> {
   const module = item.modules[moduleIndex];
   const lesson = module?.lessons[lessonIndex];
@@ -677,6 +913,10 @@ export async function generateLessonDetail(
       language,
       level: item.level,
       ...(item.brief ? { brief: item.brief } : {}),
+      ...(context?.contract ?? item.outcomeContract
+        ? { contract: context?.contract ?? item.outcomeContract }
+        : {}),
+      ...(context?.materials?.length ? { materials: context.materials } : {}),
       target: {
         kind: 'lesson',
         moduleIndex,
@@ -848,6 +1088,77 @@ export async function generateLessonExercises(
     );
   }
   return parseExerciseSet(response.data);
+}
+
+export interface PracticeReviewInput {
+  topic: string;
+  itemTitle: string;
+  language: UiLanguage;
+  level?: string;
+  lessonTitle: string;
+  lessonSummary?: string;
+  keyPoints?: string[];
+  practice: string;
+  practiceTask?: PracticeTask;
+  answer: string;
+}
+
+/** Ask the AI to grade a learner's practice submission against the task. */
+export async function reviewPracticeWithLlm(
+  input: PracticeReviewInput,
+  signal?: AbortSignal,
+): Promise<{ review: PracticeReview; model: string | null }> {
+  const response = await requestJson(
+    '/api/llm/practice-review',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(input),
+    },
+    PRACTICE_REVIEW_TIMEOUT_MS,
+    signal,
+  );
+  if (!response.ok) throw errorFromPayload(response.data, response.status);
+  if (!isRecord(response.data) || !isRecord(response.data.review)) {
+    throw new LlmClientError(
+      'The LLM service returned unexpected practice feedback.',
+      'invalid_response',
+      response.status,
+    );
+  }
+  const raw = response.data.review;
+  const verdict =
+    raw.verdict === 'correct' || raw.verdict === 'partial' || raw.verdict === 'incorrect'
+      ? raw.verdict
+      : 'partial';
+  const scoreRaw = Number(raw.score);
+  const score = Number.isFinite(scoreRaw)
+    ? Math.min(100, Math.max(0, Math.round(scoreRaw)))
+    : verdict === 'correct'
+      ? 85
+      : verdict === 'partial'
+        ? 60
+        : 30;
+  const feedback = typeof raw.feedback === 'string' ? raw.feedback.trim() : '';
+  if (!feedback) {
+    throw new LlmClientError(
+      'The LLM service returned empty practice feedback.',
+      'invalid_response',
+      response.status,
+    );
+  }
+  const strengths = isStringArray(raw.strengths) ? raw.strengths.filter(Boolean).slice(0, 4) : [];
+  const improvements = isStringArray(raw.improvements) ? raw.improvements.filter(Boolean).slice(0, 4) : [];
+  return {
+    review: {
+      verdict,
+      score,
+      feedback,
+      ...(strengths.length > 0 ? { strengths } : {}),
+      ...(improvements.length > 0 ? { improvements } : {}),
+    },
+    model: typeof response.data.model === 'string' ? response.data.model : null,
+  };
 }
 
 /** Ask the AI tutor a follow-up question about the current lesson. */
