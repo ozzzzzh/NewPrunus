@@ -1,14 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  ArrowRight,
-  ArrowUpRight,
-  BookOpen,
-  Check,
-  ChevronUp,
-  Sparkles,
-  Target,
-} from 'lucide-react';
+import { BookOpen, CalendarDays, Check, Sparkles, Target } from 'lucide-react';
 import { ContinueLearningCard } from '../components/ContinueLearningCard';
 import { FolioStack } from '../components/FolioStack';
 import { GeneratorCard } from '../components/GeneratorCard';
@@ -79,6 +71,11 @@ export function Dashboard() {
     // course exists, make it the primary action and collapse the generator.
     setGeneratorOpen(!primaryItem);
   }, [primaryItem?.id]);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.add('dashboard-page');
+    return () => root.classList.remove('dashboard-page');
+  }, []);
   const greeting = t(greetingFor(now));
   const locale = language === 'zh' ? 'zh-CN' : 'en-US';
   const rhythm = getWeeklyRhythm(supportedData, now, locale);
@@ -95,8 +92,8 @@ export function Dashboard() {
           steps: rhythm.steps,
         });
   return (
-    <div className="dashboard-folio mx-auto max-w-[1200px] px-4 pb-24 pt-7 sm:px-6 sm:pt-8 lg:px-8">
-      <div className="grid items-start gap-x-8 gap-y-7 min-[1200px]:grid-cols-[minmax(0,1fr)_292px]">
+    <div className="dashboard-folio mx-auto max-w-[1160px] px-4 pb-24 pt-7 sm:px-6 sm:pt-8 lg:px-8">
+      <div className="grid items-start gap-x-8 gap-y-7 min-[1200px]:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
             <h1 className="font-display text-[30px] font-bold leading-tight tracking-tight text-white sm:text-[32px]">
@@ -143,7 +140,6 @@ export function Dashboard() {
                         className="folio-paper-btn folio-paper-btn--small focus-ring"
                       >
                         {t('Collapse')}
-                        <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                     </div>
                     <div className="mt-4">
@@ -239,11 +235,10 @@ export function Dashboard() {
             <div className="folio-ticket-divider flex flex-wrap items-center gap-x-5 gap-y-2">
               <Link to="/profile" className="folio-text-action focus-ring">
                 {t('Adjust plan')}
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
               <Link to="/progress" className="folio-text-action focus-ring">
+                <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
                 {t('View calendar')}
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>
           </section>
@@ -261,7 +256,6 @@ export function Dashboard() {
             </h2>
             <Link to="/library" className="folio-paper-btn focus-ring">
               {t('View library')}
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
 
@@ -275,7 +269,6 @@ export function Dashboard() {
                   {group.items.length > 3 ? (
                     <Link to="/library" className="folio-text-action focus-ring">
                       {t('View library')}
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </Link>
                   ) : null}
                 </div>
@@ -306,7 +299,6 @@ export function Dashboard() {
               className="focus-ring hidden items-center gap-1.5 rounded-lg text-sm font-medium text-brand-200 transition hover:text-white sm:inline-flex"
             >
               {t('Explore all paths')}
-              <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
 
@@ -317,7 +309,7 @@ export function Dashboard() {
               const display = getPackDisplay(pack, language);
               return (
                 <Link key={pack.id} to="/explore" className="group block">
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
                     <span
                       className={cn(
                         'grid h-9 w-9 place-items-center rounded-lg border',
@@ -328,7 +320,6 @@ export function Dashboard() {
                     >
                       <Icon className="h-4 w-4" strokeWidth={1.9} />
                     </span>
-                    <ArrowUpRight className="h-4 w-4 text-slate-600 transition group-hover:text-brand-300" />
                   </div>
                   <p className="mt-4 text-xs text-slate-400">
                     {t(pack.category)} · {t(pack.level)}
@@ -363,6 +354,11 @@ export function Dashboard() {
           </div>
         </section>
       ) : null}
+
+      <footer className="mt-14 flex items-center justify-between border-t border-[var(--folio-hairline)] pt-4 text-[var(--folio-muted)]">
+        <span className="folio-serif text-[13px] font-semibold tracking-wide">Skilltrail</span>
+        <span className="font-mono text-xs tracking-[0.16em]">FOLIO · ISSUE 01</span>
+      </footer>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ArrowRight, Compass, Sparkles } from 'lucide-react';
+import { Compass, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAppActions, useAppData, useAppPreferences } from '../context/AppContext';
 import { ONBOARDING_COURSE_ID, buildOnboardingCourse } from '../data/onboarding';
@@ -63,7 +63,6 @@ export function OnboardingCard() {
             className="btn-secondary focus-ring inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-[13px] font-semibold"
           >
             {t('Start the 5-minute tour')}
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
       </div>

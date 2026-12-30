@@ -1222,37 +1222,98 @@ html[data-theme="light"] .theme-inverse {
 :root {
   --font-editorial: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong",
     "SimSun", "Georgia", "Times New Roman", serif;
-  --folio-paper: #24261f;
-  --folio-paper-2: #1f211b;
-  --folio-paper-3: #2b2e25;
-  --folio-ink: #f2eee3;
-  --folio-muted: #a9ad9f;
-  --folio-hairline: #3d4035;
-  --folio-line-strong: #565a4b;
-  --folio-moss: #6d8864;
-  --folio-moss-deep: #9db594;
-  --folio-on-moss: #fbf9f0;
-  --folio-moss-soft: #2c3727;
+  --folio-paper: #20251f;
+  --folio-paper-2: #181d19;
+  --folio-paper-3: #2b3329;
+  --folio-ink: #f2f1e8;
+  --folio-muted: #a5ada0;
+  --folio-hairline: #3a4338;
+  --folio-line-strong: #56614f;
+  --folio-moss: #7f9972;
+  --folio-moss-deep: #b4c8a8;
+  --folio-on-moss: #151b13;
+  --folio-moss-soft: #2b3728;
+  --folio-seal: #d78670;
+  --folio-stack-back-1: #2a332b;
+  --folio-stack-back-2: #344037;
+  --folio-cover-bg: #1e2c23;
+  --folio-cover-bg-2: #162119;
+  --folio-cover-ink: #fbfaf4;
+  --folio-cover-muted: rgb(251 250 244 / 0.64);
+  --folio-cover-line: rgb(251 250 244 / 0.18);
+  --folio-cover-seal: #d98e76;
+  --folio-cover-filled: #afc6a2;
+  --folio-cover-track: rgb(251 250 244 / 0.16);
+  --folio-cover-btn-bg: #d8e4ce;
+  --folio-cover-btn-ink: #1f2b22;
+  --folio-cover-btn-edge: #46543f;
   --folio-shadow-1: 0 1px 2px rgb(0 0 0 / 0.24), 0 12px 26px -18px rgb(0 0 0 / 0.5);
   --folio-shadow-2: 0 1px 2px rgb(0 0 0 / 0.26), 0 20px 42px -24px rgb(0 0 0 / 0.62);
   --folio-shadow-lift: 0 2px 4px rgb(0 0 0 / 0.28), 0 28px 52px -22px rgb(0 0 0 / 0.7);
 }
 
 html[data-theme="light"] {
-  --folio-paper: #FBF9F3;
-  --folio-paper-2: #F5F0E6;
-  --folio-paper-3: #EFE9DC;
-  --folio-ink: #23271F;
-  --folio-muted: #707268;
-  --folio-hairline: #DCD4C5;
-  --folio-line-strong: #C7BDAA;
-  --folio-moss: #506649;
+  --folio-paper: #FBFAF4;
+  --folio-paper-2: #F0F2EB;
+  --folio-paper-3: #E4EAE0;
+  --folio-ink: #20261F;
+  --folio-muted: #687068;
+  --folio-hairline: #D7DACF;
+  --folio-line-strong: #B8C2B1;
+  --folio-moss: #536A4A;
   --folio-moss-deep: #3F523A;
-  --folio-on-moss: #FBF9F3;
-  --folio-moss-soft: #E7EBDD;
-  --folio-shadow-1: 0 1px 1px rgb(35 39 31 / 0.06), 0 10px 24px -16px rgb(35 39 31 / 0.16);
-  --folio-shadow-2: 0 1px 2px rgb(35 39 31 / 0.07), 0 18px 38px -22px rgb(35 39 31 / 0.22);
-  --folio-shadow-lift: 0 2px 4px rgb(35 39 31 / 0.09), 0 26px 48px -20px rgb(35 39 31 / 0.28);
+  --folio-on-moss: #FBFAF4;
+  --folio-moss-soft: #E4EBDD;
+  --folio-seal: #B2553B;
+  --folio-stack-back-1: #C7D2C3;
+  --folio-stack-back-2: #DCE4D7;
+  --folio-cover-bg: #243026;
+  --folio-cover-bg-2: #1B281F;
+  --folio-cover-ink: #FBFAF4;
+  --folio-cover-muted: rgb(251 250 244 / 0.64);
+  --folio-cover-line: rgb(251 250 244 / 0.2);
+  --folio-cover-seal: #D58B73;
+  --folio-cover-filled: #AFC6A2;
+  --folio-cover-track: rgb(251 250 244 / 0.16);
+  --folio-cover-btn-bg: #D8E4CE;
+  --folio-cover-btn-ink: #1F2B22;
+  --folio-cover-btn-edge: #A7B99D;
+  --folio-shadow-1: 0 1px 1px rgb(20 30 22 / 0.05), 0 10px 24px -16px rgb(20 30 22 / 0.18);
+  --folio-shadow-2: 0 1px 2px rgb(20 30 22 / 0.07), 0 18px 38px -22px rgb(20 30 22 / 0.24);
+  --folio-shadow-lift: 0 2px 4px rgb(20 30 22 / 0.09), 0 26px 48px -20px rgb(20 30 22 / 0.3);
+}
+
+/* Dashboard-only canvas: cool mist gray-green under the dark cover and warm paper. */
+html.dashboard-page {
+  --color-canvas: #121815;
+  --header-bg: rgb(18 24 21 / 0.94);
+}
+
+html.dashboard-page .app-backdrop {
+  background-color: #121815;
+  background-image: radial-gradient(
+    1100px 680px at 50% -380px,
+    rgb(126 163 117 / 0.08),
+    transparent 72%
+  );
+}
+
+html.dashboard-page[data-theme="light"] {
+  --color-canvas: #EEF0EA;
+  --header-bg: rgb(238 240 234 / 0.94);
+}
+
+html.dashboard-page[data-theme="light"] .app-backdrop {
+  background-color: #EEF0EA;
+  background-image: radial-gradient(
+    1100px 620px at 50% -380px,
+    rgb(83 106 74 / 0.05),
+    transparent 72%
+  );
+}
+
+html.dashboard-page[data-theme="light"] .app-backdrop::after {
+  opacity: 0.006;
 }
 
 .folio-serif {
@@ -1266,6 +1327,10 @@ html[data-theme="light"] {
   letter-spacing: 0.16em;
   line-height: 1;
   color: var(--folio-muted);
+}
+
+.folio-cover .folio-masthead {
+  color: var(--folio-cover-seal);
 }
 
 .dashboard-folio .focus-ring:focus-visible,
@@ -1311,6 +1376,31 @@ html[data-theme="light"] {
 .dashboard-folio .btn-primary:active:not(:disabled) {
   transform: translateY(1px);
   box-shadow: inset 0 2px 4px rgb(15 22 15 / 0.34);
+}
+
+/* The single solid action inside the dark cover is light sage with dark ink. */
+.dashboard-folio .folio-cover .btn-primary {
+  background: var(--folio-cover-btn-bg);
+  color: var(--folio-cover-btn-ink);
+  border-color: transparent;
+  border-bottom: 2px solid var(--folio-cover-btn-edge);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.46),
+    0 5px 12px -7px rgb(0 0 0 / 0.36);
+}
+
+.dashboard-folio .folio-cover .btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--folio-cover-btn-bg) 92%, #fff);
+  color: var(--folio-cover-btn-ink);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.5),
+    0 8px 16px -8px rgb(0 0 0 / 0.42);
+}
+
+.dashboard-folio .folio-cover .btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px rgb(32 43 33 / 0.3);
 }
 
 .folio-cta-arrow {
@@ -1390,20 +1480,14 @@ html[data-theme="light"] {
   text-underline-offset: 4px;
   transition:
     color 160ms var(--ease-standard),
-    text-decoration-color 160ms var(--ease-standard);
+    text-decoration-color 160ms var(--ease-standard),
+    transform 160ms var(--ease-standard);
 }
 
 .folio-text-action:hover {
   color: var(--folio-ink);
   text-decoration-color: currentColor;
-}
-
-.folio-text-action svg {
-  transition: transform 160ms var(--ease-standard);
-}
-
-.folio-text-action:hover svg {
-  transform: translateX(2px);
+  transform: translateY(-1px);
 }
 
 /* Continue learning — the issue cover. */
@@ -1416,10 +1500,10 @@ html[data-theme="light"] {
 .folio-cover-back {
   position: absolute;
   inset: 6px 0 0 6px;
-  border: 1px solid var(--folio-hairline);
+  border: 1px solid var(--folio-cover-line);
   border-radius: 20px;
-  background: var(--folio-paper-2);
-  box-shadow: 0 10px 22px -18px rgb(35 39 31 / 0.3);
+  background: var(--folio-cover-bg-2);
+  box-shadow: 0 12px 24px -16px rgb(12 22 16 / 0.46);
   transform: rotate(0.55deg);
   pointer-events: none;
 }
@@ -1429,10 +1513,13 @@ html[data-theme="light"] {
   z-index: 1;
   overflow: hidden;
   padding: 24px 26px 22px 30px;
-  border: 1px solid var(--folio-hairline);
+  border: 1px solid var(--folio-cover-line);
   border-radius: 20px;
-  background: var(--folio-paper);
-  box-shadow: var(--folio-shadow-2);
+  background: var(--folio-cover-bg);
+  color: var(--folio-cover-ink);
+  box-shadow:
+    0 2px 4px rgb(15 24 18 / 0.2),
+    0 26px 50px -24px rgb(18 30 22 / 0.55);
 }
 
 .folio-cover::before {
@@ -1442,12 +1529,16 @@ html[data-theme="light"] {
   top: 0;
   bottom: 0;
   width: 4px;
-  background: linear-gradient(180deg, var(--folio-moss), var(--folio-moss-deep));
+  background: linear-gradient(180deg, #9cb391, #536a4a);
 }
 
 .folio-stub {
   border-top: 1px dashed var(--folio-hairline);
   border-bottom: 1px dashed var(--folio-hairline);
+}
+
+.folio-cover .folio-stub {
+  border-color: var(--folio-cover-line);
 }
 
 /* Weekly punch ticket. */
@@ -1518,9 +1609,9 @@ html[data-theme="dark"] .folio-punched {
   width: 24px;
   height: 24px;
   place-items: center;
-  border: 1px solid var(--folio-hairline);
+  border: 1px solid var(--folio-line-strong);
   border-radius: 6px;
-  color: var(--folio-muted);
+  color: var(--folio-seal);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 14px;
   line-height: 1;
@@ -1535,7 +1626,7 @@ html[data-theme="dark"] .folio-punched {
 .folio-stack-strip {
   position: absolute;
   display: flex;
-  height: 24px;
+  height: 28px;
   align-items: center;
   gap: 8px;
   padding: 0 14px;
@@ -1543,7 +1634,7 @@ html[data-theme="dark"] .folio-punched {
   border: 1px solid var(--folio-hairline);
   border-bottom: 0;
   border-radius: 14px 14px 0 0;
-  background: var(--folio-paper-2);
+  background: var(--strip-bg, var(--folio-paper-2));
   color: var(--folio-ink);
   text-align: left;
   white-space: nowrap;
@@ -1571,10 +1662,14 @@ html[data-theme="dark"] .folio-punched {
 
 .folio-paper-front {
   position: relative;
-  padding: 20px 22px;
+  display: flex;
+  min-height: 198px;
+  flex-direction: column;
+  padding: 18px 20px;
   border: 1px solid var(--folio-hairline);
   border-radius: 20px;
   background: var(--folio-paper);
+  color: var(--folio-ink);
   box-shadow: var(--folio-shadow-lift);
   transform: translateY(-6px);
   animation: folio-lift 280ms cubic-bezier(0.2, 0.85, 0.25, 1) both;

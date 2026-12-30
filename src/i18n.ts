@@ -900,7 +900,8 @@ const ZH: Record<string, string> = {
   "1 course · {active} in progress": "1 门课程 · {active} 门进行中",
   "Best {score}%": "最佳 {score}%",
   "Other courses": "其他课程",
-  "{done} / {total} lessons": "{done} / {total} 课时"
+  "{done} / {total} lessons": "{done} / {total} 课时",
+  "Start learning": "开始学习"
 };
 
 export function detectInitialLanguage(): UiLanguage {

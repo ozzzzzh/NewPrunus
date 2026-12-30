@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
 import { useAppPreferences } from '../context/AppContext';
 import type { Translator } from '../i18n';
 import type { LearningItem } from '../types';
@@ -12,6 +11,7 @@ import {
   getTotalUnits,
   isItemComplete,
 } from '../lib/utils';
+import { TYPE_META } from '../lib/visuals';
 
 function stackStatus(item: LearningItem, started: boolean, t: Translator): string | null {
   if (!started) return null;
@@ -47,11 +47,7 @@ export function FolioStack({ label, items }: { label: string; items: LearningIte
   const started = !isItemComplete(selected) && getItemProgress(selected) > 0;
   const next = getNextLearningStep(selected);
   const status = stackStatus(selected, started, t);
-  const support =
-    started && selected.type === 'course'
-      ? `${t('Next: {title}', { title: next.title })} · ${formatDuration(next.minutes, language)}`
-      : null;
-  const cta = started ? t('Continue') : t('Start');
+  const cta = started ? t('Continue learning') : t('Start learning');
 
   const select = (index: number) => {
     if (index === activeIndex) return;
@@ -73,7 +69,7 @@ export function FolioStack({ label, items }: { label: string; items: LearningIte
       aria-label={label}
       onKeyDown={handleKeyDown}
       className="folio-stack"
-      style={{ paddingTop: hidden.length > 0 ? `${hidden.length * 22 + 6}px` : '8px' }}
+      style={{ paddingTop: hidden.length > 0 ? `${hidden.length * 28 + 6}px` : '8px' }}
     >
       {hidden.map(({ item, index }, rank) => (
         <button
@@ -84,18 +80,20 @@ export function FolioStack({ label, items }: { label: string; items: LearningIte
           className="folio-stack-strip focus-ring"
           style={
             {
-              top: `${rank * 22}px`,
+              top: `${rank * 28}px`,
               left: `${10 + rank * 8}px`,
               right: `${16 - rank * 8}px`,
               zIndex: rank + 1,
-              '--strip-rot': `${rank % 2 === 0 ? -1 : 1.3}deg`,
+              '--strip-rot': `${rank % 2 === 0 ? -0.6 : 0.6}deg`,
+              '--strip-bg':
+                rank === 0 ? 'var(--folio-stack-back-1)' : 'var(--folio-stack-back-2)',
             } as CSSProperties
           }
         >
-          <span className="font-mono text-xs tabular-nums text-[var(--folio-muted)]">
+          <span className="font-mono text-xs font-medium tabular-nums text-[var(--folio-seal)]">
             {String(index + 1).padStart(2, '0')}
           </span>
-          <span className="folio-serif min-w-0 flex-1 truncate text-xs font-medium leading-none text-[var(--folio-ink)]">
+          <span className="folio-serif min-w-0 flex-1 truncate text-xs font-semibold leading-none text-[var(--folio-ink)]">
             {item.title}
           </span>
         </button>
@@ -107,16 +105,17 @@ export function FolioStack({ label, items }: { label: string; items: LearningIte
           aria-label={`${label}: ${selected.title}`}
           className="folio-paper-front"
         >
-          <div className="flex items-start justify-between gap-3">
-            <span className="font-mono text-xs tabular-nums text-[var(--folio-muted)]">
+          <div className="flex items-center justify-between gap-3">
+            <span className="font-mono text-xs font-medium tabular-nums text-[var(--folio-seal)]">
               {String(activeIndex + 1).padStart(2, '0')}
             </span>
-            {status ? (
-              <span className="shrink-0 font-mono text-xs tabular-nums text-[var(--folio-muted)]">
-                {status}
-              </span>
-            ) : null}
+            <span className="flex shrink-0 items-center gap-1.5 text-xs tracking-[0.03em] text-[var(--folio-muted)]">
+              <span>{t(TYPE_META[selected.type].label)}</span>
+              <span aria-hidden="true">·</span>
+              <span>{t(selected.level)}</span>
+            </span>
           </div>
+
           <h4 className="folio-serif mt-2 text-[17px] font-semibold leading-snug text-[var(--folio-ink)] sm:text-[18px]">
             <Link
               to={next.href}
@@ -125,17 +124,32 @@ export function FolioStack({ label, items }: { label: string; items: LearningIte
               {selected.title}
             </Link>
           </h4>
-          {support ? (
-            <p className="mt-2 text-[13px] leading-5 text-[var(--folio-muted)]">{support}</p>
+
+          <p className="mt-2 line-clamp-2 text-[13px] leading-5 text-[var(--folio-muted)]">
+            {selected.description}
+          </p>
+
+          {started && selected.type === 'course' ? (
+            <p className="mt-2 text-[13px] leading-5 text-[var(--folio-ink)]">
+              {t('Next: {title}', { title: next.title })} ·{' '}
+              {formatDuration(next.minutes, language)}
+            </p>
           ) : null}
-          <div className="mt-4 flex justify-end">
+
+          <div className="mt-auto flex items-end justify-between gap-3 pt-4">
+            {status ? (
+              <span className="font-mono text-xs tabular-nums text-[var(--folio-muted)]">
+                {status}
+              </span>
+            ) : (
+              <span />
+            )}
             <Link
               ref={frontActionRef}
               to={next.href}
               className="folio-paper-btn focus-ring h-9 px-3.5 text-[13px]"
             >
               {cta}
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
         </article>

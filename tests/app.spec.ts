@@ -92,7 +92,7 @@ test('folio stacks switch papers by pointer and keyboard with one primary CTA', 
 
   const alphaArticle = page.getByRole('article', { name: /Not started: Alpha topic/i });
   await expect(alphaArticle).toBeVisible();
-  const alphaAction = alphaArticle.getByRole('link', { name: 'Start', exact: true });
+  const alphaAction = alphaArticle.getByRole('link', { name: 'Start learning', exact: true });
   await expect(alphaAction).toHaveClass(/folio-paper-btn/);
   await expect(alphaArticle.locator('.btn-primary')).toHaveCount(0);
   await expect(page.locator('.dashboard-folio .btn-primary')).toHaveCount(1);
@@ -101,7 +101,9 @@ test('folio stacks switch papers by pointer and keyboard with one primary CTA', 
   await page.keyboard.press('ArrowRight');
   const betaArticle = page.getByRole('article', { name: /Not started: Beta topic/i });
   await expect(betaArticle).toBeVisible();
-  await expect(betaArticle.getByRole('link', { name: 'Start', exact: true })).toBeFocused();
+  await expect(
+    betaArticle.getByRole('link', { name: 'Start learning', exact: true }),
+  ).toBeFocused();
 });
 
 test('starts in day mode, toggles to dark and remembers the choice', async ({ page }) => {
@@ -260,8 +262,10 @@ test('demo workspace opens with seeded progress and signs out cleanly', async ({
   await page.getByRole('button', { name: /Explore the demo workspace/ }).click();
 
   // A course already in progress becomes the single primary action; the generator collapses.
-  await expect(page.getByRole('link', { name: /Continue learning/ })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Continue learning/ })).toHaveClass(/btn-primary/);
+  const cover = page.locator('.folio-cover');
+  const coverAction = cover.getByRole('link', { name: 'Continue learning', exact: true });
+  await expect(coverAction).toBeVisible();
+  await expect(coverAction).toHaveClass(/btn-primary/);
   await expect(page.getByRole('heading', { name: 'Other courses' })).toBeVisible();
   // The primary course appears once, only in the Continue learning card.
   await expect(page.getByRole('link', { name: 'React', exact: true })).toHaveCount(1);
@@ -272,7 +276,7 @@ test('demo workspace opens with seeded progress and signs out cleanly', async ({
   await expect(quizRow.getByText('Best 60%')).toBeVisible();
   await expect(quizRow.getByText(/attempt|10m/)).toHaveCount(0);
   // Selected folio covers expose one paper-slip action, never a second solid button.
-  const quizAction = quizRow.getByRole('link', { name: 'Continue', exact: true });
+  const quizAction = quizRow.getByRole('link', { name: 'Continue learning', exact: true });
   await expect(quizAction).toHaveClass(/folio-paper-btn/);
   await expect(quizAction).not.toHaveClass(/btn-primary/);
   await expect(page.getByText('Python', { exact: true })).toHaveCount(0);
@@ -1372,7 +1376,11 @@ test('guided tour, profile plan, progress page and legal footer work together', 
   const tourRow = page.locator('article').filter({ hasText: 'The 5-minute Skilltrail tour' });
   await expect(tourRow.getByRole('progressbar')).toHaveCount(0);
   await expect(tourRow.getByText(/Not started|15m/)).toHaveCount(0);
-  await expect(tourRow.locator('p')).toHaveCount(0);
+  await expect(tourRow.getByText('Beginner', { exact: true })).toBeVisible();
+  await expect(tourRow.getByText(/Three short lessons/)).toBeVisible();
+  await expect(tourRow.getByRole('link', { name: 'Start learning', exact: true })).toHaveClass(
+    /folio-paper-btn/,
+  );
   await expect(page.getByText('Active paths')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Account menu' }).click();
