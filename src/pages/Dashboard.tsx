@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpen, CalendarDays, Check, Sparkles, Target } from 'lucide-react';
 import { ContinueLearningCard } from '../components/ContinueLearningCard';
-import { FolioStack } from '../components/FolioStack';
+import { CourseSwitcher } from '../components/CourseSwitcher';
 import { GeneratorCard } from '../components/GeneratorCard';
 import { OnboardingCard } from '../components/OnboardingCard';
 import { useAppActions, useAppData, useAppPreferences } from '../context/AppContext';
@@ -92,7 +92,7 @@ export function Dashboard() {
           steps: rhythm.steps,
         });
   return (
-    <div className="dashboard-folio mx-auto max-w-[1160px] px-4 pb-24 pt-7 sm:px-6 sm:pt-8 lg:px-8">
+    <div className="dashboard-folio mx-auto max-w-[1200px] px-4 pb-24 pt-7 sm:px-6 sm:pt-8 lg:px-8">
       <div className="grid items-start gap-x-8 gap-y-7 min-[1200px]:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
@@ -272,7 +272,7 @@ export function Dashboard() {
                     </Link>
                   ) : null}
                 </div>
-                <FolioStack label={group.label} items={group.items} />
+                <CourseSwitcher label={group.label} items={group.items} />
               </section>
             ))}
           </div>
@@ -354,11 +354,6 @@ export function Dashboard() {
           </div>
         </section>
       ) : null}
-
-      <footer className="mt-14 flex items-center justify-between border-t border-[var(--folio-hairline)] pt-4 text-[var(--folio-muted)]">
-        <span className="folio-serif text-[13px] font-semibold tracking-wide">Skilltrail</span>
-        <span className="font-mono text-xs tracking-[0.16em]">FOLIO · ISSUE 01</span>
-      </footer>
     </div>
   );
 }

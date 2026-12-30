@@ -1222,115 +1222,70 @@ html[data-theme="light"] .theme-inverse {
 :root {
   --font-editorial: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong",
     "SimSun", "Georgia", "Times New Roman", serif;
-  --folio-paper: #20251f;
-  --folio-paper-2: #181d19;
-  --folio-paper-3: #2b3329;
-  --folio-ink: #f2f1e8;
-  --folio-muted: #a5ada0;
-  --folio-hairline: #3a4338;
-  --folio-line-strong: #56614f;
-  --folio-moss: #7f9972;
-  --folio-moss-deep: #b4c8a8;
-  --folio-on-moss: #151b13;
-  --folio-moss-soft: #2b3728;
-  --folio-seal: #d78670;
-  --folio-stack-back-1: #2a332b;
-  --folio-stack-back-2: #344037;
-  --folio-cover-bg: #1e2c23;
-  --folio-cover-bg-2: #162119;
-  --folio-cover-ink: #fbfaf4;
-  --folio-cover-muted: rgb(251 250 244 / 0.64);
-  --folio-cover-line: rgb(251 250 244 / 0.18);
-  --folio-cover-seal: #d98e76;
-  --folio-cover-filled: #afc6a2;
-  --folio-cover-track: rgb(251 250 244 / 0.16);
-  --folio-cover-btn-bg: #d8e4ce;
-  --folio-cover-btn-ink: #1f2b22;
-  --folio-cover-btn-edge: #46543f;
+  --folio-paper: #242623;
+  --folio-paper-2: #1e211e;
+  --folio-paper-3: #2d312d;
+  --folio-ink: #f2f3ef;
+  --folio-muted: #a9afa6;
+  --folio-hairline: #3a3e39;
+  --folio-line-strong: #555b52;
+  --folio-moss: #7f9a74;
+  --folio-moss-deep: #b6cbaa;
+  --folio-on-moss: #10150e;
+  --folio-moss-soft: #2b3727;
   --folio-shadow-1: 0 1px 2px rgb(0 0 0 / 0.24), 0 12px 26px -18px rgb(0 0 0 / 0.5);
   --folio-shadow-2: 0 1px 2px rgb(0 0 0 / 0.26), 0 20px 42px -24px rgb(0 0 0 / 0.62);
   --folio-shadow-lift: 0 2px 4px rgb(0 0 0 / 0.28), 0 28px 52px -22px rgb(0 0 0 / 0.7);
 }
 
 html[data-theme="light"] {
-  --folio-paper: #FBFAF4;
-  --folio-paper-2: #F0F2EB;
-  --folio-paper-3: #E4EAE0;
-  --folio-ink: #20261F;
-  --folio-muted: #687068;
-  --folio-hairline: #D7DACF;
-  --folio-line-strong: #B8C2B1;
-  --folio-moss: #536A4A;
-  --folio-moss-deep: #3F523A;
-  --folio-on-moss: #FBFAF4;
-  --folio-moss-soft: #E4EBDD;
-  --folio-seal: #B2553B;
-  --folio-stack-back-1: #C7D2C3;
-  --folio-stack-back-2: #DCE4D7;
-  --folio-cover-bg: #243026;
-  --folio-cover-bg-2: #1B281F;
-  --folio-cover-ink: #FBFAF4;
-  --folio-cover-muted: rgb(251 250 244 / 0.64);
-  --folio-cover-line: rgb(251 250 244 / 0.2);
-  --folio-cover-seal: #D58B73;
-  --folio-cover-filled: #AFC6A2;
-  --folio-cover-track: rgb(251 250 244 / 0.16);
-  --folio-cover-btn-bg: #D8E4CE;
-  --folio-cover-btn-ink: #1F2B22;
-  --folio-cover-btn-edge: #A7B99D;
-  --folio-shadow-1: 0 1px 1px rgb(20 30 22 / 0.05), 0 10px 24px -16px rgb(20 30 22 / 0.18);
-  --folio-shadow-2: 0 1px 2px rgb(20 30 22 / 0.07), 0 18px 38px -22px rgb(20 30 22 / 0.24);
-  --folio-shadow-lift: 0 2px 4px rgb(20 30 22 / 0.09), 0 26px 48px -20px rgb(20 30 22 / 0.3);
+  --folio-paper: #FFFFFF;
+  --folio-paper-2: #F6F7F4;
+  --folio-paper-3: #ECEEEA;
+  --folio-ink: #1F231F;
+  --folio-muted: #6B7068;
+  --folio-hairline: #E3E5E0;
+  --folio-line-strong: #C9CEC5;
+  --folio-moss: #4F6547;
+  --folio-moss-deep: #40553A;
+  --folio-on-moss: #FBFCF9;
+  --folio-moss-soft: #E9EFE6;
+  --folio-shadow-1: 0 1px 2px rgb(31 35 31 / 0.04), 0 12px 28px -20px rgb(31 35 31 / 0.14);
+  --folio-shadow-2: 0 1px 2px rgb(31 35 31 / 0.05), 0 18px 40px -24px rgb(31 35 31 / 0.18);
+  --folio-shadow-lift: 0 2px 4px rgb(31 35 31 / 0.06), 0 24px 46px -22px rgb(31 35 31 / 0.22);
 }
 
-/* Dashboard-only canvas: cool mist gray-green under the dark cover and warm paper. */
+/* Dashboard-only canvas: neutral gray-white ladder, accent stays inside components. */
 html.dashboard-page {
-  --color-canvas: #121815;
-  --header-bg: rgb(18 24 21 / 0.94);
+  --color-canvas: #141714;
+  --header-bg: rgb(20 23 20 / 0.94);
 }
 
 html.dashboard-page .app-backdrop {
-  background-color: #121815;
+  background-color: #141714;
   background-image: radial-gradient(
     1100px 680px at 50% -380px,
-    rgb(126 163 117 / 0.08),
+    rgb(255 255 255 / 0.025),
     transparent 72%
   );
 }
 
 html.dashboard-page[data-theme="light"] {
-  --color-canvas: #EEF0EA;
-  --header-bg: rgb(238 240 234 / 0.94);
+  --color-canvas: #F3F4F1;
+  --header-bg: rgb(243 244 241 / 0.94);
 }
 
 html.dashboard-page[data-theme="light"] .app-backdrop {
-  background-color: #EEF0EA;
-  background-image: radial-gradient(
-    1100px 620px at 50% -380px,
-    rgb(83 106 74 / 0.05),
-    transparent 72%
-  );
+  background-color: #F3F4F1;
+  background-image: none;
 }
 
 html.dashboard-page[data-theme="light"] .app-backdrop::after {
-  opacity: 0.006;
+  opacity: 0.004;
 }
 
 .folio-serif {
   font-family: var(--font-editorial);
-}
-
-.folio-masthead {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.16em;
-  line-height: 1;
-  color: var(--folio-muted);
-}
-
-.folio-cover .folio-masthead {
-  color: var(--folio-cover-seal);
 }
 
 .dashboard-folio .focus-ring:focus-visible,
@@ -1338,23 +1293,22 @@ html.dashboard-page[data-theme="light"] .app-backdrop::after {
 .folio-paper-btn:focus-visible,
 .folio-text-action:focus-visible,
 .folio-account-trigger:focus-visible,
-.folio-stack-strip:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--folio-moss) 42%, transparent);
+.course-switcher-tab:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--folio-moss) 38%, transparent);
   outline-offset: 2px;
 }
 
-/* Primary ink-stamp button — the single persistent solid action. */
+/* Restrained moss primary button — the single persistent solid action. */
 .dashboard-folio .btn-primary {
   min-height: 44px;
-  border: 1px solid var(--folio-moss-deep);
+  border: 1px solid color-mix(in srgb, var(--folio-moss) 70%, #000);
   border-bottom-width: 2px;
   border-radius: 12px;
   background: var(--folio-moss);
   color: var(--folio-on-moss);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.16),
-    0 1px 0 rgb(30 35 25 / 0.16),
-    0 5px 12px -7px rgb(30 35 25 / 0.38);
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    0 5px 12px -8px rgb(31 35 31 / 0.32);
   filter: none;
   transition:
     transform 160ms var(--ease-standard),
@@ -1368,48 +1322,13 @@ html.dashboard-page[data-theme="light"] .app-backdrop::after {
   transform: translateY(-1px);
   background: color-mix(in srgb, var(--folio-moss) 92%, #000);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.2),
-    0 1px 0 rgb(30 35 25 / 0.18),
-    0 8px 16px -8px rgb(30 35 25 / 0.42);
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    0 8px 16px -9px rgb(31 35 31 / 0.38);
 }
 
 .dashboard-folio .btn-primary:active:not(:disabled) {
   transform: translateY(1px);
   box-shadow: inset 0 2px 4px rgb(15 22 15 / 0.34);
-}
-
-/* The single solid action inside the dark cover is light sage with dark ink. */
-.dashboard-folio .folio-cover .btn-primary {
-  background: var(--folio-cover-btn-bg);
-  color: var(--folio-cover-btn-ink);
-  border-color: transparent;
-  border-bottom: 2px solid var(--folio-cover-btn-edge);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.46),
-    0 5px 12px -7px rgb(0 0 0 / 0.36);
-}
-
-.dashboard-folio .folio-cover .btn-primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--folio-cover-btn-bg) 92%, #fff);
-  color: var(--folio-cover-btn-ink);
-  transform: translateY(-1px);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.5),
-    0 8px 16px -8px rgb(0 0 0 / 0.42);
-}
-
-.dashboard-folio .folio-cover .btn-primary:active:not(:disabled) {
-  transform: translateY(1px);
-  box-shadow: inset 0 2px 4px rgb(32 43 33 / 0.3);
-}
-
-.folio-cta-arrow {
-  display: inline-grid;
-  width: 22px;
-  height: 22px;
-  place-items: center;
-  border-radius: 9999px;
-  background: color-mix(in srgb, var(--folio-on-moss) 18%, transparent);
 }
 
 /* Secondary paper-slip button. */
@@ -1500,11 +1419,11 @@ html.dashboard-page[data-theme="light"] .app-backdrop::after {
 .folio-cover-back {
   position: absolute;
   inset: 6px 0 0 6px;
-  border: 1px solid var(--folio-cover-line);
+  border: 1px solid var(--folio-hairline);
   border-radius: 20px;
-  background: var(--folio-cover-bg-2);
-  box-shadow: 0 12px 24px -16px rgb(12 22 16 / 0.46);
-  transform: rotate(0.55deg);
+  background: var(--folio-paper-2);
+  box-shadow: 0 10px 22px -18px rgb(31 35 31 / 0.2);
+  transform: rotate(0.35deg);
   pointer-events: none;
 }
 
@@ -1513,13 +1432,11 @@ html.dashboard-page[data-theme="light"] .app-backdrop::after {
   z-index: 1;
   overflow: hidden;
   padding: 24px 26px 22px 30px;
-  border: 1px solid var(--folio-cover-line);
+  border: 1px solid var(--folio-hairline);
   border-radius: 20px;
-  background: var(--folio-cover-bg);
-  color: var(--folio-cover-ink);
-  box-shadow:
-    0 2px 4px rgb(15 24 18 / 0.2),
-    0 26px 50px -24px rgb(18 30 22 / 0.55);
+  background: var(--folio-paper);
+  color: var(--folio-ink);
+  box-shadow: var(--folio-shadow-2);
 }
 
 .folio-cover::before {
@@ -1528,17 +1445,13 @@ html.dashboard-page[data-theme="light"] .app-backdrop::after {
   left: 0;
   top: 0;
   bottom: 0;
-  width: 4px;
-  background: linear-gradient(180deg, #9cb391, #536a4a);
+  width: 3px;
+  background: var(--folio-moss);
 }
 
 .folio-stub {
   border-top: 1px dashed var(--folio-hairline);
   border-bottom: 1px dashed var(--folio-hairline);
-}
-
-.folio-cover .folio-stub {
-  border-color: var(--folio-cover-line);
 }
 
 /* Weekly punch ticket. */
@@ -1579,9 +1492,9 @@ html.dashboard-page[data-theme="light"] .app-backdrop::after {
 }
 
 .folio-punched {
-  background: var(--folio-paper-2);
+  background: var(--folio-paper-3);
   box-shadow:
-    inset 0 1px 2px rgb(35 39 31 / 0.16),
+    inset 0 1px 2px rgb(31 35 31 / 0.12),
     0 1px 0 rgb(255 255 255 / 0.48);
 }
 
@@ -1611,88 +1524,52 @@ html[data-theme="dark"] .folio-punched {
   place-items: center;
   border: 1px solid var(--folio-line-strong);
   border-radius: 6px;
-  color: var(--folio-seal);
+  color: var(--folio-moss);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 14px;
   line-height: 1;
   box-shadow: inset 0 1px 1px rgb(35 39 31 / 0.08);
 }
 
-/* Folio stack — up to three paper periodicals per group. */
-.folio-stack {
-  position: relative;
-}
-
-.folio-stack-strip {
-  position: absolute;
+/* Course switcher: one honest card with real course-name tabs. */
+.course-switcher-card {
   display: flex;
-  height: 28px;
-  align-items: center;
-  gap: 8px;
-  padding: 0 14px;
-  overflow: hidden;
-  border: 1px solid var(--folio-hairline);
-  border-bottom: 0;
-  border-radius: 14px 14px 0 0;
-  background: var(--strip-bg, var(--folio-paper-2));
-  color: var(--folio-ink);
-  text-align: left;
-  white-space: nowrap;
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.35),
-    0 -6px 14px -10px rgb(35 39 31 / 0.2);
-  transform: rotate(var(--strip-rot, 0deg));
-  transform-origin: 50% 100%;
-  transition:
-    transform 280ms cubic-bezier(0.2, 0.85, 0.25, 1),
-    border-color 160ms var(--ease-standard),
-    background-color 160ms var(--ease-standard);
-}
-
-.folio-stack-strip:hover {
-  border-color: var(--folio-line-strong);
-  background: var(--folio-paper-3);
-  transform: translateY(-2px) rotate(0deg);
-}
-
-.folio-stack-front-wrap {
-  position: relative;
-  z-index: 10;
-}
-
-.folio-paper-front {
-  position: relative;
-  display: flex;
-  min-height: 198px;
+  min-height: 200px;
   flex-direction: column;
-  padding: 18px 20px;
+  padding: 20px 22px;
   border: 1px solid var(--folio-hairline);
   border-radius: 20px;
   background: var(--folio-paper);
   color: var(--folio-ink);
-  box-shadow: var(--folio-shadow-lift);
-  transform: translateY(-6px);
-  animation: folio-lift 280ms cubic-bezier(0.2, 0.85, 0.25, 1) both;
+  box-shadow: var(--folio-shadow-1);
 }
 
-@keyframes folio-lift {
-  from {
-    opacity: 0.65;
-    transform: translateY(5px) rotate(-0.8deg) scale(0.985);
-    box-shadow: var(--folio-shadow-1);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(-6px) rotate(0deg) scale(1);
-    box-shadow: var(--folio-shadow-lift);
-  }
+.course-switcher-tab {
+  max-width: 100%;
+  border-radius: 8px;
+  padding: 6px 12px;
+  color: var(--folio-muted);
+  font-size: 13px;
+  line-height: 20px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  transition:
+    background-color 160ms var(--ease-standard),
+    color 160ms var(--ease-standard),
+    box-shadow 160ms var(--ease-standard);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .folio-paper-front {
-    animation: none;
-    transform: translateY(-3px);
-  }
+.course-switcher-tab:hover {
+  color: var(--folio-ink);
+}
+
+.course-switcher-tab[aria-selected="true"] {
+  background: var(--folio-paper);
+  color: var(--folio-ink);
+  font-weight: 500;
+  box-shadow:
+    inset 0 -2px 0 var(--folio-moss),
+    0 1px 2px rgb(31 35 31 / 0.05);
 }
 
 /* Account menu paper overlay. */
