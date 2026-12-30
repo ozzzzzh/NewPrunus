@@ -230,10 +230,17 @@ test('demo workspace opens with seeded progress and signs out cleanly', async ({
   // A course already in progress becomes the single primary action; the generator collapses.
   await expect(page.getByRole('link', { name: /Continue learning/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /Continue learning/ })).toHaveClass(/btn-primary/);
-  await expect(page.getByRole('heading', { name: 'All courses' })).toBeVisible();
-  await expect(page.getByText('3 courses · 2 in progress')).toBeVisible();
-  await expect(page.getByRole('heading', { name: /^In progress/ })).toBeVisible();
-  await expect(page.getByRole('heading', { name: /^Completed/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Other courses' })).toBeVisible();
+  // The primary course appears once, only in the Continue learning card.
+  await expect(page.getByRole('link', { name: 'React', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'In progress', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Completed', exact: true })).toHaveCount(0);
+  await expect(page.getByText('3 courses · 2 in progress')).toHaveCount(0);
+  const quizRow = page.locator('article').filter({ hasText: 'PostgreSQL Performance Tuning' });
+  await expect(quizRow.getByText('Best 60%')).toBeVisible();
+  await expect(quizRow.getByText(/attempt|10m/)).toHaveCount(0);
+  await expect(quizRow.getByText('Continue')).toHaveCount(0);
+  await expect(page.getByText('Python', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Last 7 days' })).toBeVisible();
   await expect(page.getByText('Today')).toBeVisible();
   await expect(page.getByRole('button', { name: /Learn something new/ })).toBeVisible();
@@ -1321,15 +1328,16 @@ test('guided tour, profile plan, progress page and legal footer work together', 
     .getByRole('link', { name: 'Dashboard', exact: true })
     .click();
   await expect(page.getByRole('button', { name: 'Start the 5-minute tour' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'All courses' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: /^Not started/ })).toBeVisible();
-  await expect(page.getByText('1 course', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Other courses' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Not started', exact: true })).toBeVisible();
+  await expect(page.getByText('1 course', { exact: true })).toHaveCount(0);
   await expect(
     page.getByRole('link', { name: 'The 5-minute Skilltrail tour', exact: true }),
   ).toBeVisible();
   const tourRow = page.locator('article').filter({ hasText: 'The 5-minute Skilltrail tour' });
-  await expect(tourRow.getByText(/Not started · 15m/)).toBeVisible();
   await expect(tourRow.getByRole('progressbar')).toHaveCount(0);
+  await expect(tourRow.getByText(/Not started|15m/)).toHaveCount(0);
+  await expect(tourRow.locator('p')).toHaveCount(0);
   await expect(page.getByText('Active paths')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Account menu' }).click();

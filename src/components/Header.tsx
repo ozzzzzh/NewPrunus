@@ -22,7 +22,7 @@ interface NavItem {
 }
 
 const menuItemClass =
-  'focus-ring flex min-h-9 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-slate-300 transition hover:bg-[var(--surface-hover)] hover:text-white';
+  'focus-ring flex min-h-9 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] text-slate-300 transition hover:bg-[var(--surface-hover)] hover:text-white';
 
 export function Header() {
   const { user, account } = useAppData();
@@ -113,11 +113,11 @@ export function Header() {
                 <div
                   role="menu"
                   aria-label={t('Account menu')}
-                  className="absolute right-0 top-[calc(100%+8px)] z-50 w-64 rounded-xl border border-[var(--line)] bg-[var(--surface-popover)] p-1.5 shadow-[var(--elev-2)]"
+                  className="absolute right-0 top-[calc(100%+8px)] z-50 w-56 rounded-xl border border-[var(--line)] bg-[var(--surface-popover)] p-1.5 shadow-[var(--elev-2)]"
                 >
                   <div className="px-3 py-2">
-                    <p className="truncate text-sm font-semibold text-white">{user.name}</p>
-                    <p className="mt-0.5 truncate text-[13px] text-slate-400">{user.email}</p>
+                    <p className="truncate text-[13px] font-semibold text-white">{user.name}</p>
+                    <p className="mt-0.5 truncate text-xs text-slate-400">{user.email}</p>
                   </div>
                   <div className="my-1 h-px bg-[var(--line-subtle)]" role="separator" />
 
@@ -139,7 +139,7 @@ export function Header() {
                     <CreditCard className="h-4 w-4 text-slate-500" strokeWidth={1.8} />
                     <span className="flex-1">{t('Plan and usage')}</span>
                     {account?.plan ? (
-                      <span className="rounded-md bg-brand-500/10 px-2 py-0.5 text-[11px] font-medium text-brand-200">
+                      <span className="rounded-md bg-brand-500/10 px-2 py-0.5 text-xs font-medium text-brand-200">
                         {planDisplayName(account.plan, language)}
                       </span>
                     ) : null}

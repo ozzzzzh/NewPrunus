@@ -897,7 +897,9 @@ const ZH: Record<string, string> = {
   "Last 7 days": "最近 7 天",
   "{count} courses · {active} in progress": "{count} 门课程 · {active} 门进行中",
   "1 course": "1 门课程",
-  "1 course · {active} in progress": "1 门课程 · {active} 门进行中"
+  "1 course · {active} in progress": "1 门课程 · {active} 门进行中",
+  "Best {score}%": "最佳 {score}%",
+  "Other courses": "其他课程"
 };
 
 export function detectInitialLanguage(): UiLanguage {

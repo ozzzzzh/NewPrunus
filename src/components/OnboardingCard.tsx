@@ -22,11 +22,10 @@ export function OnboardingCard() {
   const lessons = course.modules.flatMap((module) => module.lessons);
 
   return (
-    <section className="relative overflow-hidden rounded-2xl border border-brand-400/20 bg-[linear-gradient(135deg,rgba(126,163,117,0.10),rgba(36,38,31,0.32)_58%,rgba(34,211,238,0.04))] p-5 sm:p-6">
-      <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-brand-400/10 blur-3xl" />
-      <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+    <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface-faint)] p-5 sm:p-6">
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
         <div className="max-w-2xl">
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-brand-400/25 bg-brand-500/10 px-2.5 py-1 text-[11px] font-medium text-brand-200">
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--line)] bg-transparent px-2.5 py-1 text-[11px] font-medium text-slate-300">
             <Compass className="h-3.5 w-3.5" />
             {t('Guided tour')}
           </span>
@@ -40,7 +39,7 @@ export function OnboardingCard() {
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-400">
             <span className="inline-flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-brand-300" />
+              <Sparkles className="h-3.5 w-3.5 text-slate-400" />
               {t('{count} short lessons', { count: lessons.length })}
             </span>
             <span>{t('{minutes} min', { minutes: course.estimatedMinutes })}</span>
@@ -51,7 +50,7 @@ export function OnboardingCard() {
           <div className="hidden max-w-xs rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] p-3 text-xs leading-5 text-slate-400 lg:block">
             {lessons.map((lesson, index) => (
               <p key={lesson.id} className="flex items-start gap-2 py-0.5">
-                <span className="font-mono text-[10px] text-brand-300">
+                <span className="font-mono text-xs text-slate-500">
                   {String(index + 1).padStart(2, '0')}
                 </span>
                 <span>{lesson.title}</span>

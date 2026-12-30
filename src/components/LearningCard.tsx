@@ -4,7 +4,6 @@ import { useAppPreferences } from '../context/AppContext';
 import type { Translator } from '../i18n';
 import type { LearningItem } from '../types';
 import {
-  cn,
   formatDuration,
   getCompletedUnits,
   getItemProgress,
@@ -30,6 +29,20 @@ function progressCaption(item: LearningItem, t: Translator): string {
   return t('{done} of {total} sections read', { done, total });
 }
 
+function compactStatus(item: LearningItem, t: Translator): string | null {
+  if (item.type === 'quiz') {
+    return item.progress.bestScore !== null
+      ? t('Best {score}%', { score: item.progress.bestScore })
+      : null;
+  }
+  if (item.type === 'course') {
+    const done = getCompletedUnits(item);
+    const total = getTotalUnits(item);
+    return done > 0 ? `${done}/${total}` : null;
+  }
+  return null;
+}
+
 export function LearningCard({
   item,
   onDelete,
@@ -43,6 +56,42 @@ export function LearningCard({
   const progress = getItemProgress(item);
   const complete = isItemComplete(item);
   const started = progress > 0 && !complete;
+  const nextStep = getNextLearningStep(item);
+
+  if (variant === 'dashboard') {
+    const status = started ? compactStatus(item, t) : null;
+    return (
+      <article>
+        <Link
+          to={`/learn/${item.id}`}
+          className="group -mx-3 flex min-h-[60px] items-center justify-between gap-5 rounded-xl px-3 py-4 transition hover:bg-[var(--surface-faint)] focus-visible:bg-[var(--surface-faint)]"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-[16px] font-semibold leading-6 tracking-tight text-white">
+              {item.title}
+            </span>
+            {started && item.type === 'course' ? (
+              <span className="mt-1 block text-[13px] leading-5 text-slate-400">
+                {t('Next: {title}', { title: nextStep.title })} ·{' '}
+                {formatDuration(nextStep.minutes, language)}
+              </span>
+            ) : null}
+          </span>
+          <span className="flex shrink-0 items-center gap-3">
+            {status ? (
+              <span className="text-[13px] font-medium tabular-nums text-slate-400">{status}</span>
+            ) : null}
+            <ArrowRight
+              aria-hidden="true"
+              className="h-4 w-4 text-slate-500 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-visible:opacity-100"
+              strokeWidth={1.8}
+            />
+          </span>
+        </Link>
+      </article>
+    );
+  }
+
   const cta = complete ? t('Review') : started ? t('Continue') : t('Start');
   const duration = formatDuration(item.estimatedMinutes, language);
   const statusText =
@@ -52,17 +101,9 @@ export function LearningCard({
         : t('Not started')
       : progressCaption(item, t);
   const typeLabel = t(TYPE_META[item.type].label);
-  const nextStep = getNextLearningStep(item);
 
   return (
-    <article
-      className={cn(
-        'group relative border-b border-[var(--line)] py-5 last:border-b-0',
-        variant === 'dashboard' &&
-          started &&
-          'border-l-[3px] border-l-brand-400 bg-brand-500/[0.045] pl-4 pr-2 sm:pl-5',
-      )}
-    >
+    <article className="group relative border-b border-[var(--line)] py-5 last:border-b-0">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-slate-400">
@@ -85,14 +126,7 @@ export function LearningCard({
               {item.title}
             </Link>
           </h3>
-          {variant === 'dashboard' && started && item.type === 'course' ? (
-            <p className="mt-1.5 text-sm leading-6 text-slate-300">
-              {t('Next: {title}', { title: nextStep.title })} ·{' '}
-              {formatDuration(nextStep.minutes, language)}
-            </p>
-          ) : (
-            <p className="mt-1 line-clamp-2 text-sm leading-6 text-slate-300">{item.description}</p>
-          )}
+          <p className="mt-1 line-clamp-2 text-sm leading-6 text-slate-300">{item.description}</p>
         </div>
 
         <div className="flex shrink-0 items-center justify-between gap-4 sm:w-[300px] sm:justify-end">

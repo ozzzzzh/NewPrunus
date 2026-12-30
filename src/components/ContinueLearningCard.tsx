@@ -52,12 +52,9 @@ export function ContinueLearningCard({ item }: { item: LearningItem }) {
     >
       <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <p className="text-xs font-semibold tracking-[0.12em] text-brand-300">
-            {t('Continue learning')}
-          </p>
           <h2
             id="continue-learning-title"
-            className="mt-1.5 font-display text-[20px] font-semibold leading-snug tracking-tight text-white sm:text-[22px]"
+            className="font-display text-[20px] font-semibold leading-snug tracking-tight text-white sm:text-[22px]"
           >
             <Link
               to={next.href}
@@ -84,7 +81,7 @@ export function ContinueLearningCard({ item }: { item: LearningItem }) {
               height="h-1.5"
               label={t('{title} progress', { title: item.title })}
             />
-            <span className="shrink-0 text-xs text-slate-400">{progressText(item, t)}</span>
+            <span className="shrink-0 text-[13px] text-slate-400">{progressText(item, t)}</span>
           </div>
         </div>
         <Link
