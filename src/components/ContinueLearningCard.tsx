@@ -9,31 +9,18 @@ import {
   getItemProgress,
   getTotalUnits,
 } from '../lib/utils';
+import { getNextLearningStep } from '../lib/nextStep';
 import { ProgressBar } from './Progress';
 
 function nextStep(item: LearningItem, t: Translator) {
-  if (item.type === 'course') {
-    const done = new Set(item.progress.completedLessonIds);
-    for (const module of item.modules) {
-      for (const lesson of module.lessons) {
-        if (done.has(lesson.id)) continue;
-        return {
-          title: lesson.title,
-          minutes: Math.max(1, Math.round(Number(lesson.minutes) || 20)),
-          href: `/learn/${item.id}?lesson=${encodeURIComponent(lesson.id)}`,
-        };
-      }
-    }
-    return { title: item.title, minutes: item.estimatedMinutes, href: `/learn/${item.id}` };
-  }
+  const step = getNextLearningStep(item);
   if (item.type === 'quiz') {
     return {
+      ...step,
       title: t('{count} questions', { count: item.questions.length }),
-      minutes: item.estimatedMinutes,
-      href: `/learn/${item.id}`,
     };
   }
-  return { title: item.title, minutes: item.estimatedMinutes, href: `/learn/${item.id}` };
+  return step;
 }
 
 function progressText(item: LearningItem, t: Translator): string {

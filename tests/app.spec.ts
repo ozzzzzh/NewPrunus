@@ -231,6 +231,11 @@ test('demo workspace opens with seeded progress and signs out cleanly', async ({
   await expect(page.getByRole('link', { name: /Continue learning/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /Continue learning/ })).toHaveClass(/btn-primary/);
   await expect(page.getByRole('heading', { name: 'All courses' })).toBeVisible();
+  await expect(page.getByText('3 courses · 2 in progress')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^In progress/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Completed/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Last 7 days' })).toBeVisible();
+  await expect(page.getByText('Today')).toBeVisible();
   await expect(page.getByRole('button', { name: /Learn something new/ })).toBeVisible();
   await expect(page.getByLabel('Learning goal')).toHaveCount(0);
   await page.getByRole('button', { name: /Learn something new/ }).click();
@@ -1317,6 +1322,8 @@ test('guided tour, profile plan, progress page and legal footer work together', 
     .click();
   await expect(page.getByRole('button', { name: 'Start the 5-minute tour' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'All courses' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Not started/ })).toBeVisible();
+  await expect(page.getByText('1 course', { exact: true })).toBeVisible();
   await expect(
     page.getByRole('link', { name: 'The 5-minute Skilltrail tour', exact: true }),
   ).toBeVisible();

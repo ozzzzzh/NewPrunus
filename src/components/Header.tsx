@@ -22,7 +22,7 @@ interface NavItem {
 }
 
 const menuItemClass =
-  'focus-ring flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-slate-300 transition hover:bg-[var(--surface-hover)] hover:text-white';
+  'focus-ring flex min-h-9 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-slate-300 transition hover:bg-[var(--surface-hover)] hover:text-white';
 
 export function Header() {
   const { user, account } = useAppData();
@@ -117,7 +117,7 @@ export function Header() {
                 >
                   <div className="px-3 py-2">
                     <p className="truncate text-sm font-semibold text-white">{user.name}</p>
-                    <p className="mt-0.5 truncate text-xs text-slate-400">{user.email}</p>
+                    <p className="mt-0.5 truncate text-[13px] text-slate-400">{user.email}</p>
                   </div>
                   <div className="my-1 h-px bg-[var(--line-subtle)]" role="separator" />
 

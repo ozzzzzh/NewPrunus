@@ -892,8 +892,12 @@ const ZH: Record<string, string> = {
   "View calendar": "查看日历",
   "{count} courses": "{count} 门课程",
   "{count} courses · Recently studying: {title}": "{count} 门课程 · 最近在学：{title}",
-  "{days}/{target} days · {minutes} min studied": "本周 {days}/{target} 天 · 已学 {minutes} 分钟",
-  "{days}/{target} days · {steps} steps": "本周 {days}/{target} 天 · {steps} 个步骤"
+  "{days}/{target} days · {minutes} min studied": "最近 7 天 {days}/{target} 天 · 已学 {minutes} 分钟",
+  "{days}/{target} days · {steps} steps": "最近 7 天 {days}/{target} 天 · {steps} 个步骤",
+  "Last 7 days": "最近 7 天",
+  "{count} courses · {active} in progress": "{count} 门课程 · {active} 门进行中",
+  "1 course": "1 门课程",
+  "1 course · {active} in progress": "1 门课程 · {active} 门进行中"
 };
 
 export function detectInitialLanguage(): UiLanguage {

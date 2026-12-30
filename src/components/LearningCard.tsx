@@ -11,6 +11,7 @@ import {
   getTotalUnits,
   isItemComplete,
 } from '../lib/utils';
+import { getNextLearningStep } from '../lib/nextStep';
 import { TYPE_META } from '../lib/visuals';
 import { ProgressBar } from './Progress';
 
@@ -51,6 +52,7 @@ export function LearningCard({
         : t('Not started')
       : progressCaption(item, t);
   const typeLabel = t(TYPE_META[item.type].label);
+  const nextStep = getNextLearningStep(item);
 
   return (
     <article
@@ -83,12 +85,19 @@ export function LearningCard({
               {item.title}
             </Link>
           </h3>
-          <p className="mt-1 line-clamp-1 text-sm leading-6 text-slate-400">{item.description}</p>
+          {variant === 'dashboard' && started && item.type === 'course' ? (
+            <p className="mt-1.5 text-sm leading-6 text-slate-300">
+              {t('Next: {title}', { title: nextStep.title })} ·{' '}
+              {formatDuration(nextStep.minutes, language)}
+            </p>
+          ) : (
+            <p className="mt-1 line-clamp-2 text-sm leading-6 text-slate-300">{item.description}</p>
+          )}
         </div>
 
-        <div className="flex shrink-0 items-center justify-between gap-4 sm:w-[270px] sm:justify-end">
+        <div className="flex shrink-0 items-center justify-between gap-4 sm:w-[300px] sm:justify-end">
           <div className="min-w-0 sm:flex-1">
-            <p className="truncate text-xs text-slate-400">
+            <p className="text-xs leading-5 text-slate-400">
               {statusText} · {duration}
             </p>
             {started ? (
