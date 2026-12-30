@@ -253,7 +253,7 @@ export function Library() {
           {filtered.length > 0 ? (
             <div className="mt-4 border-t border-[var(--line)]">
               {filtered.map((item) => (
-                <LearningCard key={item.id} item={item} onDelete={setPendingDelete} />
+                <LearningCard key={item.id} item={item} variant="library" onDelete={setPendingDelete} />
               ))}
             </div>
           ) : (

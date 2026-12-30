@@ -878,7 +878,22 @@ const ZH: Record<string, string> = {
   "{days} active days · {events} steps": "{days} 天有学习记录 · {events} 个步骤",
   "{done} of {target} planned steps completed today": "今日已完成 {done}/{target} 个计划步骤",
   "{minutes} min/day": "{minutes} 分钟/天",
-  "{plan} plan": "{plan}套餐"
+  "{plan} plan": "{plan}套餐",
+  "Account menu": "账户菜单",
+  "Adjust for my level (optional)": "按我的情况调整（可选）",
+  "Adjust plan": "调整计划",
+  "All courses": "全部课程",
+  "Create another course or quiz for a new goal.": "为新的目标创建另一门课程或测验。",
+  "Learn something new": "学点新的",
+  "Learning rhythm": "学习节奏",
+  "New plan": "新建方案",
+  "Next: {title}": "下一节：{title}",
+  "This week's rhythm": "本周学习节奏",
+  "View calendar": "查看日历",
+  "{count} courses": "{count} 门课程",
+  "{count} courses · Recently studying: {title}": "{count} 门课程 · 最近在学：{title}",
+  "{days}/{target} days · {minutes} min studied": "本周 {days}/{target} 天 · 已学 {minutes} 分钟",
+  "{days}/{target} days · {steps} steps": "本周 {days}/{target} 天 · {steps} 个步骤"
 };
 
 export function detectInitialLanguage(): UiLanguage {

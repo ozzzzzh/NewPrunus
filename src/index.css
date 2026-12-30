@@ -888,9 +888,15 @@ html[data-theme="light"] .reading-quote {
 .generator-panel {
   position: relative;
   border: 1px solid var(--line);
-  border-radius: var(--radius-panel);
+  border-radius: 24px;
   background: var(--surface-raised);
   box-shadow: var(--elev-2);
+}
+
+.generator-panel--secondary {
+  background: transparent;
+  box-shadow: none;
+  border-color: var(--line);
 }
 
 .soft-card {

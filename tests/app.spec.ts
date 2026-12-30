@@ -11,10 +11,7 @@ async function signUpTestUser(page: Page, name: string, email: string) {
 }
 
 async function upgradeToBasicViaTestCheckout(page: Page) {
-  await page
-    .getByRole('navigation', { name: 'Primary' })
-    .getByRole('link', { name: 'Pricing' })
-    .click();
+  await page.goto('/pricing');
   await page.getByRole('button', { name: 'Choose Basic' }).click();
   const dialog = page.getByRole('dialog', { name: 'Test payment' });
   await expect(dialog).toBeVisible();
@@ -46,11 +43,29 @@ test('validates an empty goal and fills a suggested topic', async ({ page }) => 
   await expect(page.getByRole('alert')).toContainText('Tell us what you want to learn first.');
 
   const input = page.getByLabel('Learning goal');
+  await expect(page.getByRole('button', { name: 'React', exact: true })).toBeVisible();
   await input.fill('something');
   await expect(page.getByRole('alert')).toHaveCount(0);
+  // Suggestions appear only while the empty goal field is focused.
+  await expect(page.getByRole('button', { name: 'React', exact: true })).toHaveCount(0);
 
+  await input.fill('');
   await page.getByRole('button', { name: 'React', exact: true }).click();
   await expect(input).toHaveValue('React');
+  await expect(page.getByRole('button', { name: 'React', exact: true })).toHaveCount(0);
+
+  // Personalisation is collapsed to a summary and uses explicit check states when expanded.
+  await expect(page.getByText('Starting from scratch · 3–5h/week')).toBeVisible();
+  const adjust = page.getByRole('button', { name: 'Adjust for my level (optional)' });
+  await adjust.click();
+  await page.getByRole('button', { name: 'Some exposure' }).click();
+  await expect(page.getByRole('button', { name: 'Some exposure' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.getByRole('button', { name: '6–10h' }).click();
+  await adjust.click();
+  await expect(page.getByText('Some exposure · 6–10h/week')).toBeVisible();
 
   await page.getByRole('tab', { name: 'Quiz' }).click();
   await expect(input).toHaveValue('React');
@@ -212,9 +227,17 @@ test('demo workspace opens with seeded progress and signs out cleanly', async ({
   await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
   await page.getByRole('button', { name: /Explore the demo workspace/ }).click();
 
-  await expect(
-    page.getByRole('heading', { name: 'Pick up where you left off' }),
-  ).toBeVisible();
+  // A course already in progress becomes the single primary action; the generator collapses.
+  await expect(page.getByRole('link', { name: /Continue learning/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Continue learning/ })).toHaveClass(/btn-primary/);
+  await expect(page.getByRole('heading', { name: 'All courses' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Learn something new/ })).toBeVisible();
+  await expect(page.getByLabel('Learning goal')).toHaveCount(0);
+  await page.getByRole('button', { name: /Learn something new/ }).click();
+  await expect(page.getByLabel('Learning goal')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Generate learning plan' })).toHaveClass(
+    /btn-secondary/,
+  );
   // Calendar and statistics moved off the landing page to the dedicated Progress page.
   await expect(page.getByText('Active paths')).toHaveCount(0);
   await page
@@ -237,7 +260,8 @@ test('demo workspace opens with seeded progress and signs out cleanly', async ({
     page.getByRole('heading', { name: 'PostgreSQL Performance Tuning', exact: true }),
   ).toBeVisible();
 
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page.getByRole('button', { name: 'Get started' })).toBeVisible();
 
   await page.goto('/library');
@@ -532,6 +556,7 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
 
   await page.goto('/');
   await signUpTestUser(page, 'Outline Tester', 'outline@example.com');
+  await page.getByRole('button', { name: 'Adjust for my level (optional)' }).click();
   await expect(page.getByText('LLM mock-tutor')).toBeVisible();
 
   await page.getByLabel('Learning goal').fill('Rust ownership');
@@ -1041,6 +1066,7 @@ test('falls back to local generation when the external LLM request fails', async
 
   await page.goto('/');
   await signUpTestUser(page, 'Fallback Tester', 'fallback@example.com');
+  await page.getByRole('button', { name: 'Adjust for my level (optional)' }).click();
   await expect(page.getByText('LLM broken-model')).toBeVisible();
 
   await page.getByLabel('Learning goal').fill('Rust ownership');
@@ -1240,10 +1266,7 @@ test('upgrades a plan through test checkout and persists the account subscriptio
   await page.goto('/');
   await signUpTestUser(page, 'Billing Tester', 'billing@example.com');
 
-  await page
-    .getByRole('navigation', { name: 'Primary' })
-    .getByRole('link', { name: 'Pricing' })
-    .click();
+  await page.goto('/pricing');
   await expect(page.getByRole('heading', { name: 'Plans for steady learning' })).toBeVisible();
   await expect(page.getByText('Test payment mode is enabled. No real charges will be made.')).toBeVisible();
   await page.getByRole('button', { name: 'Choose Basic' }).click();
@@ -1293,13 +1316,17 @@ test('guided tour, profile plan, progress page and legal footer work together', 
     .getByRole('link', { name: 'Dashboard', exact: true })
     .click();
   await expect(page.getByRole('button', { name: 'Start the 5-minute tour' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Pick up where you left off' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'All courses' })).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'The 5-minute Skilltrail tour', exact: true }),
+  ).toBeVisible();
+  const tourRow = page.locator('article').filter({ hasText: 'The 5-minute Skilltrail tour' });
+  await expect(tourRow.getByText(/Not started · 15m/)).toBeVisible();
+  await expect(tourRow.getByRole('progressbar')).toHaveCount(0);
   await expect(page.getByText('Active paths')).toHaveCount(0);
 
-  await page
-    .getByRole('navigation', { name: 'Primary' })
-    .getByRole('link', { name: 'Profile', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('menuitem', { name: 'Profile' }).click();
   await expect(page).toHaveURL(/\/profile$/);
   await expect(page.getByRole('heading', { name: 'Your learning space' })).toBeVisible();
 

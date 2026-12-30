@@ -1,5 +1,11 @@
 import type { StudyPlanSettings, UserData } from '../types';
-import { dateKey, getSupportedData, isItemComplete, startOfDay } from './utils';
+import {
+  dateKey,
+  getRecentDaysActivity,
+  getSupportedData,
+  isItemComplete,
+  startOfDay,
+} from './utils';
 
 export const DEFAULT_STUDY_PLAN: StudyPlanSettings = { dailyMinutes: 30, daysPerWeek: 7 };
 export const MIN_DAILY_MINUTES = 10;
@@ -254,6 +260,67 @@ export function buildMonthCalendar(
     });
   }
   return cells;
+}
+
+export interface WeeklyRhythmSummary {
+  activeDays: number;
+  targetDays: number;
+  steps: number;
+  minutes: number;
+  percent: number;
+  days: ReturnType<typeof getRecentDaysActivity>;
+}
+
+/**
+ * Rolling 7-day rhythm for the dashboard sidebar. Minutes are counted from
+ * real lesson metadata for lessons completed in the window; other activity
+ * kinds still count toward days/steps.
+ */
+export function getWeeklyRhythm(
+  data: UserData,
+  now: Date = new Date(),
+  locale = 'en-US',
+): WeeklyRhythmSummary {
+  const supported = getSupportedData(data);
+  const days = getRecentDaysActivity(supported.activity, 7, now, locale);
+  const activeDays = days.filter((day) => day.count > 0).length;
+  const steps = days.reduce((sum, day) => sum + day.count, 0);
+  const weekStart = startOfDay(now);
+  weekStart.setDate(weekStart.getDate() - 6);
+  const startMs = weekStart.getTime();
+  const seen = new Set<string>();
+  let minutes = 0;
+  for (const event of [...supported.activity].sort(
+    (a, b) => new Date(a.at).getTime() - new Date(b.at).getTime(),
+  )) {
+    const at = new Date(event.at).getTime();
+    if (at < startMs || at > now.getTime()) continue;
+    if (event.kind !== 'lesson') continue;
+    const item = supported.items.find((entry) => entry.id === event.itemId);
+    if (!item || item.type !== 'course') continue;
+    const key = `${event.itemId}:${event.unitId ?? event.label}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    for (const module of item.modules) {
+      const lesson = module.lessons.find(
+        (entry) =>
+          (event.unitId ? entry.id === event.unitId : false) || entry.title === event.label,
+      );
+      if (lesson) {
+        minutes += Math.max(1, Math.round(Number(lesson.minutes) || 20));
+        break;
+      }
+    }
+  }
+  const targetDays = normalizeStudyPlan(data.studyPlan).daysPerWeek;
+  return {
+    activeDays,
+    targetDays,
+    steps,
+    minutes,
+    percent: targetDays > 0 ? Math.min(100, Math.round((activeDays / targetDays) * 100)) : 0,
+    days,
+  };
 }
 
 export function monthActivityStats(activity: { at: string }[], year: number, monthIndex: number) {

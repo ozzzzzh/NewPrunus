@@ -22,15 +22,15 @@ export function OnboardingCard() {
   const lessons = course.modules.flatMap((module) => module.lessons);
 
   return (
-    <section className="relative mt-6 overflow-hidden rounded-[var(--radius-panel)] border border-brand-400/25 bg-[linear-gradient(135deg,rgba(126,163,117,0.16),rgba(36,38,31,0.5)_58%,rgba(34,211,238,0.07))] p-5 shadow-[var(--elev-2)] sm:p-6">
+    <section className="relative overflow-hidden rounded-2xl border border-brand-400/20 bg-[linear-gradient(135deg,rgba(126,163,117,0.10),rgba(36,38,31,0.32)_58%,rgba(34,211,238,0.04))] p-5 sm:p-6">
       <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-brand-400/10 blur-3xl" />
       <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
         <div className="max-w-2xl">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-400/25 bg-brand-500/10 px-2.5 py-1 text-[11px] font-medium text-brand-200">
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-brand-400/25 bg-brand-500/10 px-2.5 py-1 text-[11px] font-medium text-brand-200">
             <Compass className="h-3.5 w-3.5" />
             {t('Guided tour')}
           </span>
-          <h2 className="mt-3 font-display text-xl font-bold tracking-tight text-white sm:text-2xl">
+          <h2 className="mt-3 font-display text-[19px] font-semibold tracking-tight text-white">
             {t('New here? Learn the loop in 5 minutes')}
           </h2>
           <p className="mt-2 text-sm leading-6 text-slate-300">
@@ -61,7 +61,7 @@ export function OnboardingCard() {
           <button
             type="button"
             onClick={start}
-            className="btn-primary focus-ring inline-flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold text-white"
+            className="btn-secondary focus-ring inline-flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold text-slate-100"
           >
             {t('Start the 5-minute tour')}
             <ArrowRight className="h-4 w-4" />

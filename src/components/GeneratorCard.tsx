@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertCircle, Loader2, Sparkles } from 'lucide-react';
+import { AlertCircle, Check, ChevronDown, Loader2, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { useAppActions, useAppPreferences } from '../context/AppContext';
 import { generateLocalLearningItem } from '../engine/local';
 import { GenerationProgress } from './GenerationProgress';
@@ -80,6 +80,40 @@ const LOADING_STEPS: Record<LearningType, string[]> = {
   quiz: ['Reading your goal', 'Choosing checks for understanding', 'Writing clear explanations'],
 };
 
+const LEVEL_OPTIONS: ReadonlyArray<readonly ['new' | 'some' | 'confident', string]> = [
+  ['new', 'Starting from scratch'],
+  ['some', 'Some exposure'],
+  ['confident', 'Confident with basics'],
+];
+
+const WEEKLY_OPTIONS: ReadonlyArray<readonly [number, string, string]> = [
+  [90, '< 2h', '< 2 小时'],
+  [240, '3–5h', '3–5 小时'],
+  [480, '6–10h', '6–10 小时'],
+];
+
+function hintSummary(language: UiLanguage, hints: GoalHints): string {
+  const zh = language === 'zh';
+  const level = hints.currentLevel
+    ? zh
+      ? { new: '零基础', some: '有一些了解', confident: '基础扎实' }[hints.currentLevel]
+      : {
+          new: 'Starting from scratch',
+          some: 'Some exposure',
+          confident: 'Confident with basics',
+        }[hints.currentLevel]
+    : zh
+      ? '零基础'
+      : 'Starting from scratch';
+  const time = hints.weeklyMinutes
+    ? (WEEKLY_OPTIONS.find(([minutes]) => minutes === hints.weeklyMinutes)?.[zh ? 2 : 1] ??
+      (zh ? '3–5 小时' : '3–5h'))
+    : zh
+      ? '3–5 小时'
+      : '3–5h';
+  return zh ? `${level} · 每周 ${time}` : `${level} · ${time}/week`;
+}
+
 const LOCAL_STATUS: LlmStatus = {
   configured: false,
   engine: 'local',
@@ -111,7 +145,7 @@ function EnginePill({ status, className }: { status: LlmStatus | null; className
     <span
       title={title}
       className={cn(
-        'inline-flex items-center gap-1.5 text-[10px] font-medium text-slate-500',
+        'inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400',
         className,
       )}
     >
@@ -131,7 +165,11 @@ function EnginePill({ status, className }: { status: LlmStatus | null; className
   );
 }
 
-export function GeneratorCard() {
+export function GeneratorCard({
+  emphasis = 'primary',
+}: {
+  emphasis?: 'primary' | 'secondary';
+}) {
   const { addItem, notify, refreshAccount, openAuth } = useAppActions();
   const { language, t } = useAppPreferences();
   const navigate = useNavigate();
@@ -139,6 +177,8 @@ export function GeneratorCard() {
   const requestRef = useRef<AbortController | null>(null);
   const [type, setType] = useState<LearningType>('course');
   const [topic, setTopic] = useState('');
+  const [inputFocused, setInputFocused] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [usingLlm, setUsingLlm] = useState(false);
@@ -243,8 +283,10 @@ export function GeneratorCard() {
   const setHintPatch = (patch: Partial<GoalHints>) => {
     setHints((current) => {
       const next = { ...current, ...patch };
-      if (patch.currentLevel === undefined) delete next.currentLevel;
-      if (patch.weeklyMinutes === undefined) delete next.weeklyMinutes;
+      // Only clear a key that was explicitly toggled off; changing the other
+      // hint must keep the existing selection in place.
+      if ('currentLevel' in patch && patch.currentLevel === undefined) delete next.currentLevel;
+      if ('weeklyMinutes' in patch && patch.weeklyMinutes === undefined) delete next.weeklyMinutes;
       return next;
     });
   };
@@ -532,166 +574,76 @@ export function GeneratorCard() {
     await runGeneration(value, freshStatus ?? LOCAL_STATUS);
   };
 
+  const suggestionsVisible =
+    inputFocused &&
+    topic.trim().length === 0 &&
+    !loading &&
+    !contractLoading &&
+    !confirming &&
+    !contractStep;
+  const generatorIsPrimary = emphasis === 'primary';
+
   return (
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="generator-panel overflow-hidden rounded-[var(--radius-panel)] p-5 sm:p-7 lg:p-8"
+      className={cn(
+        'generator-panel overflow-hidden p-5 sm:p-6',
+        !generatorIsPrimary && 'generator-panel--secondary',
+      )}
     >
       <div className="relative">
-        <h2 className="font-display text-2xl font-bold tracking-tight text-white sm:text-[28px]">
+        <h2 className="text-[15px] font-medium leading-6 text-slate-200">
           {t('What do you want to learn?')}
         </h2>
 
-        <div className="relative mt-5">
-          <label htmlFor="learning-goal" className="sr-only">
-            {t('Learning goal')}
-          </label>
-          <input
-            id="learning-goal"
-            ref={inputRef}
-            type="text"
-            value={topic}
-            onChange={(event) => {
-              setTopic(event.target.value);
-              if (confirming) {
-                setConfirming(false);
-                setBrief({});
-              }
-              if (contractStep) {
-                setContractStep(false);
-                setContracts([]);
-              }
-              if (error) setError(null);
-            }}
-            readOnly={loading || contractLoading}
-            maxLength={140}
-            placeholder={PLACEHOLDERS[language][type]}
-            autoComplete="off"
-            aria-invalid={Boolean(error)}
-            aria-describedby={error ? 'generator-error' : undefined}
-            className={cn(
-              'h-[62px] w-full rounded-2xl border bg-[var(--surface-input)] px-5 text-base text-white outline-none transition placeholder:text-slate-500 read-only:opacity-70 sm:text-[17px]',
-              error
-                ? 'border-rose-400/50 focus:border-rose-400 focus:ring-4 focus:ring-rose-500/10'
-                : 'border-[var(--line)] focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10',
-            )}
-          />
-          {error ? (
-            <p
-              id="generator-error"
-              role="alert"
-              className="mt-2 flex items-center gap-1.5 text-xs font-medium text-rose-300"
-            >
-              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-              {error}
-            </p>
-          ) : null}
-        </div>
-
-        {type === 'course' && !confirming && !contractStep ? (
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-slate-500">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span>{t('Your starting point')}</span>
-              {(
-                [
-                  ['new', 'Starting from scratch'],
-                  ['some', 'Some exposure'],
-                  ['confident', 'Confident with basics'],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={hints.currentLevel === value}
-                  disabled={loading || contractLoading}
-                  onClick={() =>
-                    setHintPatch({ currentLevel: hints.currentLevel === value ? undefined : value })
-                  }
-                  className={cn(
-                    'focus-ring rounded-full border px-2.5 py-1 transition disabled:opacity-50',
-                    hints.currentLevel === value
-                      ? 'border-brand-400/40 bg-brand-500/10 text-brand-200'
-                      : 'border-[var(--line-subtle)] bg-[var(--surface-faint)] text-slate-400 hover:text-slate-200',
-                  )}
-                >
-                  {t(label)}
-                </button>
-              ))}
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span>{t('Time per week')}</span>
-              {(
-                [
-                  [90, '< 2h'],
-                  [240, '3–5h'],
-                  [480, '6–10h'],
-                ] as const
-              ).map(([minutes, label]) => (
-                <button
-                  key={minutes}
-                  type="button"
-                  aria-pressed={hints.weeklyMinutes === minutes}
-                  disabled={loading || contractLoading}
-                  onClick={() =>
-                    setHintPatch({ weeklyMinutes: hints.weeklyMinutes === minutes ? undefined : minutes })
-                  }
-                  className={cn(
-                    'focus-ring rounded-full border px-2.5 py-1 transition disabled:opacity-50',
-                    hints.weeklyMinutes === minutes
-                      ? 'border-brand-400/40 bg-brand-500/10 text-brand-200'
-                      : 'border-[var(--line-subtle)] bg-[var(--surface-faint)] text-slate-400 hover:text-slate-200',
-                  )}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <span className="hidden text-slate-600 sm:inline">{t('Optional — helps draft the plan')}</span>
-          </div>
-        ) : null}
-
-        {contractLoading ? (
-          <p className="mt-3 flex items-center gap-2 text-xs text-slate-500" role="status">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            {t('Drafting your learning contract…')}
-          </p>
-        ) : null}
-
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-          <div
-            role="tablist"
-            aria-label={t('What to generate')}
-            onKeyDown={handleTypeTabKeyDown}
-            className="no-scrollbar grid w-full grid-cols-2 gap-1 rounded-2xl border border-[var(--line)] bg-[var(--surface-faint)] p-1 sm:flex sm:w-auto sm:items-center sm:overflow-x-auto"
-          >
-            {TYPES.map((entry) => {
-              const meta = TYPE_META[entry];
-              const Icon = meta.Icon;
-              const active = type === entry;
-              return (
-                <button
-                  key={entry}
-                  id={`generator-tab-${entry}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  aria-controls="generator-panel"
-                  tabIndex={active ? 0 : -1}
-                  disabled={loading || contractLoading || contractStep}
-                  onClick={() => changeType(entry)}
-                  className={cn(
-                    'focus-ring flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-[13px] font-medium transition disabled:opacity-60 sm:px-3.5 sm:py-2.5',
-                    active
-                      ? 'tab-active shadow-[var(--shadow-tab-active)]'
-                      : 'text-slate-300 hover:bg-[var(--surface-subtle)] hover:text-white',
-                  )}
-                >
-                  <Icon className="h-4 w-4" strokeWidth={active ? 2.1 : 1.8} />
-                  {t(meta.label)}
-                </button>
-              );
-            })}
+        <div className="mt-2.5 flex flex-col gap-3 sm:flex-row sm:items-start">
+          <div className="relative min-w-0 flex-1">
+            <label htmlFor="learning-goal" className="sr-only">
+              {t('Learning goal')}
+            </label>
+            <input
+              id="learning-goal"
+              ref={inputRef}
+              type="text"
+              value={topic}
+              onChange={(event) => {
+                setTopic(event.target.value);
+                if (confirming) {
+                  setConfirming(false);
+                  setBrief({});
+                }
+                if (contractStep) {
+                  setContractStep(false);
+                  setContracts([]);
+                }
+                if (error) setError(null);
+              }}
+              onFocus={() => setInputFocused(true)}
+              onBlur={() => setInputFocused(false)}
+              readOnly={loading || contractLoading}
+              maxLength={140}
+              placeholder={PLACEHOLDERS[language][type]}
+              autoComplete="off"
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? 'generator-error' : undefined}
+              className={cn(
+                'h-12 w-full rounded-xl border bg-[var(--surface-input)] px-4 text-[15px] text-white outline-none transition placeholder:text-slate-400 read-only:opacity-70',
+                error
+                  ? 'border-rose-400/50 focus:border-rose-400 focus:ring-4 focus:ring-rose-500/10'
+                  : 'border-[var(--line)] focus:border-brand-400/70 focus:ring-4 focus:ring-brand-500/10',
+              )}
+            />
+            {error ? (
+              <p
+                id="generator-error"
+                role="alert"
+                className="mt-2 flex items-center gap-1.5 text-xs font-medium text-rose-300"
+              >
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                {error}
+              </p>
+            ) : null}
           </div>
 
           {!confirming && !contractStep ? (
@@ -699,12 +651,15 @@ export function GeneratorCard() {
               type="submit"
               aria-busy={loading || contractLoading}
               aria-live="polite"
-              className="btn-primary focus-ring relative flex h-12 w-full items-center justify-center gap-2.5 overflow-hidden rounded-xl text-base font-semibold text-white sm:ml-auto sm:w-auto sm:min-w-[200px] sm:px-6 sm:text-[15px]"
+              className={cn(
+                'focus-ring relative inline-flex h-12 w-full shrink-0 items-center justify-center gap-2 overflow-hidden whitespace-nowrap rounded-xl px-5 text-[15px] font-semibold transition sm:w-auto sm:min-w-[180px]',
+                generatorIsPrimary ? 'btn-primary text-white' : 'btn-secondary text-slate-100',
+              )}
             >
               {loading || contractLoading ? (
-                <Loader2 className="relative h-5 w-5 animate-spin" />
+                <Loader2 className="relative h-4 w-4 shrink-0 animate-spin" />
               ) : (
-                <Sparkles className="relative h-5 w-5" strokeWidth={1.9} />
+                <Sparkles className="relative h-4 w-4 shrink-0" strokeWidth={1.9} />
               )}
               <span className="relative">
                 {contractLoading
@@ -719,6 +674,175 @@ export function GeneratorCard() {
           ) : null}
         </div>
 
+        {contractLoading ? (
+          <p className="mt-3 flex items-center gap-2 text-xs text-slate-400" role="status">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            {t('Drafting your learning contract…')}
+          </p>
+        ) : null}
+
+        {!confirming && !contractStep ? (
+          <>
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <div
+                role="tablist"
+                aria-label={t('What to generate')}
+                onKeyDown={handleTypeTabKeyDown}
+                className="inline-flex items-center gap-1 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] p-1"
+              >
+                {TYPES.map((entry) => {
+                  const meta = TYPE_META[entry];
+                  const Icon = meta.Icon;
+                  const active = type === entry;
+                  return (
+                    <button
+                      key={entry}
+                      id={`generator-tab-${entry}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      aria-controls="generator-panel"
+                      tabIndex={active ? 0 : -1}
+                      disabled={loading || contractLoading || contractStep}
+                      onClick={() => changeType(entry)}
+                      className={cn(
+                        'focus-ring inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition disabled:opacity-60',
+                        active
+                          ? 'bg-brand-500/15 text-brand-100 ring-1 ring-inset ring-brand-400/35'
+                          : 'text-slate-400 hover:bg-[var(--surface-subtle)] hover:text-slate-100',
+                      )}
+                    >
+                      <Icon className="h-4 w-4" strokeWidth={active ? 2.1 : 1.8} />
+                      {t(meta.label)}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                aria-expanded={advancedOpen}
+                aria-controls="generator-advanced"
+                onClick={() => setAdvancedOpen((current) => !current)}
+                className="focus-ring inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-slate-400 transition hover:bg-[var(--surface-subtle)] hover:text-slate-100"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                {t('Adjust for my level (optional)')}
+                <ChevronDown
+                  className={cn('h-3.5 w-3.5 transition-transform', advancedOpen && 'rotate-180')}
+                />
+              </button>
+              {!advancedOpen ? (
+                <span className="text-sm text-slate-400">{hintSummary(language, hints)}</span>
+              ) : null}
+            </div>
+
+            {advancedOpen ? (
+              <div
+                id="generator-advanced"
+                className="mt-3 rounded-xl border border-[var(--line)] bg-[var(--surface-faint)] p-4"
+              >
+                {type === 'course' ? (
+                  <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:gap-x-8">
+                    <div>
+                      <p className="text-xs font-medium text-slate-400">
+                        {t('Your starting point')}
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {LEVEL_OPTIONS.map(([value, label]) => {
+                          const selected = hints.currentLevel === value;
+                          return (
+                            <button
+                              key={value}
+                              type="button"
+                              aria-pressed={selected}
+                              onClick={() =>
+                                setHintPatch({ currentLevel: selected ? undefined : value })
+                              }
+                              className={cn(
+                                'focus-ring inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm transition',
+                                selected
+                                  ? 'border-brand-400/45 bg-brand-500/15 font-medium text-brand-100'
+                                  : 'border-[var(--line)] text-slate-400 hover:border-[var(--line-strong)] hover:text-slate-100',
+                              )}
+                            >
+                              {selected ? (
+                                <Check className="h-3.5 w-3.5" strokeWidth={2.2} />
+                              ) : null}
+                              {t(label)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div>
+                      <p className="text-xs font-medium text-slate-400">{t('Time per week')}</p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {WEEKLY_OPTIONS.map(([minutes, enLabel, zhLabel]) => {
+                          const selected = hints.weeklyMinutes === minutes;
+                          return (
+                            <button
+                              key={minutes}
+                              type="button"
+                              aria-pressed={selected}
+                              onClick={() =>
+                                setHintPatch({ weeklyMinutes: selected ? undefined : minutes })
+                              }
+                              className={cn(
+                                'focus-ring inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm transition',
+                                selected
+                                  ? 'border-brand-400/45 bg-brand-500/15 font-medium text-brand-100'
+                                  : 'border-[var(--line)] text-slate-400 hover:border-[var(--line-strong)] hover:text-slate-100',
+                              )}
+                            >
+                              {selected ? (
+                                <Check className="h-3.5 w-3.5" strokeWidth={2.2} />
+                              ) : null}
+                              {language === 'zh' ? zhLabel : enLabel}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+                <div
+                  className={cn(
+                    'flex flex-wrap items-center justify-between gap-3',
+                    type === 'course' && 'mt-3 border-t border-[var(--line-subtle)] pt-3',
+                  )}
+                >
+                  {type === 'course' ? (
+                    <span className="text-xs text-slate-400">
+                      {t('Optional — helps draft the plan')}
+                    </span>
+                  ) : (
+                    <span />
+                  )}
+                  <EnginePill status={llmStatus} />
+                </div>
+              </div>
+            ) : null}
+
+            {suggestionsVisible ? (
+              <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm">
+                <span className="text-slate-400">{t('Try a topic')}</span>
+                {SUGGESTIONS[language][type].map((suggestion) => (
+                  <button
+                    key={suggestion}
+                    type="button"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => applySuggestion(suggestion)}
+                    className="focus-ring rounded-lg px-2.5 py-1 text-slate-300 transition hover:bg-brand-500/10 hover:text-white"
+                  >
+                    {suggestion}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </>
+        ) : null}
+
         <div
           id="generator-panel"
           role="tabpanel"
@@ -728,6 +852,7 @@ export function GeneratorCard() {
           <ContractReview
             topic={topic.trim()}
             language={language}
+            emphasis={emphasis}
             llmConfigured={llmStatus?.configured === true}
             contracts={contracts}
             selectedIndex={contractIndex}
@@ -832,18 +957,19 @@ export function GeneratorCard() {
               <button
                 type="button"
                 onClick={() => void confirmGeneration()}
-                className="btn-primary focus-ring inline-flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold text-white"
+                className={cn(
+                  'focus-ring inline-flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold',
+                  generatorIsPrimary ? 'btn-primary text-white' : 'btn-secondary text-slate-100',
+                )}
               >
                 <Sparkles className="h-4 w-4" strokeWidth={1.9} />
                 {t('Confirm and generate')}
               </button>
             </div>
           </div>
-        ) : (
-          <>
-        {loading ? (
+        ) : loading ? (
           <GenerationProgress
-            className="mt-3"
+            className="mt-4"
             title={`${loadingSteps[phase]}…`}
             description={
               usingLlm
@@ -856,25 +982,7 @@ export function GeneratorCard() {
             activeStep={phase}
             tone="brand"
           />
-        ) : (
-          <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-            <span className="mr-1 text-slate-500">{t('Try a topic')}</span>
-            {SUGGESTIONS[language][type].map((suggestion) => (
-              <button
-                key={suggestion}
-                type="button"
-                disabled={loading}
-                onClick={() => applySuggestion(suggestion)}
-                className="focus-ring rounded-full border border-[var(--line)] bg-[var(--surface-faint)] px-3 py-1.5 text-slate-300 transition hover:border-brand-400/30 hover:bg-brand-500/10 hover:text-white disabled:opacity-60"
-              >
-                {suggestion}
-              </button>
-            ))}
-            <EnginePill status={llmStatus} className="ml-auto hidden sm:inline-flex" />
-          </div>
-        )}
-          </>
-        )}
+        ) : null}
         </div>
       </div>
     </form>
