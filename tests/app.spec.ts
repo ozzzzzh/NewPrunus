@@ -88,29 +88,33 @@ test('course paper stack pulls the selected page forward by pointer and keyboard
   const stack = page.locator('.course-stack');
   const front = stack.locator('.paper-page--front');
   await expect(front).toContainText(/Gamma topic/i);
-  const alphaTab = stack.getByRole('button', { name: /Alpha topic/i });
-  const betaTab = stack.getByRole('button', { name: /Beta topic/i });
+  const gammaTab = stack.getByRole('tab', { name: /Gamma topic/i });
+  const alphaTab = stack.getByRole('tab', { name: /Alpha topic/i });
+  const betaTab = stack.getByRole('tab', { name: /Beta topic/i });
+  await expect(gammaTab).toHaveAttribute('aria-selected', 'true');
   await expect(alphaTab).toBeVisible();
   await expect(betaTab).toBeVisible();
 
   await alphaTab.click();
   await expect(front).toContainText(/Alpha topic/i);
-  await expect(stack.getByRole('button', { name: /Gamma topic/i })).toBeVisible();
+  await expect(stack.getByRole('tab', { name: /Alpha topic/i })).toHaveAttribute('aria-selected', 'true');
+  await expect(stack.getByRole('tab', { name: /Gamma topic/i })).toBeVisible();
   const alphaAction = front.getByRole('link', { name: 'Start learning', exact: true });
   await expect(alphaAction).toHaveClass(/btn-primary/);
   await expect(alphaAction).toHaveText('Start learning');
-  await expect(front.locator('.paper-page-tab')).toHaveCount(0);
   await expect(stack.locator('.paper-page--back .btn-primary')).toHaveCount(0);
   await expect(stack.locator('.paper-page--back').getByRole('link')).toHaveCount(0);
+  await expect(stack.locator('.paper-page--back').getByRole('button')).toHaveCount(0);
   // Guest mode: the generator CTA plus the single selected paper CTA.
   await expect(page.locator('.dashboard-folio .btn-primary')).toHaveCount(2);
 
-  // Arrow keys pull another real page forward and move focus to its paper action.
-  const betaBack = stack.getByRole('button', { name: /Beta topic/i });
+  // Arrow keys switch visible tabs (current page always included) and keep focus on the new current tab.
+  const betaBack = stack.getByRole('tab', { name: /Beta topic/i });
   await betaBack.focus();
   await page.keyboard.press('ArrowLeft');
   await expect(front).toContainText(/Beta topic/i);
-  await expect(front.getByRole('link', { name: 'Start learning', exact: true })).toBeFocused();
+  await expect(stack.getByRole('tab', { name: /Beta topic/i })).toBeFocused();
+  await expect(stack.getByRole('tab', { name: /Beta topic/i })).toHaveAttribute('aria-selected', 'true');
 });
 
 test('course stack overflow list exposes hidden courses and pulls one forward', async ({ page }) => {
@@ -125,9 +129,12 @@ test('course stack overflow list exposes hidden courses and pulls one forward', 
   const stack = page.locator('.course-stack');
   const front = stack.locator('.paper-page--front');
   await expect(front).toContainText(/Delta topic/i);
+  await expect(stack.getByRole('tab', { name: /Delta topic/i })).toHaveAttribute('aria-selected', 'true');
+  await expect(stack.getByRole('tab', { name: /Gamma topic/i })).toBeVisible();
+  await expect(stack.getByRole('tab', { name: /Beta topic/i })).toBeVisible();
+  await expect(stack.getByRole('button', { name: '1 more' })).toBeVisible();
 
   const moreTab = stack.getByRole('button', { name: '1 more' });
-  await expect(moreTab).toBeVisible();
   await moreTab.click();
   const panel = page.getByRole('dialog', { name: '1 more' });
   await expect(panel).toBeVisible();
@@ -136,7 +143,8 @@ test('course stack overflow list exposes hidden courses and pulls one forward', 
 
   await expect(panel).toHaveCount(0);
   await expect(front).toContainText(/Alpha topic/i);
-  await expect(stack.getByRole('button', { name: /Delta topic/i })).toBeVisible();
+  await expect(stack.getByRole('tab', { name: /Alpha topic/i })).toHaveAttribute('aria-selected', 'true');
+  await expect(stack.getByRole('tab', { name: /Delta topic/i })).toBeVisible();
   await expect(stack.getByRole('button', { name: '1 more' })).toBeVisible();
 });
 
@@ -309,13 +317,21 @@ test('demo workspace opens with seeded progress and signs out cleanly', async ({
   const quizRow = page.locator('article').filter({ hasText: 'PostgreSQL Performance Tuning' });
   await expect(quizRow.getByText('Best 60%')).toBeVisible();
   await expect(quizRow.getByText(/attempt|10m/)).toHaveCount(0);
-  // Selected folio covers expose one paper-slip action, never a second solid button.
+  // The selected course's own tab is always present in the visible tab row.
+  await expect(page.getByRole('tab', { name: 'PostgreSQL tuning' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  // Selected paper exposes one solid moss action.
   const quizAction = quizRow.getByRole('link', { name: 'Continue learning', exact: true });
   await expect(quizAction).toHaveClass(/btn-primary/);
   await expect(quizAction).not.toHaveClass(/folio-paper-btn/);
   await expect(page.getByText('Python', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Last 7 days' })).toBeVisible();
   await expect(page.getByText('Today')).toBeVisible();
+  const ticket = page.locator('.folio-ticket');
+  await expect(ticket.getByText(/5\/7 days|109 min studied/)).toHaveCount(0);
+  await expect(ticket.locator('[title*="min studied"]')).toHaveCount(1);
   await expect(page.getByRole('button', { name: /Learn something new/ })).toBeVisible();
   await expect(page.getByLabel('Learning goal')).toHaveCount(0);
   await page.getByRole('button', { name: /Learn something new/ }).click();

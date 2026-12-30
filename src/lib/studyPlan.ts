@@ -267,6 +267,7 @@ export interface WeeklyRhythmSummary {
   targetDays: number;
   steps: number;
   minutes: number;
+  minutesByDay: Record<string, number>;
   percent: number;
   days: ReturnType<typeof getRecentDaysActivity>;
 }
@@ -290,6 +291,7 @@ export function getWeeklyRhythm(
   const startMs = weekStart.getTime();
   const seen = new Set<string>();
   let minutes = 0;
+  const minutesByDay: Record<string, number> = {};
   for (const event of [...supported.activity].sort(
     (a, b) => new Date(a.at).getTime() - new Date(b.at).getTime(),
   )) {
@@ -307,7 +309,10 @@ export function getWeeklyRhythm(
           (event.unitId ? entry.id === event.unitId : false) || entry.title === event.label,
       );
       if (lesson) {
-        minutes += Math.max(1, Math.round(Number(lesson.minutes) || 20));
+        const lessonMinutes = Math.max(1, Math.round(Number(lesson.minutes) || 20));
+        minutes += lessonMinutes;
+        const dayKey = dateKey(new Date(event.at));
+        minutesByDay[dayKey] = (minutesByDay[dayKey] ?? 0) + lessonMinutes;
         break;
       }
     }
@@ -318,6 +323,7 @@ export function getWeeklyRhythm(
     targetDays,
     steps,
     minutes,
+    minutesByDay,
     percent: targetDays > 0 ? Math.min(100, Math.round((activeDays / targetDays) * 100)) : 0,
     days,
   };

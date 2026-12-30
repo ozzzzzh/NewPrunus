@@ -50,6 +50,15 @@ export function getShortCourseName(item: LearningItem, language: UiLanguage): st
   return chars.slice(0, 12).join('');
 }
 
+/**
+ * Short lesson label for the compact "next lesson" row. The descriptive part
+ * after a subtitle colon stays in the full lesson title (used as hover text).
+ */
+export function getShortLessonTitle(title: string): string {
+  const head = title.split(/[：:｜|]/)[0].trim();
+  return head || title.trim();
+}
+
 /** Up to three concrete study-topic tags for the front paper sheet. */
 export function getTopicTags(item: LearningItem, language: UiLanguage): string[] {
   const text = `${item.title} ${item.topic} ${(item.tags ?? []).join(' ')}`;

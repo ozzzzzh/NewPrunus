@@ -82,18 +82,6 @@ export function Dashboard() {
   const greeting = t(greetingFor(now));
   const locale = language === 'zh' ? 'zh-CN' : 'en-US';
   const rhythm = getWeeklyRhythm(supportedData, now, locale);
-  const rhythmStat =
-    rhythm.minutes > 0
-      ? t('{days}/{target} days · {minutes} min studied', {
-          days: rhythm.activeDays,
-          target: rhythm.targetDays,
-          minutes: rhythm.minutes,
-        })
-      : t('{days}/{target} days · {steps} steps', {
-          days: rhythm.activeDays,
-          target: rhythm.targetDays,
-          steps: rhythm.steps,
-        });
 
   return (
     <div className="dashboard-folio mx-auto max-w-[1200px] px-4 pb-12 pt-7 sm:px-6 sm:pt-8 lg:px-8">
@@ -127,15 +115,20 @@ export function Dashboard() {
             <h2 className="folio-serif text-[18px] font-semibold tracking-tight text-[var(--folio-ink)]">
               {t('Last 7 days')}
             </h2>
-            <p className="mt-1.5 text-[13px] text-[var(--folio-muted)]">{rhythmStat}</p>
 
-            <div className="mb-3 mt-4 flex items-start justify-between gap-1.5">
+            <div className="mb-4 mt-5 flex items-start justify-between gap-1.5">
               {rhythm.days.map((day) => {
                 const todayActive = day.isToday && day.count > 0;
-                const dayLabel = t('{date}: {count} steps', {
-                  date: day.fullLabel,
-                  count: day.count,
-                });
+                const dayLabel = day.isToday
+                  ? t('{date}: {count} steps · {minutes} min studied', {
+                      date: day.fullLabel,
+                      count: day.count,
+                      minutes: rhythm.minutesByDay[day.key] ?? 0,
+                    })
+                  : t('{date}: {count} steps', {
+                      date: day.fullLabel,
+                      count: day.count,
+                    });
                 return (
                   <div key={day.key} className="flex min-w-0 flex-1 flex-col items-center gap-2">
                     <span
@@ -254,7 +247,7 @@ export function Dashboard() {
             {t('Other courses')}
           </h2>
 
-          <div className="mt-6 grid items-start gap-x-7 gap-y-10 md:grid-cols-2">
+          <div className="mt-6 flex flex-col gap-7">
             {groups.map((group) => (
               <section key={group.key} aria-label={group.label}>
                 <div className="mb-3 flex items-center gap-2">

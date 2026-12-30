@@ -43,16 +43,16 @@
 }
 
 :root {
-  --color-canvas: #1b1c18;
+  --color-canvas: #141514;
   --color-panel: #24261f;
   --color-panel-2: #2f3229;
   --color-line: #3f4238;
   --active-bg: #34402f;
   --active-fg: #f8faf7;
   --active-muted: #dbe8d6;
-  --header-bg: rgb(27 28 24 / 0.94);
+  --header-bg: rgb(20 21 20 / 0.94);
   --surface-popover: #24261f;
-  --surface-mobile-nav: #20221c;
+  --surface-mobile-nav: #141514;
   --surface-modal: #24261f;
   --surface-drawer: #24261f;
   --surface-toast: #2f3229;
@@ -116,10 +116,10 @@
    counterpart here too (or use the semantic --surface-* variables). */
 html[data-theme="light"] {
   color-scheme: light;
-  --color-canvas: #f8f6f1;
+  --color-canvas: #FAFAF8;
   --color-panel: #ffffff;
-  --color-panel-2: #f2ede4;
-  --color-line: #e8e1d6;
+  --color-panel-2: #F2F2EF;
+  --color-line: #E4E4DF;
   --color-white: #1b1b1f;
   --color-slate-50: #fafaf9;
   --color-slate-100: #18181b;
@@ -160,7 +160,7 @@ html[data-theme="light"] {
   --active-bg: #e6f0e1;
   --active-fg: #33482f;
   --active-muted: #53714b;
-  --header-bg: rgb(248 246 241 / 0.94);
+  --header-bg: rgb(250 250 248 / 0.94);
   --ring-from: #5f8157;
   --ring-to: #9dbb95;
   --stage-accent-1: #5f8157;
@@ -170,16 +170,16 @@ html[data-theme="light"] {
   --stage-accent-5: #d98c9c;
   --stage-accent-6: #7ea375;
   --surface-popover: #ffffff;
-  --surface-mobile-nav: #f8f6f1;
+  --surface-mobile-nav: #FAFAF8;
   --surface-modal: #ffffff;
   --surface-drawer: #ffffff;
   --surface-toast: #ffffff;
   --surface-input: #ffffff;
-  --surface-exercise: #fbfaf6;
-  --surface-code: #f4f0e7;
-  --surface-code-2: #f8f4eb;
-  --surface-section: #fbfaf6;
-  --surface-bubble: #f1ece2;
+  --surface-exercise: #FAFAF8;
+  --surface-code: #F2F2EF;
+  --surface-code-2: #F7F7F5;
+  --surface-section: #FAFAF8;
+  --surface-bubble: #F2F2EF;
   --node-bg: rgb(255 255 255 / 0.94);
   --node-border: rgb(63 92 56 / 0.14);
   --edge-idle: #c8c5b9;
@@ -866,12 +866,8 @@ html[data-theme="light"] .reading-quote {
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
-  background-color: #1b1c18;
-  background-image: radial-gradient(
-    1100px 680px at 50% -380px,
-    rgb(126 163 117 / 0.12),
-    transparent 72%
-  );
+  background-color: #141514;
+  background-image: none;
   background-repeat: no-repeat;
 }
 
@@ -879,7 +875,7 @@ html[data-theme="light"] .reading-quote {
   content: "";
   position: absolute;
   inset: 0;
-  opacity: 0.014;
+  opacity: 0;
   pointer-events: none;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
   background-repeat: repeat;
@@ -918,12 +914,8 @@ html[data-theme="light"] .reading-quote {
 }
 
 html[data-theme="light"] .app-backdrop {
-  background-color: #f8f6f1;
-  background-image: radial-gradient(
-    1100px 620px at 50% -380px,
-    rgb(103 137 94 / 0.05),
-    transparent 72%
-  );
+  background-color: #FAFAF8;
+  background-image: none;
   background-repeat: no-repeat;
 }
 
@@ -1301,7 +1293,7 @@ html.dashboard-page .app-backdrop::after {
 .folio-paper-btn:focus-visible,
 .folio-text-action:focus-visible,
 .folio-account-trigger:focus-visible,
-.paper-page-tab:focus-visible {
+.paper-tab:focus-visible {
   outline: 3px solid color-mix(in srgb, var(--folio-ink) 26%, transparent);
   outline-offset: 2px;
 }
@@ -1518,21 +1510,78 @@ html[data-theme="dark"] .folio-punched {
   box-shadow: inset 0 1px 1px rgb(35 39 31 / 0.08);
 }
 
-/* True paper stack: every course is a full paper page; back pages expose
-   their own paper title tab plus real right/bottom edges. */
+/* True paper stack: the tab row always includes the current page; back
+   pages are full sheets whose right/bottom edges remain visible. */
 .course-stack {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  padding-top: 36px;
+  padding-top: 38px;
   padding-right: 22px;
   padding-bottom: 22px;
+}
+
+.paper-tabs {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 22px;
+  z-index: 45;
+  display: flex;
+  height: 38px;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.paper-tab {
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 34px;
+  align-items: center;
+  padding: 0 12px;
+  border: 1px solid var(--folio-hairline);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  background: var(--folio-stack-back-1);
+  color: var(--folio-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    transform 160ms var(--ease-standard),
+    background-color 160ms var(--ease-standard),
+    color 160ms var(--ease-standard);
+}
+
+.paper-tab--active {
+  position: relative;
+  z-index: 2;
+  height: 39px;
+  margin-bottom: -1px;
+  background: var(--folio-paper);
+  color: var(--folio-ink);
+  font-family: var(--font-editorial);
+  font-weight: 600;
+  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.5);
+}
+
+.paper-tab--rest:hover,
+.paper-tab--more:hover {
+  background: var(--folio-paper-2);
+  color: var(--folio-ink);
+  transform: translateY(-1px);
+}
+
+.paper-tab--more {
+  background: var(--folio-stack-back-1);
+  color: var(--folio-muted);
 }
 
 .paper-page {
   position: relative;
   grid-area: 1 / 1;
-  min-height: 200px;
+  min-height: 168px;
   border: 1px solid var(--folio-hairline);
   border-radius: 20px;
   background: var(--folio-stack-back-2);
@@ -1547,7 +1596,7 @@ html[data-theme="dark"] .folio-punched {
   z-index: 30;
   display: flex;
   flex-direction: column;
-  padding: 20px 22px;
+  padding: 14px 22px;
   background: var(--folio-paper);
   box-shadow: var(--folio-shadow-2);
 }
@@ -1565,37 +1614,6 @@ html[data-theme="dark"] .folio-punched {
   pointer-events: none;
 }
 
-.paper-page-tab {
-  position: absolute;
-  top: calc(-1 * var(--tab-height, 42px));
-  left: 14px;
-  display: flex;
-  height: var(--tab-height, 42px);
-  align-items: flex-start;
-  padding: 6px 12px 0;
-  border: 1px solid var(--folio-hairline);
-  border-bottom: 0;
-  border-radius: 10px 10px 0 0;
-  background: var(--folio-paper);
-  color: var(--folio-ink);
-  font-family: var(--font-editorial);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 20px;
-  white-space: nowrap;
-  pointer-events: auto;
-  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.45);
-  transition:
-    transform 160ms var(--ease-standard),
-    color 160ms var(--ease-standard),
-    background-color 160ms var(--ease-standard);
-}
-
-.paper-page-tab:hover,
-.paper-more-tab:hover {
-  transform: translateY(-2px);
-}
-
 .paper-page[data-rank="1"] {
   z-index: 20;
   background: var(--folio-stack-back-1);
@@ -1610,47 +1628,22 @@ html[data-theme="dark"] .folio-punched {
   box-shadow: 0 8px 20px -16px rgb(24 24 22 / 0.16);
 }
 
-.paper-page[data-rank="1"] .paper-page-tab {
-  left: 14px;
+.course-stack--single,
+.course-stack--shallow {
+  padding-right: 0;
+  padding-bottom: 0;
 }
 
-.paper-page[data-rank="2"] .paper-page-tab {
-  left: 36%;
-}
-
-.course-stack--single {
-  padding: 0;
-}
-
-.paper-more-tab {
-  position: absolute;
-  top: 2px;
-  right: 8px;
-  z-index: 40;
-  display: inline-flex;
-  height: 34px;
-  align-items: center;
-  padding: 0 12px;
-  border: 1px solid var(--folio-hairline);
-  border-bottom: 0;
-  border-radius: 10px 10px 0 0;
-  background: var(--folio-paper);
-  color: var(--folio-ink);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
-  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.45);
-  transition:
-    transform 160ms var(--ease-standard),
-    color 160ms var(--ease-standard);
+.course-stack--single .paper-tabs,
+.course-stack--shallow .paper-tabs {
+  right: 0;
 }
 
 .course-more-panel {
   position: absolute;
   left: 0;
   right: 22px;
-  top: 38px;
+  top: 40px;
   z-index: 60;
   max-height: 340px;
   overflow-y: auto;
@@ -1660,8 +1653,7 @@ html[data-theme="dark"] .folio-punched {
   box-shadow: var(--folio-shadow-2);
 }
 
-.dashboard-folio .paper-page-tab:focus-visible,
-.dashboard-folio .paper-more-tab:focus-visible {
+.dashboard-folio .paper-tab:focus-visible {
   outline: 2px solid var(--folio-moss);
   outline-offset: 2px;
 }

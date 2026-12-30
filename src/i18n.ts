@@ -904,7 +904,9 @@ const ZH: Record<string, string> = {
   "Start learning": "开始学习",
   "{count} more": "还有 {count} 门",
   "Search courses": "搜索课程",
-  "No matching courses": "没有匹配的课程"
+  "No matching courses": "没有匹配的课程",
+  "Next": "下一节",
+  "{date}: {count} steps · {minutes} min studied": "{date}：{count} 个步骤 · 已学 {minutes} 分钟"
 };
 
 export function detectInitialLanguage(): UiLanguage {

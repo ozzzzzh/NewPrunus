@@ -5,6 +5,7 @@ import type { Translator } from '../i18n';
 import type { LearningItem } from '../types';
 import { cn, formatDuration, getCompletedUnits, getItemProgress, getTotalUnits } from '../lib/utils';
 import { getNextLearningStep } from '../lib/nextStep';
+import { getShortLessonTitle } from '../lib/courseMeta';
 
 function nextStep(item: LearningItem, t: Translator) {
   const step = getNextLearningStep(item);
@@ -63,12 +64,18 @@ export function ContinueLearningCard({ item }: { item: LearningItem }) {
                 {item.title}
               </Link>
             </h2>
-            <div className="folio-stub mt-4 flex items-center justify-between gap-3 py-2.5 text-[13px]">
-              <span className="min-w-0 leading-5 text-[var(--folio-ink)]">
-                {t('Next: {title}', { title: next.title })}
+            <div className="folio-stub mt-4 flex items-center gap-2.5 py-2.5 text-[13px]">
+              <span className="shrink-0 whitespace-nowrap text-[12px] text-[var(--folio-muted)]">
+                {t('Next')}
               </span>
-              <span className="inline-flex shrink-0 items-center gap-1.5 text-[var(--folio-muted)]">
-                <Clock className="h-3.5 w-3.5" strokeWidth={1.9} />
+              <span
+                title={next.title}
+                className="min-w-0 flex-1 truncate font-medium leading-5 text-[var(--folio-ink)]"
+              >
+                {getShortLessonTitle(next.title)}
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[var(--folio-muted)]">
+                <Clock className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden="true" />
                 {formatDuration(next.minutes, language)}
               </span>
             </div>

@@ -7,12 +7,15 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import { Link } from 'react-router-dom';
-import { Clock } from 'lucide-react';
 import { useAppPreferences } from '../context/AppContext';
 import type { Translator } from '../i18n';
 import type { LearningItem } from '../types';
 import { getNextLearningStep } from '../lib/nextStep';
-import { getShortCourseName, getTopicTags } from '../lib/courseMeta';
+import {
+  getShortCourseName,
+  getShortLessonTitle,
+  getTopicTags,
+} from '../lib/courseMeta';
 import {
   cn,
   formatDuration,
@@ -59,7 +62,6 @@ export function CourseSwitcher({ label, items }: { label: string; items: Learnin
   const [stackIds, setStackIds] = useState<string[]>(() => items.slice(0, 3).map((item) => item.id));
   const [moreOpen, setMoreOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const actionRef = useRef<HTMLAnchorElement>(null);
   const stackRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
 
@@ -107,41 +109,39 @@ export function CourseSwitcher({ label, items }: { label: string; items: Learnin
     .map((id) => items.find((item) => item.id === id))
     .filter((item): item is LearningItem => Boolean(item))
     .slice(0, 2);
-  const displayedIds = new Set([frontItem.id, ...backItems.map((item) => item.id)]);
+  const visibleTabs = [frontItem, ...backItems];
+  const displayedIds = new Set(visibleTabs.map((item) => item.id));
   const overflowItems = items.filter((item) => !displayedIds.has(item.id));
   const moreCount = overflowItems.length;
   const showSearch = items.length >= 15;
 
+  const tabId = (id: string) => `${panelId}-tab-${id}`;
+
   const selectCourse = (id: string) => {
     setMoreOpen(false);
     setQuery('');
-    if (id === frontItem.id) return;
-    setStackIds((previous) =>
-      [id, frontItem.id, ...previous.filter((value) => value !== id && value !== frontItem.id)].slice(0, 3),
-    );
-    setSelectedId(id);
-    window.requestAnimationFrame(() => actionRef.current?.focus());
+    if (id !== frontItem.id) {
+      setStackIds((previous) =>
+        [id, frontItem.id, ...previous.filter((value) => value !== id && value !== frontItem.id)].slice(
+          0,
+          3,
+        ),
+      );
+      setSelectedId(id);
+    }
+    window.requestAnimationFrame(() => document.getElementById(tabId(id))?.focus());
   };
 
-  const handleStackKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (backItems.length === 0 || moreOpen) return;
-    const target = event.target as HTMLElement;
-    if (
-      target.tagName === 'INPUT' ||
-      target.tagName === 'TEXTAREA' ||
-      target.closest('.paper-more-tab')
-    ) {
-      return;
-    }
-    const options = [frontItem.id, ...backItems.map((item) => item.id)];
+  const handleTabKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const options = visibleTabs.map((item) => item.id);
     let offset: number | null = null;
     if (event.key === 'ArrowRight') offset = 1;
-    else if (event.key === 'ArrowLeft') offset = -1;
+    else if (event.key === 'ArrowLeft') offset = options.length - 1;
     else if (event.key === 'Home') offset = 0;
     else if (event.key === 'End') offset = options.length - 1;
     if (offset === null) return;
     event.preventDefault();
-    const nextId = options[(0 + offset + options.length) % options.length];
+    const nextId = options[(0 + offset) % options.length];
     if (nextId) selectCourse(nextId);
   };
 
@@ -158,41 +158,87 @@ export function CourseSwitcher({ label, items }: { label: string; items: Learnin
   const progress = getProgressInfo(frontItem, started, t);
   const cta = started ? t('Continue learning') : t('Start learning');
   const tags = getTopicTags(frontItem, language).slice(0, 3);
+  const single = backItems.length === 0 && moreCount === 0;
 
   return (
     <div
       ref={stackRef}
       role="group"
       aria-label={label}
-      onKeyDown={handleStackKeyDown}
-      className={cn('course-stack', backItems.length === 0 && 'course-stack--single')}
+      className={cn(
+        'course-stack',
+        single && 'course-stack--single',
+        backItems.length === 0 && 'course-stack--shallow',
+      )}
     >
+      <div className="paper-tabs">
+        <div
+          role="tablist"
+          aria-label={label}
+          onKeyDown={handleTabKeyDown}
+          className="flex h-full shrink-0 items-end gap-1"
+        >
+          {visibleTabs.map((item, index) => {
+            const active = index === 0;
+            return (
+              <button
+                key={item.id}
+                id={tabId(item.id)}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-controls={panelId}
+                tabIndex={active ? 0 : -1}
+                title={item.title}
+                onClick={() => selectCourse(item.id)}
+                className={cn(
+                  'paper-tab focus-ring',
+                  active ? 'paper-tab--active' : 'paper-tab--rest',
+                )}
+              >
+                {getShortCourseName(item, language)}
+              </button>
+            );
+          })}
+        </div>
+
+        {moreCount > 0 ? (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={moreOpen}
+            aria-controls={`${panelId}-more`}
+            onClick={() => {
+              setMoreOpen((open) => !open);
+              setQuery('');
+            }}
+            className="paper-tab paper-tab--more focus-ring"
+          >
+            {t('{count} more', { count: moreCount })}
+          </button>
+        ) : null}
+      </div>
+
       {backItems.map((item, index) => {
         const rank = index + 1;
         return (
-          <article
+          <div
             key={item.id}
+            aria-hidden="true"
             data-rank={rank}
             className="paper-page paper-page--back"
-            style={{ '--tab-height': `${34 + rank * 8}px` } as CSSProperties}
-          >
-            <button
-              type="button"
-              title={item.title}
-              onClick={() => selectCourse(item.id)}
-              className="paper-page-tab focus-ring"
-            >
-              {getShortCourseName(item, language)}
-            </button>
-          </article>
+          />
         );
       })}
 
       <article
         key={frontItem.id}
+        id={panelId}
         data-rank={0}
-        aria-label={`${label}: ${frontItem.title}`}
+        role="tabpanel"
+        aria-labelledby={tabId(frontItem.id)}
         className="paper-page paper-page--front"
+        style={{ '--tab-height': '38px' } as CSSProperties}
       >
         <div className="flex flex-wrap items-center gap-1.5">
           {tags.map((tag) => (
@@ -205,7 +251,7 @@ export function CourseSwitcher({ label, items }: { label: string; items: Learnin
           ))}
         </div>
 
-        <h4 className="folio-serif mt-3 text-[18px] font-semibold leading-snug text-[var(--folio-ink)] sm:text-[19px]">
+        <h4 className="folio-serif mt-2 text-[18px] font-semibold leading-snug text-[var(--folio-ink)] sm:text-[19px]">
           <Link
             to={next.href}
             className="focus-ring rounded-md transition-colors hover:text-[var(--folio-muted)]"
@@ -214,13 +260,13 @@ export function CourseSwitcher({ label, items }: { label: string; items: Learnin
           </Link>
         </h4>
 
-        <p className="mt-2 line-clamp-2 text-[13px] leading-5 text-[var(--folio-muted)]">
+        <p className="mt-1.5 line-clamp-2 text-[13px] leading-[18px] text-[var(--folio-muted)]">
           {frontItem.description}
         </p>
 
-        <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pt-4">
+        <div className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-2 pt-2">
           {progress ? (
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex min-w-0 shrink-0 items-center gap-2">
               <div
                 role="progressbar"
                 aria-valuemin={0}
@@ -238,24 +284,27 @@ export function CourseSwitcher({ label, items }: { label: string; items: Learnin
                 {progress.label}
               </span>
             </div>
-          ) : (
-            <span />
-          )}
+          ) : null}
 
-          <div className="flex w-full min-w-0 items-center justify-between gap-4 sm:w-auto sm:flex-1 sm:justify-end">
+          <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-4">
             {started && frontItem.type === 'course' ? (
-              <p className="flex min-w-0 items-center gap-1.5 text-[13px] leading-[18px] text-[var(--folio-muted)]">
-                <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
-                <span className="min-w-0">
-                  <span className="line-clamp-2">
-                    {t('Next: {title}', { title: next.title })}
-                  </span>
-                  <span className="whitespace-nowrap"> · {formatDuration(next.minutes, language)}</span>
+              <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
+                <span className="shrink-0 whitespace-nowrap text-[12px] text-[var(--folio-muted)]">
+                  {t('Next')}
                 </span>
-              </p>
+                <span
+                  title={next.title}
+                  className="min-w-0 max-w-[360px] truncate text-[13px] font-medium leading-5 text-[var(--folio-muted)]"
+                >
+                  {getShortLessonTitle(next.title)}
+                </span>
+                <span className="shrink-0 whitespace-nowrap rounded-md border border-[var(--folio-hairline)] bg-[var(--folio-paper-2)] px-2 py-1 text-[12px] leading-none text-[var(--folio-muted)]">
+                  {formatDuration(next.minutes, language)}
+                </span>
+              </div>
             ) : null}
+
             <Link
-              ref={actionRef}
               to={next.href}
               className="btn-primary focus-ring inline-flex h-11 shrink-0 items-center justify-center rounded-xl px-4 text-sm font-semibold"
             >
@@ -265,79 +314,61 @@ export function CourseSwitcher({ label, items }: { label: string; items: Learnin
         </div>
       </article>
 
-      {moreCount > 0 ? (
-        <>
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            aria-expanded={moreOpen}
-            aria-controls={panelId}
-            onClick={() => {
-              setMoreOpen((open) => !open);
-              setQuery('');
-            }}
-            className="paper-more-tab focus-ring"
-          >
-            {t('{count} more', { count: moreCount })}
-          </button>
-
-          {moreOpen ? (
-            <div
-              id={panelId}
-              role="dialog"
-              aria-label={t('{count} more', { count: moreCount })}
-              className="course-more-panel"
-            >
-              {showSearch ? (
-                <div className="sticky top-0 z-10 border-b border-[var(--folio-hairline)] bg-[var(--folio-paper)] px-3 py-2">
-                  <input
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder={t('Search courses')}
-                    aria-label={t('Search courses')}
-                    className="h-8 w-full rounded-lg border border-[var(--folio-hairline)] bg-[var(--folio-paper-2)] px-2.5 text-[13px] text-[var(--folio-ink)] outline-none placeholder:text-[var(--folio-muted)] focus:border-[var(--folio-line-strong)]"
-                  />
-                </div>
-              ) : null}
-
-              <div className="py-1">
-                {filteredOverflow.length > 0 ? (
-                  filteredOverflow.map((item) => {
-                    const itemStarted = !isItemComplete(item) && getItemProgress(item) > 0;
-                    const itemProgress = getProgressInfo(item, itemStarted, t);
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => selectCourse(item.id)}
-                        className="focus-ring flex h-11 w-full items-center justify-between gap-4 px-4 text-left transition-colors hover:bg-[var(--folio-paper-2)]"
-                      >
-                        <span className="min-w-0 text-[13px] font-medium text-[var(--folio-ink)]">
-                          {getShortCourseName(item, language)}
-                        </span>
-                        <span
-                          className="block h-[3px] w-20 shrink-0 overflow-hidden rounded-full bg-[var(--folio-progress-track)]"
-                          aria-hidden="true"
-                        >
-                          {itemProgress ? (
-                            <span
-                              className="block h-full rounded-full bg-[var(--folio-progress-fill)]"
-                              style={{ width: `${itemProgress.value}%` }}
-                            />
-                          ) : null}
-                        </span>
-                      </button>
-                    );
-                  })
-                ) : (
-                  <p className="px-4 py-5 text-center text-[13px] text-[var(--folio-muted)]">
-                    {t('No matching courses')}
-                  </p>
-                )}
-              </div>
+      {moreOpen && moreCount > 0 ? (
+        <div
+          id={`${panelId}-more`}
+          role="dialog"
+          aria-label={t('{count} more', { count: moreCount })}
+          className="course-more-panel"
+        >
+          {showSearch ? (
+            <div className="sticky top-0 z-10 border-b border-[var(--folio-hairline)] bg-[var(--folio-paper)] px-3 py-2">
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t('Search courses')}
+                aria-label={t('Search courses')}
+                className="h-8 w-full rounded-lg border border-[var(--folio-hairline)] bg-[var(--folio-paper-2)] px-2.5 text-[13px] text-[var(--folio-ink)] outline-none placeholder:text-[var(--folio-muted)] focus:border-[var(--folio-line-strong)]"
+              />
             </div>
           ) : null}
-        </>
+
+          <div className="py-1">
+            {filteredOverflow.length > 0 ? (
+              filteredOverflow.map((item) => {
+                const itemStarted = !isItemComplete(item) && getItemProgress(item) > 0;
+                const itemProgress = getProgressInfo(item, itemStarted, t);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => selectCourse(item.id)}
+                    className="focus-ring flex h-11 w-full items-center justify-between gap-4 px-4 text-left transition-colors hover:bg-[var(--folio-paper-2)]"
+                  >
+                    <span className="min-w-0 text-[13px] font-medium text-[var(--folio-ink)]">
+                      {getShortCourseName(item, language)}
+                    </span>
+                    <span
+                      className="block h-[3px] w-20 shrink-0 overflow-hidden rounded-full bg-[var(--folio-progress-track)]"
+                      aria-hidden="true"
+                    >
+                      {itemProgress ? (
+                        <span
+                          className="block h-full rounded-full bg-[var(--folio-progress-fill)]"
+                          style={{ width: `${itemProgress.value}%` }}
+                        />
+                      ) : null}
+                    </span>
+                  </button>
+                );
+              })
+            ) : (
+              <p className="px-4 py-5 text-center text-[13px] text-[var(--folio-muted)]">
+                {t('No matching courses')}
+              </p>
+            )}
+          </div>
+        </div>
       ) : null}
     </div>
   );
