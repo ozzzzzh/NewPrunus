@@ -658,7 +658,9 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
   await page.goto('/');
   await signUpTestUser(page, 'Outline Tester', 'outline@example.com');
   await page.getByRole('button', { name: 'Adjust for my level (optional)' }).click();
-  await expect(page.getByText('LLM mock-tutor')).toBeVisible();
+  await expect(page.getByText('LLM mock-tutor')).toHaveCount(0);
+  await expect(page.getByText('Optional — helps draft the plan')).toHaveCount(0);
+  await expect(page.getByText('Local engine')).toHaveCount(0);
 
   await page.getByLabel('Learning goal').fill('Rust ownership');
   await page.getByRole('button', { name: 'Generate learning plan' }).click();

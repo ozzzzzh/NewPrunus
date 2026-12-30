@@ -125,46 +125,6 @@ function wait(milliseconds: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 }
 
-function EnginePill({ status, className }: { status: LlmStatus | null; className?: string }) {
-  const { t } = useAppPreferences();
-  const configured = status?.configured === true;
-  const label = !status
-    ? t('Checking engine')
-    : configured
-      ? `LLM ${status.model ?? t('connected')}`
-      : t('Local engine');
-  const title = !status
-    ? t('Checking whether an external LLM is configured...')
-    : configured
-      ? t('External LLM enabled via {provider}. Falls back to the local engine if a request fails.', {
-          provider: status.provider ?? 'API',
-        })
-      : t('Built-in local engine. Connect an external model to generate richer content.');
-
-  return (
-    <span
-      title={title}
-      className={cn(
-        'inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400',
-        className,
-      )}
-    >
-      <span
-        className={cn(
-          'h-1.5 w-1.5 shrink-0 rounded-full',
-          !status
-            ? 'bg-slate-500'
-            : configured
-              ? 'bg-emerald-400'
-              : 'bg-brand-400',
-        )}
-        aria-hidden="true"
-      />
-      <span className="max-w-[190px] truncate">{label}</span>
-    </span>
-  );
-}
-
 export function GeneratorCard({
   emphasis = 'primary',
 }: {
@@ -806,21 +766,6 @@ export function GeneratorCard({
                     </div>
                   </div>
                 ) : null}
-                <div
-                  className={cn(
-                    'flex flex-wrap items-center justify-between gap-3',
-                    type === 'course' && 'mt-3 border-t border-[var(--line-subtle)] pt-3',
-                  )}
-                >
-                  {type === 'course' ? (
-                    <span className="text-xs text-slate-400">
-                      {t('Optional — helps draft the plan')}
-                    </span>
-                  ) : (
-                    <span />
-                  )}
-                  <EnginePill status={llmStatus} />
-                </div>
               </div>
             ) : null}
 
