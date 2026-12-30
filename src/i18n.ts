@@ -901,7 +901,10 @@ const ZH: Record<string, string> = {
   "Best {score}%": "最佳 {score}%",
   "Other courses": "其他课程",
   "{done} / {total} lessons": "{done} / {total} 课时",
-  "Start learning": "开始学习"
+  "Start learning": "开始学习",
+  "{count} more": "还有 {count} 门",
+  "Search courses": "搜索课程",
+  "No matching courses": "没有匹配的课程"
 };
 
 export function detectInitialLanguage(): UiLanguage {

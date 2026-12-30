@@ -1235,6 +1235,10 @@ html[data-theme="light"] .theme-inverse {
   --folio-moss-soft: #292a27;
   --folio-stack-back-1: #2c2d29;
   --folio-stack-back-2: #343531;
+  --folio-progress-track: #32342f;
+  --folio-progress-fill: #7f9a74;
+  --folio-group-ink: #d2d9ce;
+  --folio-dot-idle: #7d8178;
   --folio-shadow-1: 0 1px 2px rgb(0 0 0 / 0.24), 0 12px 26px -18px rgb(0 0 0 / 0.5);
   --folio-shadow-2: 0 1px 2px rgb(0 0 0 / 0.26), 0 20px 42px -24px rgb(0 0 0 / 0.62);
   --folio-shadow-lift: 0 2px 4px rgb(0 0 0 / 0.28), 0 28px 52px -22px rgb(0 0 0 / 0.7);
@@ -1254,6 +1258,10 @@ html[data-theme="light"] {
   --folio-moss-soft: #F2F2EF;
   --folio-stack-back-1: #F2F2EF;
   --folio-stack-back-2: #EAEAE7;
+  --folio-progress-track: #E8E9E5;
+  --folio-progress-fill: #506649;
+  --folio-group-ink: #3F4A3E;
+  --folio-dot-idle: #A4A8A0;
   --folio-shadow-1: 0 1px 2px rgb(24 24 22 / 0.04), 0 12px 28px -20px rgb(24 24 22 / 0.14);
   --folio-shadow-2: 0 1px 2px rgb(24 24 22 / 0.05), 0 18px 40px -24px rgb(24 24 22 / 0.18);
   --folio-shadow-lift: 0 2px 4px rgb(24 24 22 / 0.06), 0 24px 46px -22px rgb(24 24 22 / 0.22);
@@ -1412,7 +1420,12 @@ html.dashboard-page .app-backdrop::after {
 /* Continue learning — the issue cover. */
 .folio-cover {
   position: relative;
-  padding: 24px 26px 22px;
+  display: flex;
+  height: 100%;
+  min-height: 158px;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 22px 26px 20px;
   border: 1px solid var(--folio-hairline);
   border-radius: 20px;
   background: var(--folio-paper);
@@ -1428,7 +1441,10 @@ html.dashboard-page .app-backdrop::after {
 /* Weekly punch ticket. */
 .folio-ticket {
   position: relative;
-  padding: 20px;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  padding: 18px;
   border: 1px solid var(--folio-hairline);
   border-radius: 20px;
   background: var(--folio-paper);
@@ -1437,7 +1453,7 @@ html.dashboard-page .app-backdrop::after {
 
 .folio-ticket-divider {
   position: relative;
-  margin-top: 18px;
+  margin-top: auto;
   padding-top: 14px;
   border-top: 1px dashed var(--folio-hairline);
 }
@@ -1503,14 +1519,14 @@ html[data-theme="dark"] .folio-punched {
 }
 
 /* True paper stack: every course is a full paper page; back pages expose
-   their own title tab plus real right/bottom edges. */
+   their own paper title tab plus real right/bottom edges. */
 .course-stack {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   padding-top: 36px;
-  padding-right: 24px;
-  padding-bottom: 24px;
+  padding-right: 22px;
+  padding-bottom: 22px;
 }
 
 .paper-page {
@@ -1536,6 +1552,14 @@ html[data-theme="dark"] .folio-punched {
   box-shadow: var(--folio-shadow-2);
 }
 
+.paper-page--front .btn-primary {
+  height: 42px;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 11px;
+  font-size: 14px;
+}
+
 .paper-page--back {
   z-index: 10;
   pointer-events: none;
@@ -1543,61 +1567,103 @@ html[data-theme="dark"] .folio-punched {
 
 .paper-page-tab {
   position: absolute;
-  top: calc(-1 * var(--tab-height, 32px));
-  left: 16px;
+  top: calc(-1 * var(--tab-height, 42px));
+  left: 14px;
   display: flex;
-  height: var(--tab-height, 32px);
-  max-width: 38%;
+  height: var(--tab-height, 42px);
   align-items: flex-start;
-  overflow: hidden;
-  padding: 6px 14px 0;
+  padding: 6px 12px 0;
   border: 1px solid var(--folio-hairline);
   border-bottom: 0;
-  border-radius: 12px 12px 0 0;
-  background: inherit;
+  border-radius: 10px 10px 0 0;
+  background: var(--folio-paper);
   color: var(--folio-ink);
   font-family: var(--font-editorial);
   font-size: 13px;
   font-weight: 600;
-  line-height: 18px;
+  line-height: 20px;
   white-space: nowrap;
-  text-overflow: ellipsis;
   pointer-events: auto;
+  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.45);
   transition:
+    transform 160ms var(--ease-standard),
     color 160ms var(--ease-standard),
-    background-color 280ms var(--ease-standard);
+    background-color 160ms var(--ease-standard);
 }
 
-.paper-page-tab:hover {
-  color: var(--folio-muted);
+.paper-page-tab:hover,
+.paper-more-tab:hover {
+  transform: translateY(-2px);
 }
 
 .paper-page[data-rank="1"] {
   z-index: 20;
   background: var(--folio-stack-back-1);
-  transform: translate(10px, 10px);
+  transform: translate(9px, 8px);
   box-shadow: 0 8px 20px -16px rgb(24 24 22 / 0.2);
 }
 
 .paper-page[data-rank="2"] {
   z-index: 10;
   background: var(--folio-stack-back-2);
-  transform: translate(20px, 20px);
+  transform: translate(18px, 16px);
   box-shadow: 0 8px 20px -16px rgb(24 24 22 / 0.16);
 }
 
 .paper-page[data-rank="1"] .paper-page-tab {
-  left: 16px;
-  max-width: 36%;
+  left: 14px;
 }
 
 .paper-page[data-rank="2"] .paper-page-tab {
-  left: 42%;
-  max-width: 46%;
+  left: 36%;
 }
 
 .course-stack--single {
   padding: 0;
+}
+
+.paper-more-tab {
+  position: absolute;
+  top: 2px;
+  right: 8px;
+  z-index: 40;
+  display: inline-flex;
+  height: 34px;
+  align-items: center;
+  padding: 0 12px;
+  border: 1px solid var(--folio-hairline);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  background: var(--folio-paper);
+  color: var(--folio-ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.45);
+  transition:
+    transform 160ms var(--ease-standard),
+    color 160ms var(--ease-standard);
+}
+
+.course-more-panel {
+  position: absolute;
+  left: 0;
+  right: 22px;
+  top: 38px;
+  z-index: 60;
+  max-height: 340px;
+  overflow-y: auto;
+  border: 1px solid var(--folio-hairline);
+  border-radius: 16px;
+  background: var(--folio-paper);
+  box-shadow: var(--folio-shadow-2);
+}
+
+.dashboard-folio .paper-page-tab:focus-visible,
+.dashboard-folio .paper-more-tab:focus-visible {
+  outline: 2px solid var(--folio-moss);
+  outline-offset: 2px;
 }
 
 /* Account menu paper overlay. */

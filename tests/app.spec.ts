@@ -97,9 +97,13 @@ test('course paper stack pulls the selected page forward by pointer and keyboard
   await expect(front).toContainText(/Alpha topic/i);
   await expect(stack.getByRole('button', { name: /Gamma topic/i })).toBeVisible();
   const alphaAction = front.getByRole('link', { name: 'Start learning', exact: true });
-  await expect(alphaAction).toHaveClass(/folio-paper-btn/);
-  await expect(front.locator('.btn-primary')).toHaveCount(0);
-  await expect(page.locator('.dashboard-folio .btn-primary')).toHaveCount(1);
+  await expect(alphaAction).toHaveClass(/btn-primary/);
+  await expect(alphaAction).toHaveText('Start learning');
+  await expect(front.locator('.paper-page-tab')).toHaveCount(0);
+  await expect(stack.locator('.paper-page--back .btn-primary')).toHaveCount(0);
+  await expect(stack.locator('.paper-page--back').getByRole('link')).toHaveCount(0);
+  // Guest mode: the generator CTA plus the single selected paper CTA.
+  await expect(page.locator('.dashboard-folio .btn-primary')).toHaveCount(2);
 
   // Arrow keys pull another real page forward and move focus to its paper action.
   const betaBack = stack.getByRole('button', { name: /Beta topic/i });
@@ -107,6 +111,33 @@ test('course paper stack pulls the selected page forward by pointer and keyboard
   await page.keyboard.press('ArrowLeft');
   await expect(front).toContainText(/Beta topic/i);
   await expect(front.getByRole('link', { name: 'Start learning', exact: true })).toBeFocused();
+});
+
+test('course stack overflow list exposes hidden courses and pulls one forward', async ({ page }) => {
+  for (const topic of ['Alpha topic', 'Beta topic', 'Gamma topic', 'Delta topic']) {
+    await page.goto('/');
+    await page.getByLabel('Learning goal').fill(topic);
+    await page.getByRole('button', { name: 'Generate learning plan' }).click();
+    await page.getByRole('button', { name: 'Confirm and generate' }).click();
+    await expect(page).toHaveURL(/\/learn\/course-/);
+  }
+  await page.goto('/');
+  const stack = page.locator('.course-stack');
+  const front = stack.locator('.paper-page--front');
+  await expect(front).toContainText(/Delta topic/i);
+
+  const moreTab = stack.getByRole('button', { name: '1 more' });
+  await expect(moreTab).toBeVisible();
+  await moreTab.click();
+  const panel = page.getByRole('dialog', { name: '1 more' });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('button', { name: /Alpha topic/i })).toBeVisible();
+  await panel.getByRole('button', { name: /Alpha topic/i }).click();
+
+  await expect(panel).toHaveCount(0);
+  await expect(front).toContainText(/Alpha topic/i);
+  await expect(stack.getByRole('button', { name: /Delta topic/i })).toBeVisible();
+  await expect(stack.getByRole('button', { name: '1 more' })).toBeVisible();
 });
 
 test('starts in day mode, toggles to dark and remembers the choice', async ({ page }) => {
@@ -280,8 +311,8 @@ test('demo workspace opens with seeded progress and signs out cleanly', async ({
   await expect(quizRow.getByText(/attempt|10m/)).toHaveCount(0);
   // Selected folio covers expose one paper-slip action, never a second solid button.
   const quizAction = quizRow.getByRole('link', { name: 'Continue learning', exact: true });
-  await expect(quizAction).toHaveClass(/folio-paper-btn/);
-  await expect(quizAction).not.toHaveClass(/btn-primary/);
+  await expect(quizAction).toHaveClass(/btn-primary/);
+  await expect(quizAction).not.toHaveClass(/folio-paper-btn/);
   await expect(page.getByText('Python', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Last 7 days' })).toBeVisible();
   await expect(page.getByText('Today')).toBeVisible();
@@ -1379,10 +1410,10 @@ test('guided tour, profile plan, progress page and legal footer work together', 
   const tourRow = page.locator('article').filter({ hasText: 'The 5-minute Skilltrail tour' });
   await expect(tourRow.getByRole('progressbar')).toHaveCount(0);
   await expect(tourRow.getByText(/Not started|15m/)).toHaveCount(0);
-  await expect(tourRow.getByText('Beginner', { exact: true })).toBeVisible();
+  await expect(tourRow.getByText('Annotation', { exact: true })).toBeVisible();
   await expect(tourRow.getByText(/Three short lessons/)).toBeVisible();
   await expect(tourRow.getByRole('link', { name: 'Start learning', exact: true })).toHaveClass(
-    /folio-paper-btn/,
+    /btn-primary/,
   );
   await expect(page.getByText('Active paths')).toHaveCount(0);
 

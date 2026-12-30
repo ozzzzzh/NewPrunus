@@ -66,16 +66,19 @@ export function Dashboard() {
     { key: 'not-started', label: t('Not started'), items: notStartedItems },
   ].filter((group) => group.items.length > 0);
   const [generatorOpen, setGeneratorOpen] = useState(() => !primaryItem);
+
   useEffect(() => {
     // Demo/sign-in workspaces can arrive after the first render. Once a started
     // course exists, make it the primary action and collapse the generator.
     setGeneratorOpen(!primaryItem);
   }, [primaryItem?.id]);
+
   useEffect(() => {
     const root = document.documentElement;
     root.classList.add('dashboard-page');
     return () => root.classList.remove('dashboard-page');
   }, []);
+
   const greeting = t(greetingFor(now));
   const locale = language === 'zh' ? 'zh-CN' : 'en-US';
   const rhythm = getWeeklyRhythm(supportedData, now, locale);
@@ -91,98 +94,42 @@ export function Dashboard() {
           target: rhythm.targetDays,
           steps: rhythm.steps,
         });
+
   return (
-    <div className="dashboard-folio mx-auto max-w-[1200px] px-4 pb-24 pt-7 sm:px-6 sm:pt-8 lg:px-8">
-      <div className="grid items-start gap-x-8 gap-y-7 min-[1200px]:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="min-w-0">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-            <h1 className="font-display text-[30px] font-bold leading-tight tracking-tight text-white sm:text-[32px]">
-              {t('{greeting}, {name}', { greeting, name: firstName })}
-            </h1>
-            {!user ? (
-              <button
-                type="button"
-                onClick={() => openAuth('signup')}
-                className="group inline-flex w-fit items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-slate-400 transition hover:bg-[var(--surface-faint)] hover:text-slate-200"
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-slate-400" aria-hidden="true" />
-                {t('Guest mode')}
-                {hasData ? <span>· {t('paths saved on this device')}</span> : null}
-                <span className="font-medium text-slate-300 group-hover:text-white">
-                  · {t('Save my work')}
-                </span>
-              </button>
-            ) : null}
-          </div>
+    <div className="dashboard-folio mx-auto max-w-[1200px] px-4 pb-12 pt-7 sm:px-6 sm:pt-8 lg:px-8">
+      <h1 className="font-display text-[30px] font-bold leading-tight tracking-tight text-white sm:text-[32px]">
+        {t('{greeting}, {name}', { greeting, name: firstName })}
+      </h1>
+      {!user ? (
+        <button
+          type="button"
+          onClick={() => openAuth('signup')}
+          className="group mt-2 inline-flex w-fit items-center gap-1.5 rounded-lg px-1 py-1 text-xs text-[var(--folio-muted)] transition hover:bg-[var(--folio-paper-3)] hover:text-[var(--folio-ink)]"
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-[var(--folio-dot-idle)]" aria-hidden="true" />
+          {t('Guest mode')}
+          {hasData ? <span>· {t('paths saved on this device')}</span> : null}
+          <span className="font-medium text-[var(--folio-ink)]">· {t('Save my work')}</span>
+        </button>
+      ) : null}
 
-          <div className="mt-6 space-y-6">
-            {primaryItem ? (
-              <>
-                <ContinueLearningCard item={primaryItem} />
-
-                {generatorOpen ? (
-                  <div>
-                    <div className="folio-new-slip">
-                      <button
-                        type="button"
-                        aria-expanded="true"
-                        onClick={() => setGeneratorOpen(false)}
-                        className="focus-ring flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 text-left text-sm font-medium text-[var(--folio-ink)] transition-colors hover:text-[var(--folio-muted)]"
-                      >
-                        <span className="folio-plus-stamp" aria-hidden="true">
-                          +
-                        </span>
-                        {t('Learn something new')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setGeneratorOpen(false)}
-                        className="folio-paper-btn folio-paper-btn--small focus-ring"
-                      >
-                        {t('Collapse')}
-                      </button>
-                    </div>
-                    <div className="mt-4">
-                      <GeneratorCard emphasis="secondary" />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="folio-new-slip">
-                    <button
-                      type="button"
-                      aria-expanded="false"
-                      onClick={() => setGeneratorOpen(true)}
-                      className="focus-ring flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 text-left text-sm font-medium text-[var(--folio-ink)] transition-colors hover:text-[var(--folio-muted)]"
-                    >
-                      <span className="folio-plus-stamp" aria-hidden="true">
-                        +
-                      </span>
-                      {t('Learn something new')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setGeneratorOpen(true)}
-                      className="folio-paper-btn folio-paper-btn--small focus-ring"
-                    >
-                      {t('New plan')}
-                    </button>
-                  </div>
-                )}
-              </>
-            ) : (
-              <GeneratorCard emphasis="primary" />
-            )}
-          </div>
+      <div className="mt-7 grid items-stretch gap-x-8 gap-y-7 min-[1200px]:grid-cols-[minmax(0,1fr)_304px]">
+        <div className="h-full min-w-0">
+          {primaryItem ? (
+            <ContinueLearningCard item={primaryItem} />
+          ) : (
+            <GeneratorCard emphasis="primary" />
+          )}
         </div>
 
-        <aside aria-label={t('Learning rhythm')} className="min-w-0">
+        <aside aria-label={t('Learning rhythm')} className="h-full min-w-0">
           <section className="folio-ticket">
             <h2 className="folio-serif text-[18px] font-semibold tracking-tight text-[var(--folio-ink)]">
               {t('Last 7 days')}
             </h2>
             <p className="mt-1.5 text-[13px] text-[var(--folio-muted)]">{rhythmStat}</p>
 
-            <div className="mt-5 flex items-start justify-between gap-1.5">
+            <div className="mb-3 mt-4 flex items-start justify-between gap-1.5">
               {rhythm.days.map((day) => {
                 const todayActive = day.isToday && day.count > 0;
                 const dayLabel = t('{date}: {count} steps', {
@@ -245,32 +192,84 @@ export function Dashboard() {
         </aside>
       </div>
 
-      {hasData && groups.length > 0 ? (
-        <section className="mt-12" aria-labelledby="other-courses-heading">
-          <div className="flex items-center justify-between gap-4">
-            <h2
-              id="other-courses-heading"
-              className="folio-serif text-[20px] font-semibold tracking-tight text-[var(--folio-ink)]"
-            >
-              {t('Other courses')}
-            </h2>
-            <Link to="/library" className="folio-paper-btn focus-ring">
-              {t('View library')}
-            </Link>
-          </div>
+      {primaryItem ? (
+        <div className="mt-6">
+          {generatorOpen ? (
+            <div>
+              <div className="folio-new-slip">
+                <button
+                  type="button"
+                  aria-expanded="true"
+                  onClick={() => setGeneratorOpen(false)}
+                  className="focus-ring flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 text-left text-sm font-medium text-[var(--folio-ink)] transition-colors hover:text-[var(--folio-muted)]"
+                >
+                  <span className="folio-plus-stamp" aria-hidden="true">
+                    +
+                  </span>
+                  {t('Learn something new')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGeneratorOpen(false)}
+                  className="folio-paper-btn folio-paper-btn--small focus-ring"
+                >
+                  {t('Collapse')}
+                </button>
+              </div>
+              <div className="mt-4">
+                <GeneratorCard emphasis="secondary" />
+              </div>
+            </div>
+          ) : (
+            <div className="folio-new-slip">
+              <button
+                type="button"
+                aria-expanded="false"
+                onClick={() => setGeneratorOpen(true)}
+                className="focus-ring flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 text-left text-sm font-medium text-[var(--folio-ink)] transition-colors hover:text-[var(--folio-muted)]"
+              >
+                <span className="folio-plus-stamp" aria-hidden="true">
+                  +
+                </span>
+                {t('Learn something new')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setGeneratorOpen(true)}
+                className="folio-paper-btn folio-paper-btn--small focus-ring"
+              >
+                {t('New plan')}
+              </button>
+            </div>
+          )}
+        </div>
+      ) : null}
 
-          <div className="mt-8 grid items-start gap-x-7 gap-y-10 md:grid-cols-2">
+      {hasData && groups.length > 0 ? (
+        <section className="mt-8" aria-labelledby="other-courses-heading">
+          <h2
+            id="other-courses-heading"
+            className="folio-serif text-[20px] font-semibold tracking-tight text-[var(--folio-ink)]"
+          >
+            {t('Other courses')}
+          </h2>
+
+          <div className="mt-6 grid items-start gap-x-7 gap-y-10 md:grid-cols-2">
             {groups.map((group) => (
               <section key={group.key} aria-label={group.label}>
-                <div className="mb-3 flex min-h-8 items-center justify-between gap-3">
-                  <h3 className="text-[13px] font-medium tracking-[0.02em] text-[var(--folio-muted)]">
+                <div className="mb-3 flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'h-1.5 w-1.5 shrink-0 rounded-full',
+                      group.key === 'in-progress'
+                        ? 'bg-[var(--folio-moss)]'
+                        : 'bg-[var(--folio-dot-idle)]',
+                    )}
+                  />
+                  <h3 className="text-[13px] font-medium tracking-[0.01em] text-[var(--folio-group-ink)]">
                     {group.label}
                   </h3>
-                  {group.items.length > 3 ? (
-                    <Link to="/library" className="folio-text-action focus-ring">
-                      {t('View library')}
-                    </Link>
-                  ) : null}
                 </div>
                 <CourseSwitcher label={group.label} items={group.items} />
               </section>
@@ -279,12 +278,12 @@ export function Dashboard() {
         </section>
       ) : null}
 
-      <div className={hasData ? 'mt-9' : 'mt-7'}>
-        <OnboardingCard />
-      </div>
-
       {!hasData ? (
-        <section className="mt-8 animate-fade-up" style={{ animationDelay: '130ms' }}>
+        <>
+          <div className="mt-7">
+            <OnboardingCard />
+          </div>
+          <section className="mt-8 animate-fade-up" style={{ animationDelay: '130ms' }}>
           <div className="flex items-end justify-between gap-4">
             <div>
               <h2 className="font-display text-[19px] font-semibold tracking-tight text-white">
@@ -352,7 +351,8 @@ export function Dashboard() {
               </div>
             ))}
           </div>
-        </section>
+          </section>
+        </>
       ) : null}
     </div>
   );
