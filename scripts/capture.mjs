@@ -2,7 +2,7 @@ import { mkdir, readdir, rm } from 'node:fs/promises';
 import { chromium } from '@playwright/test';
 
 const BASE = process.env.CAPTURE_BASE_URL ?? 'http://127.0.0.1:4173';
-const OUT = 'screenshots';
+const OUT = 'screenshots/current';
 
 await mkdir(OUT, { recursive: true });
 for (const entry of await readdir(OUT)) {

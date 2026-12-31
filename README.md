@@ -15,27 +15,27 @@ Skilltrail 是一个把学习目标变成**课程与测验**的学习工作台�
 
 ## 界面截图
 
-以下截图由 `scripts/capture.mjs` 对当前代码生成（桌面 1600×1100、移动端 390px，本地引擎 + 演示账号）。完整截图集位于 `screenshots/`，包含访客首页、登录弹窗、测验介绍、个人资料、账单、共享课程库、移动端，以及中文界面与深色模式。
+以下截图由 `scripts/capture.mjs` 对当前代码生成（桌面 1600×1100、移动端 390px，本地引擎 + 演示账号）。完整截图集位于 `screenshots/current/`，包含访客首页、登录弹窗、测验介绍、个人资料、账单、共享课程库、移动端，以及中文界面与深色模式。
 
 | 仪表盘 · 演示工作区 | 多课程叠报 · 页签与主题标签 |
 | --- | --- |
-| ![Dashboard demo](screenshots/03-dashboard-demo.png) | ![Course stacks and tabs](screenshots/04-dashboard-course-stacks.png) |
+| ![Dashboard demo](screenshots/current/03-dashboard-demo.png) | ![Course stacks and tabs](screenshots/current/04-dashboard-course-stacks.png) |
 
 | 课程工作区 · 大纲 / 正文 / 知识树 | 测验 · 逐题作答 |
 | --- | --- |
-| ![Course workspace](screenshots/05-course-react.png) | ![Quiz question](screenshots/07-quiz-question.png) |
+| ![Course workspace](screenshots/current/05-course-react.png) | ![Quiz question](screenshots/current/07-quiz-question.png) |
 
 | 学习库 | 发现 |
 | --- | --- |
-| ![Library](screenshots/08-library.png) | ![Explore](screenshots/09-explore.png) |
+| ![Library](screenshots/current/08-library.png) | ![Explore](screenshots/current/09-explore.png) |
 
 | 进度 | 套餐 |
 | --- | --- |
-| ![Progress](screenshots/10-progress.png) | ![Pricing](screenshots/12-pricing.png) |
+| ![Progress](screenshots/current/10-progress.png) | ![Pricing](screenshots/current/12-pricing.png) |
 
 | 中文仪表盘 | 中文 ESP32 课程 |
 | --- | --- |
-| ![中文仪表盘](screenshots/zh-03-dashboard-demo.png) | ![ESP32 课程](screenshots/zh-08-esp32-course.png) |
+| ![中文仪表盘](screenshots/current/zh-03-dashboard-demo.png) | ![ESP32 课程](screenshots/current/zh-08-esp32-course.png) |
 
 ## 快速开始
 
@@ -224,7 +224,7 @@ skilltrail/
 ├─ .github/workflows/ci.yml  # build / lint / i18n / unit tests
 ├─ .env.example
 ├─ ACCOUNT_BILLING.md        # 账户、同步、额度与计费运维说明
-└─ screenshots/              # 当前界面截图（scripts/capture.mjs 生成）
+└─ screenshots/current/              # 当前界面截图（scripts/capture.mjs 生成）
 ```
 
 ## 配置项
@@ -355,7 +355,7 @@ CI 在 GitHub Actions Ubuntu + Node 22 上执行 `npm ci` → `npm run build` �
 
 ### 重新生成截图
 
-`scripts/capture.mjs` 会先清空 `screenshots/` 下的 PNG，再用已安装的 Chrome 依次截取英文桌面、英文移动端、中文桌面、中文深色模式和中文 ESP32 课程。为避免消耗真实 LLM 额度，请先在一个隔离的 dev server 上运行它：该实例不配置 `LLM_API_KEY`、使用独立的 `SKILLTRAIL_DB`、`BILLING_MODE=mock` 并启用演示账号（例如监听 `127.0.0.1:4176`），然后：
+`scripts/capture.mjs` 会先清空 `screenshots/current/` 下的 PNG，再用已安装的 Chrome 依次截取英文桌面、英文移动端、中文桌面、中文深色模式和中文 ESP32 课程。为避免消耗真实 LLM 额度，请先在一个隔离的 dev server 上运行它：该实例不配置 `LLM_API_KEY`、使用独立的 `SKILLTRAIL_DB`、`BILLING_MODE=mock` 并启用演示账号（例如监听 `127.0.0.1:4176`），然后：
 
 ```powershell
 $env:CAPTURE_BASE_URL='http://127.0.0.1:4176'
