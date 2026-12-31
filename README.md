@@ -13,6 +13,30 @@ Skilltrail 是一个把学习目标变成**课程与测验**的学习工作台�
 - **商业化与社区**：内置 Free / Basic / Pro 三档方案、AI Token 与课程生成额度计量、测试支付与 Stripe 模式，以及带版本、反馈、举报和复用计数的共享课程库。
 - **本地化与主题**：中文/英文界面切换并记忆偏好；首次默认白天模式，可切换深色模式并持久化。
 
+## 界面截图
+
+以下截图由 `scripts/capture.mjs` 对当前代码生成（桌面 1600×1100、移动端 390px，本地引擎 + 演示账号）。完整截图集位于 `screenshots/`，包含访客首页、登录弹窗、测验介绍、个人资料、账单、共享课程库、移动端，以及中文界面与深色模式。
+
+| 仪表盘 · 演示工作区 | 多课程叠报 · 页签与主题标签 |
+| --- | --- |
+| ![Dashboard demo](screenshots/03-dashboard-demo.png) | ![Course stacks and tabs](screenshots/04-dashboard-course-stacks.png) |
+
+| 课程工作区 · 大纲 / 正文 / 知识树 | 测验 · 逐题作答 |
+| --- | --- |
+| ![Course workspace](screenshots/05-course-react.png) | ![Quiz question](screenshots/07-quiz-question.png) |
+
+| 学习库 | 发现 |
+| --- | --- |
+| ![Library](screenshots/08-library.png) | ![Explore](screenshots/09-explore.png) |
+
+| 进度 | 套餐 |
+| --- | --- |
+| ![Progress](screenshots/10-progress.png) | ![Pricing](screenshots/12-pricing.png) |
+
+| 中文仪表盘 | 中文 ESP32 课程 |
+| --- | --- |
+| ![中文仪表盘](screenshots/zh-03-dashboard-demo.png) | ![ESP32 课程](screenshots/zh-08-esp32-course.png) |
+
 ## 快速开始
 
 环境要求：**Node.js 22.13+**（服务端使用 Node 内置 `node:sqlite`，项目在 Node 22 CI 与 Node 24 下验证）。
@@ -133,7 +157,7 @@ Mock 返回固定的课程/习题/问答样例，用于验证接口与页面，�
 
 ### 界面与无障碍细节
 
-- 全站画布统一为近白无彩 `#FAFAF8`（深色 `#141514`），不再有暖米色 / 绿色整页底或径向装饰渐变；卡片、内槽与后层纸使用中性灰阶，阴影为低透明中性灰。
+- 页面外壳与 Dashboard 画布统一为近白无彩 `#FAFAF8`（深色 `#141514`），不再有径向装饰渐变；Dashboard 卡片、内槽与后层纸使用中性灰阶和低透明中性灰阴影。课程阅读区与知识树保留自己的纸面层次与语义色。
 - 苔绿只用于主 CTA、已完成进度与当前选中标记；次级按钮、页签文字使用中性墨色/灰色。课程页签支持鼠标与键盘（方向键/Home/End）操作，当前页签具备 `aria-selected`，面板通过 `aria-controls`/`aria-labelledby` 关联。
 - 生成器、习题、知识树节点与弹窗都带键盘焦点与 ARIA 状态；动画尊重 `prefers-reduced-motion`。页脚只显示版本号。
 - 白天/夜间主题偏好写入 `localStorage`（`skilltrail.v1.theme`）；语言偏好保存在 `skilltrail.v1.language`，首次跟随浏览器语言。
@@ -200,7 +224,7 @@ skilltrail/
 ├─ .github/workflows/ci.yml  # build / lint / i18n / unit tests
 ├─ .env.example
 ├─ ACCOUNT_BILLING.md        # 账户、同步、额度与计费运维说明
-└─ screenshots/              # 历史界面截图（可能落后于当前 UI）
+└─ screenshots/              # 当前界面截图（scripts/capture.mjs 生成）
 ```
 
 ## 配置项
@@ -328,6 +352,17 @@ npm run check:i18n # 检查 t('…') 字面量是否都有中文词条
 当前基线：**19 个测试文件、119 条 Vitest 测试**；**18 条 Playwright E2E**。E2E 使用端口 `4174`、隔离的临时 SQLite 数据库、`BILLING_MODE=mock`、`LLM_API_KEY=''`（避免触发真实模型），使用本机 Chrome（`channel: 'chrome'`）。新增功能时请保持服务端 API、客户端同步、中文词典与 E2E 覆盖一起更新。
 
 CI 在 GitHub Actions Ubuntu + Node 22 上执行 `npm ci` → `npm run build` → `npm run lint` → `npm run check:i18n` → `npm test`。
+
+### 重新生成截图
+
+`scripts/capture.mjs` 会先清空 `screenshots/` 下的 PNG，再用已安装的 Chrome 依次截取英文桌面、英文移动端、中文桌面、中文深色模式和中文 ESP32 课程。为避免消耗真实 LLM 额度，请先在一个隔离的 dev server 上运行它：该实例不配置 `LLM_API_KEY`、使用独立的 `SKILLTRAIL_DB`、`BILLING_MODE=mock` 并启用演示账号（例如监听 `127.0.0.1:4176`），然后：
+
+```powershell
+$env:CAPTURE_BASE_URL='http://127.0.0.1:4176'
+node scripts/capture.mjs
+```
+
+脚本会通过界面完成演示登录、添加两门本地示例课程，并截取当前页面；截图中的计费页面显示测试支付提示。
 
 ## 数据备份与运维
 
