@@ -5,15 +5,8 @@ import { CookieNotice } from './components/CookieNotice';
 import { Header } from './components/Header';
 import { LogoMark } from './components/Logo';
 import { Toast } from './components/Toast';
-import {
-  AppProvider,
-  useAppData,
-  useAppPreferences,
-  useAppReady,
-  useAppStorage,
-} from './context/AppContext';
+import { AppProvider, useAppPreferences, useAppReady } from './context/AppContext';
 import type { Translator } from './i18n';
-import { cn } from './lib/utils';
 
 // Route-level code splitting keeps the heavy learning views (React Flow, KaTeX,
 // content packs) out of the initial bundle for Dashboard/Explore/Library.
@@ -111,10 +104,6 @@ function RouteFallback({ t }: { t: Translator }) {
 
 function Footer() {
   const { language, t } = useAppPreferences();
-  const { user } = useAppData();
-  const { saveStatus, storageError } = useAppStorage();
-  const savedLabel = user ? t('Saved to your account') : t('Saved to this browser');
-  const statusLabel = storageError ?? (saveStatus === 'saving' ? t('Saving…') : savedLabel);
   const buildLabel = new Date(__APP_BUILD_TIME__).toLocaleString(
     language === 'zh' ? 'zh-CN' : 'en-US',
     { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' },
@@ -136,36 +125,12 @@ function Footer() {
             </Link>
           </nav>
         </div>
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span>
-            {t('Built with React + Tailwind CSS. Progress syncs to your account when signed in.')}
-          </span>
+        <p>
           <span
             title={t('Built {time}', { time: buildLabel })}
             className="rounded-md border border-[var(--line-subtle)] bg-[var(--surface-faint)] px-2 py-0.5 font-mono text-[10px] text-slate-500"
           >
             {t('Version {version}', { version: __APP_VERSION__ })}
-          </span>
-          <span
-            role="status"
-            aria-live="polite"
-            className={cn(
-              'inline-flex items-center gap-1.5',
-              storageError ? 'text-rose-300' : 'text-slate-500',
-            )}
-          >
-            <span
-              aria-hidden="true"
-              className={cn(
-                'h-1.5 w-1.5 rounded-full',
-                storageError
-                  ? 'bg-rose-400'
-                  : saveStatus === 'saving'
-                    ? 'bg-amber-300'
-                    : 'bg-emerald-400/70',
-              )}
-            />
-            {statusLabel}
           </span>
         </p>
       </div>

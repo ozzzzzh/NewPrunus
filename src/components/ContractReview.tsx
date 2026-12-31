@@ -50,6 +50,7 @@ const KIND_LABEL: Record<MaterialDoc['kind'], string> = {
 export function ContractReview({
   topic,
   language,
+  emphasis = 'primary',
   llmConfigured,
   contracts,
   selectedIndex,
@@ -67,6 +68,7 @@ export function ContractReview({
 }: {
   topic: string;
   language: UiLanguage;
+  emphasis?: 'primary' | 'secondary';
   llmConfigured: boolean;
   contracts: OutcomeContract[];
   selectedIndex: number;
@@ -547,7 +549,7 @@ export function ContractReview({
                   type="button"
                   onClick={() => void handlePasteText()}
                   disabled={busy}
-                  className="btn-primary focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[11px] font-semibold text-white disabled:opacity-50"
+                  className="btn-secondary focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[11px] font-semibold disabled:opacity-50"
                 >
                   {materialBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
                   {t('Add material')}
@@ -568,7 +570,7 @@ export function ContractReview({
                   type="button"
                   onClick={() => void handleUrl()}
                   disabled={busy}
-                  className="btn-primary focus-ring inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[11px] font-semibold text-white disabled:opacity-50"
+                  className="btn-secondary focus-ring inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[11px] font-semibold disabled:opacity-50"
                 >
                   {materialBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
                   {t('Add material')}
@@ -689,7 +691,10 @@ export function ContractReview({
               onConfirm();
             }}
             aria-busy={confirming}
-            className="btn-primary focus-ring inline-flex h-10 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold text-white"
+            className={cn(
+              'focus-ring inline-flex h-10 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold',
+              emphasis === 'primary' ? 'btn-primary text-white' : 'btn-secondary text-slate-100',
+            )}
           >
             {confirming ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             {t('Confirm and generate')}

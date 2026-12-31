@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Clock, Trash2 } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Trash2 } from 'lucide-react';
 import { useAppPreferences } from '../context/AppContext';
 import type { Translator } from '../i18n';
 import type { LearningItem } from '../types';
@@ -10,8 +10,9 @@ import {
   getTotalUnits,
   isItemComplete,
 } from '../lib/utils';
+import { getNextLearningStep } from '../lib/nextStep';
+import { TYPE_META } from '../lib/visuals';
 import { ProgressBar } from './Progress';
-import { TypeBadge } from './TypeBadge';
 
 function progressCaption(item: LearningItem, t: Translator): string {
   if (item.type === 'quiz') {
@@ -28,34 +29,96 @@ function progressCaption(item: LearningItem, t: Translator): string {
   return t('{done} of {total} sections read', { done, total });
 }
 
+function compactStatus(item: LearningItem, t: Translator): string | null {
+  if (item.type === 'quiz') {
+    return item.progress.bestScore !== null
+      ? t('Best {score}%', { score: item.progress.bestScore })
+      : null;
+  }
+  if (item.type === 'course') {
+    const done = getCompletedUnits(item);
+    const total = getTotalUnits(item);
+    return done > 0 ? `${done}/${total}` : null;
+  }
+  return null;
+}
+
 export function LearningCard({
   item,
   onDelete,
+  variant = 'library',
 }: {
   item: LearningItem;
   onDelete?: (item: LearningItem) => void;
+  variant?: 'dashboard' | 'library';
 }) {
   const { t, language } = useAppPreferences();
   const progress = getItemProgress(item);
   const complete = isItemComplete(item);
-  const cta = complete ? t('Review') : progress > 0 ? t('Continue') : t('Start');
+  const started = progress > 0 && !complete;
+  const nextStep = getNextLearningStep(item);
+
+  if (variant === 'dashboard') {
+    const status = started ? compactStatus(item, t) : null;
+    return (
+      <article>
+        <Link
+          to={`/learn/${item.id}`}
+          className="group -mx-3 flex min-h-[60px] items-center justify-between gap-5 rounded-xl px-3 py-4 transition hover:bg-[var(--surface-faint)] focus-visible:bg-[var(--surface-faint)]"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-[16px] font-semibold leading-6 tracking-tight text-white">
+              {item.title}
+            </span>
+            {started && item.type === 'course' ? (
+              <span className="mt-1 block text-[13px] leading-5 text-slate-400">
+                {t('Next: {title}', { title: nextStep.title })} ·{' '}
+                {formatDuration(nextStep.minutes, language)}
+              </span>
+            ) : null}
+          </span>
+          <span className="flex shrink-0 items-center gap-3">
+            {status ? (
+              <span className="text-[13px] font-medium tabular-nums text-slate-400">{status}</span>
+            ) : null}
+            <ArrowRight
+              aria-hidden="true"
+              className="h-4 w-4 text-slate-500 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-visible:opacity-100"
+              strokeWidth={1.8}
+            />
+          </span>
+        </Link>
+      </article>
+    );
+  }
+
+  const cta = complete ? t('Review') : started ? t('Continue') : t('Start');
+  const duration = formatDuration(item.estimatedMinutes, language);
+  const statusText =
+    progress === 0
+      ? item.type === 'quiz'
+        ? t('Not attempted yet')
+        : t('Not started')
+      : progressCaption(item, t);
+  const typeLabel = t(TYPE_META[item.type].label);
 
   return (
     <article className="group relative border-b border-[var(--line)] py-5 last:border-b-0">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <TypeBadge type={item.type} />
-            <span className="text-[11px] text-slate-500">{t(item.level)}</span>
+          <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-slate-400">
+            <span>
+              {typeLabel} · {t(item.level)}
+            </span>
             {complete ? (
-              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-300">
+              <span className="inline-flex items-center gap-1 font-medium text-emerald-300">
+                <span aria-hidden="true">·</span>
                 <CheckCircle2 className="h-3 w-3" strokeWidth={2.2} />
                 {t('Done')}
               </span>
             ) : null}
-          </div>
-
-          <h3 className="mt-2 font-display text-[19px] font-bold leading-snug tracking-tight text-white">
+          </p>
+          <h3 className="mt-1.5 font-display text-[17px] font-semibold leading-snug tracking-tight text-white">
             <Link
               to={`/learn/${item.id}`}
               className="focus-ring rounded-md transition hover:text-brand-100"
@@ -63,26 +126,23 @@ export function LearningCard({
               {item.title}
             </Link>
           </h3>
-          <p className="mt-1 line-clamp-1 text-sm leading-6 text-slate-400">{item.description}</p>
+          <p className="mt-1 line-clamp-2 text-sm leading-6 text-slate-300">{item.description}</p>
         </div>
 
-        <div className="flex items-center gap-4 lg:w-[360px] lg:shrink-0">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between gap-3 text-[11px]">
-              <span className="truncate text-slate-500">{progressCaption(item, t)}</span>
-              <span className="shrink-0 font-medium text-slate-300">{progress}%</span>
-            </div>
-            <ProgressBar
-              value={progress}
-              tone="brand"
-              className="mt-2"
-              height="h-1.5"
-              label={t('{title} progress', { title: item.title })}
-            />
-            <div className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-500">
-              <Clock className="h-3 w-3" strokeWidth={1.8} />
-              {formatDuration(item.estimatedMinutes, language)}
-            </div>
+        <div className="flex shrink-0 items-center justify-between gap-4 sm:w-[300px] sm:justify-end">
+          <div className="min-w-0 sm:flex-1">
+            <p className="text-xs leading-5 text-slate-400">
+              {statusText} · {duration}
+            </p>
+            {started ? (
+              <ProgressBar
+                value={progress}
+                tone="brand"
+                className="mt-2"
+                height="h-1"
+                label={t('{title} progress', { title: item.title })}
+              />
+            ) : null}
           </div>
 
           {onDelete ? (
@@ -90,7 +150,7 @@ export function LearningCard({
               type="button"
               onClick={() => onDelete(item)}
               aria-label={t('Delete {title}', { title: item.title })}
-              className="focus-ring grid h-8 w-8 shrink-0 place-items-center rounded-full text-slate-500 transition hover:text-rose-300"
+              className="focus-ring grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:text-rose-300"
             >
               <Trash2 className="h-4 w-4" strokeWidth={1.8} />
             </button>
@@ -98,7 +158,7 @@ export function LearningCard({
 
           <Link
             to={`/learn/${item.id}`}
-            className="btn-primary focus-ring inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold"
+            className="focus-ring inline-flex shrink-0 items-center gap-1 rounded-lg px-1.5 py-1 text-sm font-medium text-brand-200 transition hover:text-white"
           >
             {cta}
             <ArrowRight

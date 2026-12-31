@@ -11,10 +11,7 @@ async function signUpTestUser(page: Page, name: string, email: string) {
 }
 
 async function upgradeToBasicViaTestCheckout(page: Page) {
-  await page
-    .getByRole('navigation', { name: 'Primary' })
-    .getByRole('link', { name: 'Pricing' })
-    .click();
+  await page.goto('/pricing');
   await page.getByRole('button', { name: 'Choose Basic' }).click();
   const dialog = page.getByRole('dialog', { name: 'Test payment' });
   await expect(dialog).toBeVisible();
@@ -46,15 +43,109 @@ test('validates an empty goal and fills a suggested topic', async ({ page }) => 
   await expect(page.getByRole('alert')).toContainText('Tell us what you want to learn first.');
 
   const input = page.getByLabel('Learning goal');
+  await expect(page.getByRole('button', { name: 'React', exact: true })).toBeVisible();
   await input.fill('something');
   await expect(page.getByRole('alert')).toHaveCount(0);
+  // Suggestions appear only while the empty goal field is focused.
+  await expect(page.getByRole('button', { name: 'React', exact: true })).toHaveCount(0);
 
+  await input.fill('');
   await page.getByRole('button', { name: 'React', exact: true }).click();
   await expect(input).toHaveValue('React');
+  await expect(page.getByRole('button', { name: 'React', exact: true })).toHaveCount(0);
+
+  // Personalisation is collapsed to a summary and uses explicit check states when expanded.
+  await expect(page.getByText('Starting from scratch · 3–5h/week')).toBeVisible();
+  const adjust = page.getByRole('button', { name: 'Adjust for my level (optional)' });
+  await adjust.click();
+  await page.getByRole('button', { name: 'Some exposure' }).click();
+  await expect(page.getByRole('button', { name: 'Some exposure' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.getByRole('button', { name: '6–10h' }).click();
+  await adjust.click();
+  await expect(page.getByText('Some exposure · 6–10h/week')).toBeVisible();
 
   await page.getByRole('tab', { name: 'Quiz' }).click();
   await expect(input).toHaveValue('React');
   await expect(input).toHaveAttribute('placeholder', 'e.g. JavaScript fundamentals');
+});
+
+test('course paper stack pulls the selected page forward by pointer and keyboard', async ({ page }) => {
+  for (const topic of ['Alpha topic', 'Beta topic', 'Gamma topic']) {
+    await page.goto('/');
+    await page.getByLabel('Learning goal').fill(topic);
+    await page.getByRole('button', { name: 'Generate learning plan' }).click();
+    await page.getByRole('button', { name: 'Confirm and generate' }).click();
+    await expect(page).toHaveURL(/\/learn\/course-/);
+  }
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Other courses' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Not started', exact: true })).toBeVisible();
+
+  // Three full paper pages: the newest is expanded in front; the other two expose their own short-title tabs.
+  const stack = page.locator('.course-stack');
+  const front = stack.locator('.paper-page--front');
+  await expect(front).toContainText(/Gamma topic/i);
+  const gammaTab = stack.getByRole('tab', { name: /Gamma topic/i });
+  const alphaTab = stack.getByRole('tab', { name: /Alpha topic/i });
+  const betaTab = stack.getByRole('tab', { name: /Beta topic/i });
+  await expect(gammaTab).toHaveAttribute('aria-selected', 'true');
+  await expect(alphaTab).toBeVisible();
+  await expect(betaTab).toBeVisible();
+
+  await alphaTab.click();
+  await expect(front).toContainText(/Alpha topic/i);
+  await expect(stack.getByRole('tab', { name: /Alpha topic/i })).toHaveAttribute('aria-selected', 'true');
+  await expect(stack.getByRole('tab', { name: /Gamma topic/i })).toBeVisible();
+  const alphaAction = front.getByRole('link', { name: 'Start learning', exact: true });
+  await expect(alphaAction).toHaveClass(/btn-primary/);
+  await expect(alphaAction).toHaveText('Start learning');
+  await expect(stack.locator('.paper-page--back .btn-primary')).toHaveCount(0);
+  await expect(stack.locator('.paper-page--back').getByRole('link')).toHaveCount(0);
+  await expect(stack.locator('.paper-page--back').getByRole('button')).toHaveCount(0);
+  // Guest mode: the generator CTA plus the single selected paper CTA.
+  await expect(page.locator('.dashboard-folio .btn-primary')).toHaveCount(2);
+
+  // Arrow keys switch visible tabs (current page always included) and keep focus on the new current tab.
+  const betaBack = stack.getByRole('tab', { name: /Beta topic/i });
+  await betaBack.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(front).toContainText(/Beta topic/i);
+  await expect(stack.getByRole('tab', { name: /Beta topic/i })).toBeFocused();
+  await expect(stack.getByRole('tab', { name: /Beta topic/i })).toHaveAttribute('aria-selected', 'true');
+});
+
+test('course stack overflow list exposes hidden courses and pulls one forward', async ({ page }) => {
+  for (const topic of ['Alpha topic', 'Beta topic', 'Gamma topic', 'Delta topic']) {
+    await page.goto('/');
+    await page.getByLabel('Learning goal').fill(topic);
+    await page.getByRole('button', { name: 'Generate learning plan' }).click();
+    await page.getByRole('button', { name: 'Confirm and generate' }).click();
+    await expect(page).toHaveURL(/\/learn\/course-/);
+  }
+  await page.goto('/');
+  const stack = page.locator('.course-stack');
+  const front = stack.locator('.paper-page--front');
+  await expect(front).toContainText(/Delta topic/i);
+  await expect(stack.getByRole('tab', { name: /Delta topic/i })).toHaveAttribute('aria-selected', 'true');
+  await expect(stack.getByRole('tab', { name: /Gamma topic/i })).toBeVisible();
+  await expect(stack.getByRole('tab', { name: /Beta topic/i })).toBeVisible();
+  await expect(stack.getByRole('button', { name: '1 more' })).toBeVisible();
+
+  const moreTab = stack.getByRole('button', { name: '1 more' });
+  await moreTab.click();
+  const panel = page.getByRole('dialog', { name: '1 more' });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('button', { name: /Alpha topic/i })).toBeVisible();
+  await panel.getByRole('button', { name: /Alpha topic/i }).click();
+
+  await expect(panel).toHaveCount(0);
+  await expect(front).toContainText(/Alpha topic/i);
+  await expect(stack.getByRole('tab', { name: /Alpha topic/i })).toHaveAttribute('aria-selected', 'true');
+  await expect(stack.getByRole('tab', { name: /Delta topic/i })).toBeVisible();
+  await expect(stack.getByRole('button', { name: '1 more' })).toBeVisible();
 });
 
 test('starts in day mode, toggles to dark and remembers the choice', async ({ page }) => {
@@ -212,9 +303,42 @@ test('demo workspace opens with seeded progress and signs out cleanly', async ({
   await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
   await page.getByRole('button', { name: /Explore the demo workspace/ }).click();
 
-  await expect(
-    page.getByRole('heading', { name: 'Pick up where you left off' }),
-  ).toBeVisible();
+  // A course already in progress becomes the single primary action; the generator collapses.
+  const cover = page.locator('.folio-cover');
+  const coverAction = cover.getByRole('link', { name: 'Continue learning', exact: true });
+  await expect(coverAction).toBeVisible();
+  await expect(coverAction).toHaveClass(/btn-primary/);
+  await expect(page.getByRole('heading', { name: 'Other courses' })).toBeVisible();
+  // The primary course appears once, only in the Continue learning card.
+  await expect(page.getByRole('link', { name: 'React', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'In progress', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Completed', exact: true })).toHaveCount(0);
+  await expect(page.getByText('3 courses · 2 in progress')).toHaveCount(0);
+  const quizRow = page.locator('article').filter({ hasText: 'PostgreSQL Performance Tuning' });
+  await expect(quizRow.getByText('Best 60%')).toBeVisible();
+  await expect(quizRow.getByText(/attempt|10m/)).toHaveCount(0);
+  // The selected course's own tab is always present in the visible tab row.
+  await expect(page.getByRole('tab', { name: 'PostgreSQL tuning' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  // Selected paper exposes one solid moss action.
+  const quizAction = quizRow.getByRole('link', { name: 'Continue learning', exact: true });
+  await expect(quizAction).toHaveClass(/btn-primary/);
+  await expect(quizAction).not.toHaveClass(/folio-paper-btn/);
+  await expect(page.getByText('Python', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Last 7 days' })).toBeVisible();
+  await expect(page.getByText('Today')).toBeVisible();
+  const ticket = page.locator('.folio-ticket');
+  await expect(ticket.getByText(/5\/7 days|109 min studied/)).toHaveCount(0);
+  await expect(ticket.locator('[title*="min studied"]')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /Learn something new/ })).toBeVisible();
+  await expect(page.getByLabel('Learning goal')).toHaveCount(0);
+  await page.getByRole('button', { name: /Learn something new/ }).click();
+  await expect(page.getByLabel('Learning goal')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Generate learning plan' })).toHaveClass(
+    /btn-secondary/,
+  );
   // Calendar and statistics moved off the landing page to the dedicated Progress page.
   await expect(page.getByText('Active paths')).toHaveCount(0);
   await page
@@ -237,7 +361,8 @@ test('demo workspace opens with seeded progress and signs out cleanly', async ({
     page.getByRole('heading', { name: 'PostgreSQL Performance Tuning', exact: true }),
   ).toBeVisible();
 
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page.getByRole('button', { name: 'Get started' })).toBeVisible();
 
   await page.goto('/library');
@@ -532,7 +657,10 @@ test('generates an outline, then loads the lesson, exercises and knowledge tree 
 
   await page.goto('/');
   await signUpTestUser(page, 'Outline Tester', 'outline@example.com');
-  await expect(page.getByText('LLM mock-tutor')).toBeVisible();
+  await page.getByRole('button', { name: 'Adjust for my level (optional)' }).click();
+  await expect(page.getByText('LLM mock-tutor')).toHaveCount(0);
+  await expect(page.getByText('Optional — helps draft the plan')).toHaveCount(0);
+  await expect(page.getByText('Local engine')).toHaveCount(0);
 
   await page.getByLabel('Learning goal').fill('Rust ownership');
   await page.getByRole('button', { name: 'Generate learning plan' }).click();
@@ -1041,6 +1169,7 @@ test('falls back to local generation when the external LLM request fails', async
 
   await page.goto('/');
   await signUpTestUser(page, 'Fallback Tester', 'fallback@example.com');
+  await page.getByRole('button', { name: 'Adjust for my level (optional)' }).click();
   await expect(page.getByText('LLM broken-model')).toBeVisible();
 
   await page.getByLabel('Learning goal').fill('Rust ownership');
@@ -1240,10 +1369,7 @@ test('upgrades a plan through test checkout and persists the account subscriptio
   await page.goto('/');
   await signUpTestUser(page, 'Billing Tester', 'billing@example.com');
 
-  await page
-    .getByRole('navigation', { name: 'Primary' })
-    .getByRole('link', { name: 'Pricing' })
-    .click();
+  await page.goto('/pricing');
   await expect(page.getByRole('heading', { name: 'Plans for steady learning' })).toBeVisible();
   await expect(page.getByText('Test payment mode is enabled. No real charges will be made.')).toBeVisible();
   await page.getByRole('button', { name: 'Choose Basic' }).click();
@@ -1293,13 +1419,24 @@ test('guided tour, profile plan, progress page and legal footer work together', 
     .getByRole('link', { name: 'Dashboard', exact: true })
     .click();
   await expect(page.getByRole('button', { name: 'Start the 5-minute tour' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Pick up where you left off' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Other courses' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Not started', exact: true })).toBeVisible();
+  await expect(page.getByText('1 course', { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole('link', { name: 'The 5-minute Skilltrail tour', exact: true }),
+  ).toBeVisible();
+  const tourRow = page.locator('article').filter({ hasText: 'The 5-minute Skilltrail tour' });
+  await expect(tourRow.getByRole('progressbar')).toHaveCount(0);
+  await expect(tourRow.getByText(/Not started|15m/)).toHaveCount(0);
+  await expect(tourRow.getByText('Annotation', { exact: true })).toBeVisible();
+  await expect(tourRow.getByText(/Three short lessons/)).toBeVisible();
+  await expect(tourRow.getByRole('link', { name: 'Start learning', exact: true })).toHaveClass(
+    /btn-primary/,
+  );
   await expect(page.getByText('Active paths')).toHaveCount(0);
 
-  await page
-    .getByRole('navigation', { name: 'Primary' })
-    .getByRole('link', { name: 'Profile', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('menuitem', { name: 'Profile' }).click();
   await expect(page).toHaveURL(/\/profile$/);
   await expect(page.getByRole('heading', { name: 'Your learning space' })).toBeVisible();
 
